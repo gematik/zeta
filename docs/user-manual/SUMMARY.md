@@ -61,5 +61,6 @@
   * [SDK-Übersicht](Referenzen/SDK-Uebersicht.md)
   * [Telemetrie-Attribute von ZETA-Guard](Referenzen/Telemetrie-Attribute.md)
   * [Security-Events von ZETA-Guard](Referenzen/Security-Events.md)
+  * [Informationsobjekte von ZETA-Guard und ZETA-Client](Referenzen/Informationsobjekte.md)
   * [SBOM der ZETA-Guard-Lieferung](Referenzen/SBOM.md)
   * [Performanceergebnisse](Performance.md)

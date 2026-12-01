@@ -40,7 +40,9 @@ Sie verwaltet **nicht** und kann nicht löschen:
   CloudNativePG-PostgreSQL-Datenbank (`keycloak-db`)
 - **Clients aus der dynamischen Client-Registrierung (DCR)** — jede
   ZETA-Client-Instanz registriert sich zur Laufzeit selbst; für diese Clients
-  existiert keine Terraform-Ressource
+  existiert keine Terraform-Ressource. Neue optionale Realm-Scopes erhalten sie
+  nur, wenn `sync_existing_client_scopes` gesetzt ist (siehe
+  [Terraform-Konfiguration](../Referenzen/Referenz_des_Helm_Charts.md#terraform-konfiguration-pdp))
 - Sessions, Access- und Refresh-Tokens
 
 Beides liegt an verschiedenen Stellen. **Ein verlorener Terraform-State bedeutet
@@ -448,6 +450,60 @@ Für den Betrieb wichtig:
   die Adresse auf `https://` um oder setzen Sie
   `pepproxy.hsmProxyPlainTextAccepted: true`, wenn das Netz den Kanal schützt.
   Siehe [HSM-Konfiguration (TLS)](../Referenzen/Referenz_des_Helm_Charts.md#hsm-konfiguration-tls).
+- **OPA-Signaturprüfung verlangt `keyId` (ab 2.0.5):** Ist
+  `opa.bundle.verification.enabled` `true` (Standard) und
+  `opa.bundle.verification.keyId` leer, bricht das Rendern des Charts ab. Bis
+  2.0.4 lief OPA in diesem Fall ohne Signaturprüfung. Setzen Sie vor dem
+  Update `keyId: signer` oder schalten Sie die Prüfung ausdrücklich ab, siehe
+  [Signaturprüfung (Bundles)](Wie_Sie_OPA_in_ZETA_Guard_konfigurieren.md#signaturprüfung-bundles).
+- **HSM-Token-Signierung ohne Rückfall auf Software-Schlüssel (ab 2.0.6,
+  Authserver 2.0.3):** Ist das HSM beim Laden des Schlüssels nicht erreichbar,
+  antwortet der Token-Exchange mit `503` statt mit einem Software-Schlüssel zu
+  signieren; das Entity Statement wird immer mit dem HSM-Schlüssel signiert.
+  Siehe
+  [HSM-basierte Token-Signierung](Wie_Sie_ZETA_Guard_in_Kubernetes_konfigurieren.md#hsm-basierte-token-signierung).
+- **Security-Events und Angriffserkennungen nur noch per OTLP (ab 2.0.7,
+  Authserver 2.0.4 und PEP 2.0.2):** Beide Komponenten schreiben diese
+  Ereignisse nicht mehr auf die Standardausgabe der Container, sondern senden
+  sie ausschließlich per OTLP an das Telemetry-Gateway; das Chart richtet den
+  Export ein. Wer sie bisher aus den Container-Logs gesammelt hat, bezieht sie
+  jetzt über das Telemetry-Gateway. Ohne OTLP-Endpunkt werden sie verworfen.
+  Siehe [Security-Events](../Referenzen/Security-Events.md).
+- **PEP-Image und Chart gemeinsam ausrollen (ab 2.0.7):** Die
+  nginx-Konfiguration des Charts verwendet `$log_access`; mit einem PEP-Image
+  bis 2.0.1 startet nginx nicht. Rollen Sie das PEP-Image vor dem Chart oder
+  zusammen mit ihm aus.
+- **`zeta-error-origin` nur noch bei `401` und `403` (ab 2.0.7, PEP 2.0.2,
+  A_29851):** Die 500er-Fehler des PEP (`Proxy`, `ProxyHeadersMissing`,
+  `Internal`) tragen den Header `zeta-error-origin: pep` nicht mehr. Clients,
+  die den Header als Kennzeichen jedes PEP-Fehlers ausgewertet haben, müssen
+  zusätzlich den Status oder das Feld `error` der JSON-Antwort heranziehen.
+- **OCSP-Sperrprüfung der SM(C)-B fail-closed (ab 2.0.7):**
+  `authserver.provider.smcB.ocspFailClosed` ist mit `true` vorbelegt. Der
+  Token-Exchange wird auch abgelehnt, wenn der Sperrstatus nicht bestimmbar
+  ist, etwa bei nicht erreichbarem OCSP-Responder. Siehe
+  [SMC-B OCSP-Sperrprüfung](../Referenzen/Referenz_des_Helm_Charts.md#smc-b-ocsp-sperrprüfung).
+- **Request-Bodys bis 50m (ab 2.0.7):** Der PEP und seine Ingresses nehmen
+  Bodys bis `50m` an (bisher `1m`); `/ASL` folgt dem Wert ab PEP 2.0.2. Bei
+  ASL hält der PEP je Anfrage ein Mehrfaches der Body-Größe im Arbeitsspeicher:
+  Prüfen Sie `pepproxy.resources` oder setzen Sie
+  `pepproxy.nginxConf.clientMaxBodySize` auf einen kleineren Wert. Siehe
+  [nginx-Konfiguration (Fachdienst-Routing)](../Referenzen/Referenz_des_Helm_Charts.md#nginx-konfiguration-fachdienst-routing).
+- **Software-Schlüssel `ecdsa-generated` entfällt bei HSM-Token-Signierung (ab
+  2.0.7):** Mit `hsm_token_signing_enabled = true` legt Terraform den Schlüssel
+  nicht mehr an und entfernt einen vorhandenen beim nächsten `terraform apply`.
+  Das Entity Statement signiert der HSM-Schlüssel (Authserver ab 2.0.3).
+- **E-Mail-Verifikation: Fehlercode `invalid_otp` (ab 2.0.7, Authserver
+  2.0.4):** Ein falsches OTP beantwortet der Authserver weiter mit `400`, der
+  Fehlercode lautet aber `invalid_otp` statt `invalid_code` bzw. `invalidCode`.
+  Clients, die den Code auswerten, brauchen ein ZETA-SDK mit der passenden
+  Änderung oder müssen angepasst werden.
+- **Notification Service lehnt unbekannte Felder ab (ab 2.0.7, Notification
+  Service 2.0.3):** `POST /notifications` beantwortet einen Body mit anderen
+  Feldern der obersten Ebene als `user`, `channel`, `payload`, `prio` und
+  `reference` mit `400 M_INVALID_PARAM`; bisher wurden sie ignoriert. Schlüssel
+  innerhalb von `payload` bleiben frei. Resource Server, die zusätzliche Felder
+  senden, müssen angepasst werden.
 - **RS-API des Notification Service verlangt ein Client-Zertifikat**
   (`notificationService.rs.mtls.enabled: true`). Das Chart stellt dafür kein
   TLS bereit, RS-Aufrufe enden ohne Anpassung mit `401`, siehe

@@ -192,16 +192,18 @@ Responder nur über einen TI-Zugang erreichbar. Fehlt dieser Zugang, fehlt die
 DNS-Auflösung oder ist die IP-Liste der Kategorie leer oder unvollständig,
 verhält sich ZETA-Guard so:
 
-| Prüfung                             | Verhalten                                                                                                                                                                                                                                                                                       | Log                                                   |
-|-------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------|
-| SMC-B-Zertifikat (`authserver`)     | Mit `ocspFailClosed: false` (Standard) gilt der Sperrstatus als unbestimmt, und der Token-Exchange wird fortgesetzt. Nur eine Antwort „revoked“ führt zur Ablehnung. Mit `ocspFailClosed: true` wird der Token-Exchange abgelehnt. Der unbestimmte Status wird eine Minute zwischengespeichert. | Warnung `OCSP request failed, response not available` |
-| ASL-Signer-Zertifikat (`pep-proxy`) | Der ASL-Handshake läuft weiter, M2 enthält aber keine OCSP-Antwort. Der `pep-proxy` versucht es nach einer Minute erneut. Der ZETA-Client fragt den Responder dann selbst ab und braucht dafür seinerseits Zugang zu ihm.                                                                       | Warnung `refresh failed`                              |
-| TLS-Serverzertifikat (`pep-proxy`)  | nginx führt den TLS-Handshake ohne angeheftete OCSP-Antwort durch.                                                                                                                                                                                                                              | Meldungen zu `ssl_stapling` bzw. zum OCSP-Responder   |
+| Prüfung                             | Verhalten                                                                                                                                                                                                                                                                       | Log                                                   |
+|-------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------|
+| SMC-B-Zertifikat (`authserver`)     | Der Sperrstatus gilt als unbestimmt. Mit `ocspFailClosed: true` (Standard) wird der Token-Exchange abgelehnt. Mit `ocspFailClosed: false` wird er fortgesetzt, und nur eine Antwort „revoked“ führt zur Ablehnung. Der unbestimmte Status wird eine Minute zwischengespeichert. | Warnung `OCSP request failed, response not available` |
+| ASL-Signer-Zertifikat (`pep-proxy`) | Der ASL-Handshake läuft weiter, M2 enthält aber keine OCSP-Antwort. Der `pep-proxy` versucht es nach einer Minute erneut. Der ZETA-Client fragt den Responder dann selbst ab und braucht dafür seinerseits Zugang zu ihm.                                                       | Warnung `refresh failed`                              |
+| TLS-Serverzertifikat (`pep-proxy`)  | nginx führt den TLS-Handshake ohne angeheftete OCSP-Antwort durch.                                                                                                                                                                                                              | Meldungen zu `ssl_stapling` bzw. zum OCSP-Responder   |
 
 Eine blockierte Verbindung fällt erst nach dem Verbindungs-Timeout auf (beim
 `authserver` `ocspConnectTimeoutMs`, standardmäßig 1 Sekunde). Ein
-Token-Exchange kann sich dadurch entsprechend verzögern. Wollen Sie in einer
-Umgebung ohne TI-Zugang bewusst auf OCSP verzichten, setzen Sie
+Token-Exchange kann sich dadurch entsprechend verzögern. Mit dem Standard
+`ocspFailClosed: true` blockiert ein nicht erreichbarer SMC-B-Responder jeden
+SMC-B-Token-Exchange. Wollen Sie in einer Umgebung ohne TI-Zugang bewusst auf
+OCSP verzichten, setzen Sie
 `provisioningProcessor.tslOcspEnabled: false` (`authserver`) und
 `pepproxy.aslOcsp: "off"` (`pep-proxy`). Für die PU ist das nicht vorgesehen
 (A_24624-01).

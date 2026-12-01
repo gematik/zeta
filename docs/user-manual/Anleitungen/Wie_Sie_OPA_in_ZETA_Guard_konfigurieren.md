@@ -302,13 +302,14 @@ leer.
 
 ## Signaturprüfung (Bundles)
 
-- `opa.bundle.verification.enabled` ist im Chart standardmäßig `true` — **wirksam
-  wird die Prüfung aber erst, wenn zusätzlich `verification.keyId` gesetzt ist**.
-  Der Chart-Standard für `keyId` ist leer; ohne `keyId` rendert das Chart keinen
-  `signing:`-Block in die OPA-Konfiguration, und OPA prüft nichts. Setzen Sie
-  `keyId: signer` (der Schlüsselname, unter dem das Provisioning-Daten-Image den
-  Signer-Schlüssel bereitstellt) daher immer explizit. Mit gesetztem `keyId`
-  lehnt OPA Bundles ohne gültige Signatur ab; die Prüfung muss aktiviert bleiben.
+- `opa.bundle.verification.enabled` ist im Chart standardmäßig `true`, und
+  dann ist **`verification.keyId` Pflicht**. Der Chart-Standard für `keyId` ist
+  leer; bleibt er leer, bricht das Rendern des Charts mit
+  `a non empty value opa.bundle.verification.keyId is mandantory` ab (ab Chart
+  2.0.5; bis 2.0.4 renderte das Chart dann keinen `signing:`-Block, und OPA
+  prüfte nichts). Setzen Sie `keyId: signer` (der Schlüsselname, unter dem das
+  Provisioning-Daten-Image den Signer-Schlüssel bereitstellt). OPA lehnt dann
+  Bundles ohne gültige Signatur ab; die Prüfung muss aktiviert bleiben.
 - Der öffentliche Schlüssel wird vom Provisioning-Daten-Image als Trust-Anchor
   bereitgestellt und beim Pod-Start eingebunden; er wird nicht über Helm-Values
   konfiguriert.

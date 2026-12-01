@@ -58,7 +58,8 @@ Die Umsetzung auf Client-Seite beschreibt
    - `POST …/bind-email/verify` (Scope `zeta:email-verify`, Formfeld `code`) —
      markiert die Adresse als verifiziert, Registrierung → `CONFIRMED`, Antwort
      `{"status":"bound"}`. Ein Code kann nur die E-Mail-Adresse bestätigen, an
-     die er verschickt wurde; sonst lautet die Antwort `400` (`invalid_code`).
+     die er verschickt wurde; sonst lautet die Antwort `400` (`invalid_otp`, bis
+     Authserver 2.0.3 `invalid_code`).
 5. **Token Exchange:** Der Exchange `zeta-email-binding-token-exchange` tauscht
    das reduzierte Token nach bestätigter Bindung gegen den vollwertigen Token-Satz;
    die ursprünglich per PAR angeforderten Scopes werden wiederhergestellt und die
@@ -225,7 +226,10 @@ dort ablegen). Unvollständige Konfiguration bricht den Start ab (fail closed).
   OTP-Versand fehl.
 - Der Realm benötigt die Schlüsselprovider `ecdsa-generated` (P-256, signiert das
   Entity Statement) und `ecdh-generated` (ECDH-ES, entschlüsselt das ID-Token des
-  SekIDP).
+  SekIDP). Mit
+  [HSM-basierter Token-Signierung](Wie_Sie_ZETA_Guard_in_Kubernetes_konfigurieren.md#hsm-basierte-token-signierung)
+  signiert stattdessen der HSM-Schlüssel das Entity Statement (ab Authserver
+  2.0.3).
 - Die Datenbankmigration ergänzt in `ZETA_CLIENT_DATA` die Spalten
   `CLIENT_AUTH_METHOD` (Standard `SMC_B`) und `CLIENT_REGISTRATION_STATUS` —
   additiv und für ein Rolling Upgrade unkritisch.
