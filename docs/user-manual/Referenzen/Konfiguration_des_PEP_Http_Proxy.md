@@ -41,7 +41,15 @@ http {
                       '$status $body_bytes_sent "$http_referer" '
                       '"$http_user_agent" "$http_x_forwarded_for"';
 
-    access_log  /dev/stdout  main;
+    # ASL: Der PEP leitet die entschlüsselte innere Anfrage per Loopback an sich selbst
+    # weiter und markiert sie mit dem Header zeta-asl-inner. Ihre Anfragezeile (Pfad und
+    # Query-String) gehört nicht ins Access-Log.
+    map "$remote_addr:$http_zeta_asl_inner" $log_access {
+        "127.0.0.1:1" 0;
+        default 1;
+    }
+
+    access_log  /dev/stdout  main  if=$log_access;
 
     sendfile    on;
     aio         threads;
@@ -142,6 +150,9 @@ Include pro Location wiederholen müssen. Inhaltlich bewirkt die Datei:
   bereits vorhandener `Forwarded`-Wert bleibt erhalten.
 - **`ZETA-API-Version`** ist ein Antwort-Header und wird auf dem Request-Pfad
   Richtung Upstream entfernt.
+- **`zeta-asl-inner`** markiert die Loopback-Anfrage einer entschlüsselten ASL-Anfrage
+  (siehe `$log_access` im Beispiel oben) und wird nicht an den Upstream weitergegeben.
+  Eine vom Client mitgeschickte Kopie verwirft der PEP.
 
 **Enforcement:** Erreicht eine Anfrage eine Location mit `pep on;` und `proxy_pass`,
 auf der die Header-Behandlung nicht wirksam ist (weder geerbt noch lokal

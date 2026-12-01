@@ -676,6 +676,24 @@ Keycloak-Admin-Konsole ist der Provider unter
 | `hsm_token_signing_priority`             | Provider-Priorität (höher gewinnt)                          | `"200"`  |
 | `hsm_token_signing_remove_software_keys` | Software-Signaturschlüssel nach HSM-Registrierung entfernen | `true`   |
 
+**Verhalten bei nicht erreichbarem HSM (ab Authserver 2.0.3):** Kann der
+Authorization Server den HSM-Schlüssel beim Laden nicht abrufen, stellt der
+KeyProvider einen Platzhalter ohne Schlüsselmaterial bereit (kid
+`hsm-unavailable-<Komponenten-ID>`, nicht im JWKS veröffentlicht). Keycloak
+weicht damit nicht auf einen verbliebenen Software-Schlüssel aus: Die
+Token-Signatur schlägt fehl, und der Token-Exchange antwortet mit `503`
+(`temporarily_unavailable`, `Retry-After: 30`). Der nächste Versuch lädt den
+Schlüssel erneut. Die Umgebungsvariable
+`KC_SPI_KEYS_ZETA_HSM_TOKEN_SIGNING_FAIL_CLOSED=false` am Authserver-Container
+stellt das frühere Verhalten wieder her.
+
+**Entity Statement:** Ist im Realm ein `hsm-token-signing`-Provider registriert,
+signiert der Authorization Server das Entity Statement
+(`.well-known/openid-federation`) immer mit dessen Schlüssel, unabhängig von
+der Provider-Priorität. Ist der HSM-Schlüssel nicht verfügbar, antwortet der
+Endpunkt mit `503`. Ohne HSM-Token-Signierung signiert wie bisher der aktive
+ES256-Schlüssel (`ecdsa-generated`).
+
 ###### Session-Laufzeit und Refresh-Token
 
 Hinter jedem Refresh-Token steht eine Keycloak-Session. Die Gültigkeitsdauer des

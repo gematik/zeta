@@ -1,6 +1,8 @@
 # Übersicht über alle Security-Events von ZETA-Guard
 
-In ZETA-Guard sind Security-Events als strukturierte Logs umgesetzt.
+In ZETA-Guard sind Security-Events als strukturierte Logs umgesetzt. Sie werden
+nur per OTLP an den Telemetriedaten-Service und von dort an TI-SIEM gesendet und
+nicht auf die Standardausgabe der Container geschrieben (A_28960, A_28964).
 
 ## Event authn_client_deleted:clientId
 

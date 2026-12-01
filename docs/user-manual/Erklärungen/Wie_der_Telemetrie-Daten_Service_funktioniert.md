@@ -46,9 +46,14 @@ gematik-TI-SIEM erfolgt durch die Pipelines `*/ti_siem` bzw. `*/ti_sim`.
 ### Prozessoren / Signalverarbeitung in den Pipelines
 
 Jede dieser Pipelines verwendet die Prozessoren `memory_limiter`, `filter`,
-`batch` und `redaction`. Der `redaction`-Prozessor schwärzt personenbezogene und
-sicherheitskritische Daten aus den Signalen in den Pipelines, während der
-`filter`-Prozessor Signale für den beabsichtigten Empfänger filtert. Eine
+`batch` und `redaction`. Der `redaction`-Prozessor schwärzt in Attributen und
+Log-Inhalten Werte, die bekannten Mustern entsprechen – u. a. Tokens,
+E-Mail-Adressen, Schlüssel, Zertifikate und Zugangsdaten –, während der
+`filter`-Prozessor Signale für den beabsichtigten Empfänger filtert. KVNR,
+Telematik-ID und IP-Adressen erkennt der `redaction`-Prozessor nicht; die
+Client-ID (`app.installation.id`) ist bewusst ausgenommen. Welche
+personenbezogenen Daten dadurch an welchen Empfänger gehen, beschreibt
+[Informationsobjekte – Telemetriedaten und Logs an die gematik](../Referenzen/Informationsobjekte.md#g-16-telemetriedaten-und-logs-an-die-gematik). Eine
 Konfiguration der Prozessoren durch den Dienst-Hersteller ist nicht vorgesehen;
 insbesondere darf der `redaction`-Prozessor nicht verändert werden.
 
@@ -60,7 +65,22 @@ Attack-Detection, die Security-Events `authn_client_registered`,
 `authn_token_created`, OPA Decision-Logs, die Metriken `attack.detection.*` und
 `zeta_guard_kpi.*` sowie das Span-Attribut `app.installation.id`. Diese Logs
 und Metriken erreichen das Observability-Backend des Dienst-Herstellers nicht;
-sie werden ausschließlich an TI-SIEM bzw. TI-SIM übermittelt (A_28960).
+sie werden ausschließlich an TI-SIEM bzw. TI-SIM übermittelt (A_28960). Für
+Traces gilt das nur eingeschränkt, siehe
+[Informationsobjekte – Security-Events und Angriffserkennung](../Referenzen/Informationsobjekte.md#g-14-security-events-und-angriffserkennung).
+
+Damit keine Profilbildung möglich ist (A_27260, A_25744), enthalten außerdem alle
+drei `traces/*`-Pipelines den Prozessor `transform/strip_request_target`. Er setzt
+an den SERVER-Spans des PEP `url.path` und `url.query` auf `REDACTED` (die Semantic
+Conventions sehen `url.path` als Pflichtattribut vor und das Schwärzen sensibler Inhalte
+vor) und entfernt `http.target`, `url.full` und `http.url`, sodass nur die Route
+(`http.route`, der Name der nginx-Location) übrig bleibt. Der PEP-Span der entschlüsselten inneren ASL-Anfrage trägt ebenfalls keinen
+Pfad. Die Pipelines `logs/ti_sim` und `logs/dienst_hersteller` enthalten den
+Prozessor `transform/redact_nginx_request_target`; er schwärzt in nginx-Fehlermeldungen
+die Anfragezeile (`request:`), die Upstream-URL (`upstream:`) und den `referrer:`.
+In `logs/dienst_hersteller` schwärzt `transform/redact_access_request_target` außerdem
+das Ziel der Anfragezeile in den Access-Logs des PEP (`"GET <redacted> HTTP/1.1"`).
+Auch diese Prozessoren dürfen nicht verändert oder entfernt werden.
 
 ## Resilienz
 

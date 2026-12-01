@@ -50,6 +50,12 @@ je Resource getrennt ab. Ausgenommen sind die Schlüssel im
 Hardware-Schlüsselspeicher von Android und iOS, die sich alle Instanzen einer App
 teilen (siehe [Attestierung](#attestierung)).
 
+Welche Daten das SDK verarbeitet, speichert und an wen es sie übermittelt,
+listet die Referenz
+[Informationsobjekte – ZETA-Client](../Referenzen/Informationsobjekte.md#zeta-client)
+auf. Sie dient als Grundlage, um die Nutzer Ihrer Anwendung über die
+Verarbeitung zu informieren (A_28461-01).
+
 ## Änderungen in Version 2.0.0
 
 Die wichtigsten Änderungen für Integratoren gegenüber Version 1.3.x; die

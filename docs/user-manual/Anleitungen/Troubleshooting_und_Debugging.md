@@ -29,7 +29,11 @@ Verwandte Dokumente:
 ## Wo sich Logs und Metriken finden
 
 Alle ZETA-Guard-Komponenten schreiben ihre Logs nach `stdout`/`stderr` des
-jeweiligen Containers. ZETA-Guard bringt keinen eigenen Log-Collector mit. Sie
+jeweiligen Containers. Ausgenommen sind Security-Events (`authn_*`) und
+Angriffserkennungen: Sie gehen nur per OTLP an das Telemetry-Gateway und
+erscheinen weder in `kubectl logs` noch in Ihrer Log-Sammlung (A_28960,
+A_28964). Für die Fehlersuche stehen sie Ihnen daher nicht zur Verfügung;
+Ursachen finden Sie in den Betriebsmeldungen der Komponenten. ZETA-Guard bringt keinen eigenen Log-Collector mit. Sie
 können aber Container-Logs über die Kubernetes-üblichen Mechanismen des
 Betreibers einsehen: `kubectl logs` für die Ad-hoc-Analyse, ein Log-Agent des
 Betreibers für die dauerhafte Sammlung.
@@ -101,7 +105,7 @@ flowchart LR
 ```
 
 Alle Container schreiben ihre Logs nach `stdout`/`stderr` (Pfeile zu
-„Container-Logs“).
+„Container-Logs“), außer Security-Events und Angriffserkennungen.
 Innerhalb von ZETA-Guard senden die Komponenten zusätzlich Logs (teilweise),
 Metriken und Traces an das Telemetry-Gateway; die gestrichelten Pfeile stehen
 für das Abfragen der Metrik-Endpunkte durch das Gateway. „Container-Logs“ ist
@@ -110,8 +114,8 @@ Sammlung und Speicherung der Betreiber verantwortet.
 
 | Komponente (Workload)                                            | Logs                                                                                                                                                                                                      | Log-Level-Konfiguration                                                                                                                                               | Metriken                                                                                                                                                                        |
 |------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Authorization Server (`authserver`, Keycloak)                    | `stdout`, JSON-Format (Helm-Value `authServerLogConsoleOutput`)                                                                                                                                           | Helm-Value `authserver.log.level` (Default `INFO`), wird als `KC_LOG_LEVEL` gesetzt                                                                                   | Management-Port `9000`, Pfad `/auth-mgmt/metrics` (Prometheus-Format)                                                                                                           |
-| HTTP Proxy (`pep-proxy`, nginx)                                  | nginx-Access- und -Error-Log auf `stdout`, beide zusätzlich per Syslog an das Telemetry-Gateway; Modul-Logs auf `stdout` und per OTLP an das Telemetry-Gateway                                            | Derzeit kein Helm-Value; Modul-Logs (stdout und OTLP) filtern über die Umgebungsvariable `RUST_LOG` (Default `info`), siehe [Debugging](#debugging-log-level-erhöhen) | Optionaler `nginx-prometheus-exporter`-Sidecar auf Port `9113` (Helm-Value `pepproxyMetricsEnabled`); Modul-Metriken per OTLP an das Telemetry-Gateway                          |
+| Authorization Server (`authserver`, Keycloak)                    | `stdout`, JSON-Format (Helm-Value `authServerLogConsoleOutput`); Security-Events und Angriffserkennungen nur per OTLP                                                                                                                                           | Helm-Value `authserver.log.level` (Default `INFO`), wird als `KC_LOG_LEVEL` gesetzt                                                                                   | Management-Port `9000`, Pfad `/auth-mgmt/metrics` (Prometheus-Format)                                                                                                           |
+| HTTP Proxy (`pep-proxy`, nginx)                                  | nginx-Access- und -Error-Log auf `stdout`, beide zusätzlich per Syslog an das Telemetry-Gateway; Modul-Logs auf `stdout` und per OTLP an das Telemetry-Gateway, Angriffserkennungen nur per OTLP                                            | Derzeit kein Helm-Value; Modul-Logs (stdout und OTLP) filtern über die Umgebungsvariable `RUST_LOG` (Default `info`), siehe [Debugging](#debugging-log-level-erhöhen) | Optionaler `nginx-prometheus-exporter`-Sidecar auf Port `9113` (Helm-Value `pepproxyMetricsEnabled`); Modul-Metriken per OTLP an das Telemetry-Gateway                          |
 | Policy Engine (`opa`)                                            | `stdout`/`stderr` (Server-Log); Decision-Logs und Status-Updates an das Telemetry-Gateway, im Konsolen-Log nur je nach `opa.logDecisions` (Default `false`) bzw. `opa.logStatusUpdates` (Default `false`) | Helm-Values `opa.logLevel` (`debug`/`info`/`warn`/`error`), `opa.logDecisions`, `opa.logStatusUpdates`                                                                | OPA-API auf Port `8181` (`/metrics`); Status-/Bundle-Metriken über Helm-Value `opaStatusPrometheus`                                                                             |
 | Telemetry-Gateway (`telemetry-gateway`, OpenTelemetry Collector) | `stdout`/`stderr`                                                                                                                                                                                         | Über die Collector-Konfiguration (Helm-Values unter `telemetry-gateway`)                                                                                              | Eigenmetriken auf Port `8888`                                                                                                                                                   |
 | Datenbank (`keycloak-db`, CloudNativePG/PostgreSQL)              | `stdout` (vom CloudNativePG-Operator verwaltet)                                                                                                                                                           | PostgreSQL-Parameter über die CloudNativePG-Konfiguration                                                                                                             | Optional PodMonitor über Helm-Value `cloudnativePg.monitoring` (erfordert Prometheus-Operator); den Zustand des Verbindungspools zeigen die `agroal_*`-Metriken des Authservers |
@@ -186,16 +190,17 @@ Derzeit umfasst sie:
 
 Neben den Security-Events loggt der Authorization Server:
 
-* Keycloak-Events (z. B. Token-Requests, Fehler) über den Standard-Listener
-  `jboss-logging` (Keycloak-Standard: erfolgreiche Events auf DEBUG,
-  Fehler-Events auf WARN; die Level sind über die Keycloak-SPI-Optionen des
-  Listeners konfigurierbar).
 * Admin-Events auf INFO; zusätzlich wird für Admin-Events eine
   manipulationsgeschützte Hash-Kette in der Datenbank persistiert.
 * Betriebsereignisse der ZETA-Guard-Plugins (Token-Exchange,
   Client-Registrierung, Ablauf/Aufräumen registrierter Clients,
   OPA-Policy-Entscheidungen, HSM-Schlüsselverwaltung) auf INFO/WARN/ERROR.
   Fehler werden inklusive Stacktrace geloggt.
+
+Keycloak-Standard-Events (z. B. `LOGIN_ERROR`) loggt der Authorization Server
+ab Chart 2.0.7 nicht mehr: Der Event-Listener `jboss-logging` ist im Realm nicht
+mehr registriert, weil er IP-Adresse, Nutzer-, Client- und Sitzungs-ID auf die
+Standardausgabe schrieb (A_25744).
 
 ### Policy Engine (OPA)
 
@@ -211,18 +216,22 @@ gesetzt (siehe [Telemetrie-Attribute](../Referenzen/Telemetrie-Attribute.md)).
 ### HTTP Proxy
 
 * Access-Log: eine Zeile pro Request (Format `main`, inklusive Client-IP,
-  Status, Antwortzeiten). Auch ASL-Subrequests werden geloggt. Die
-  nginx-eigenen Logs (Access- und Error-Log) werden unverändert per Syslog an
-  das Telemetry-Gateway weitergeleitet.
+  Status, Antwortzeiten). Die nginx-eigenen Logs
+  (Access- und Error-Log) gehen per Syslog an das Telemetry-Gateway. Zum
+  Observability-Backend des Betreibers schwärzt der Telemetriedaten-Service das
+  Ziel der Anfragezeile (Access-Log) bzw. Anfragezeile, Upstream-URL und
+  Referrer (Error-Log); auf der Standardausgabe bleiben beide ungekürzt.
 * Modul-Logs: Ereignisse des Proxy-Moduls (`ngx_pep`), z. B. JWKS- und
   OCSP-Cache-Update (INFO), fehlgeschlagene Updates (WARN, bei Überschreiten der
   Karenzzeit ERROR), ablaufendes ASL-Signaturzertifikat (WARN) sowie interne
   Fehler (ERROR). Modul-Logs und Span-Events entstehen aus derselben Quelle:
-  Jedes Ereignis des Moduls erscheint auf `stdout`, nach `RUST_LOG`-Filterung
+  Jedes Ereignis des Moduls außer den Angriffserkennungen (Felder
+  `attackDetection.*`, nur per OTLP) erscheint auf `stdout`, nach `RUST_LOG`-Filterung
   als OTLP-Log am Telemetry-Gateway (mehrzeilige Einträge bleiben dort
   zusammenhängend) und zusätzlich als Event im zugehörigen Trace (eigener Filter
-  `RUST_TRACE`, Default `info,ngx_pep=debug` — DEBUG-Events sind in Traces also
-  bereits enthalten).
+  `RUST_TRACE`, Default `info`; bis PEP 2.0.1 `info,ngx_pep=debug`). DEBUG-Events
+  und die Funktions-Spans des Moduls fehlen damit in den Traces, bis
+  `RUST_TRACE=info,ngx_pep=debug` gesetzt ist.
 
 ## Personenbezogene Daten in Logs und Telemetrie
 
@@ -233,11 +242,8 @@ Auf den Standard-Log-Leveln (INFO und höher) enthalten Logs und Telemetrie
   `X-Forwarded-For`), im Attribut `attackDetection.clientIP` der
   Attack-Detection-Events, in den Eingabedaten der OPA Decision-Logs sowie im
   Trace-Attribut `zeta.client.ip`.
-* **Client-IDs**: in den Security-Events und in Plugin-Logs des Authorization
-  Servers, in den Eingabedaten der OPA Decision-Logs sowie im Trace-Attribut
-  `zeta.client.id`.
-* In Fehlerpfaden der Zertifikatsprüfung können Zertifikats-Subjects
-  (z. B. der SMC-B) im Log erscheinen.
+* **Client-IDs**: in den Security-Events, in den Eingabedaten der OPA
+  Decision-Logs sowie im Trace-Attribut `zeta.client.id`.
 
 Die Metriken tragen bewusst keine client-identifizierenden Attribute.
 
@@ -250,9 +256,7 @@ Datenbank sollten das berücksichtigen. Die Daten werden mit der Registrierung
 gelöscht (siehe
 [Wie der Client-Lebenszyklus verwaltet wird](Wie_der_Client-Lebenszyklus_verwaltet_wird.md#gespeicherte-client--und-sitzungsdaten)).
 
-Access-Token, Refresh-Token und die Telematik-ID werden von den
-ZETA-Guard-Komponenten auf INFO/WARN/ERROR nicht geloggt. Auf DEBUG-Level
-können jedoch Token-Claims und vollständige OPA-Eingabedaten im Log erscheinen
+Auf DEBUG-Level können Token-Claims und vollständige OPA-Eingabedaten im Log erscheinen
 (siehe [Debugging: Log-Level erhöhen](#debugging-log-level-erhöhen)).
 
 Die an die gematik exportierte Telemetrie (TI-SIM, TI-SIEM) wird im
@@ -367,7 +371,9 @@ Problem-JSON-Antwort (`application/json`) mit den Feldern `error`
 | 403         | `PoPP`, `PoPPInvalidActor`                                      |
 | 500         | `Proxy`, `ProxyHeadersMissing`, `Internal`                      |
 
-Diese Fehlerantworten tragen den Header `zeta-error-origin: pep` (A_29850).
+Fehlerantworten mit Status 401 oder 403 tragen den Header
+`zeta-error-origin: pep` (A_29850); die 500er-Fehler tragen ihn ab PEP 2.0.2
+nicht mehr (A_29851).
 Daran erkennt der ZETA-Client, dass ein 401 oder 403 vom HTTP Proxy stammt und
 nicht vom Fachdienst, und stößt eine erneute Authentifizierung an. Der Header
 wird nur gesetzt, wenn der ZETA-Client der Adressat des Fehlers ist. Bei
@@ -469,7 +475,7 @@ erhöht werden:
 | Komponente           | Einstellung                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 |----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Authorization Server | Helm-Value `authserver.log.level` (wird als `KC_LOG_LEVEL` durchgereicht); kategoriespezifisch z. B. `"INFO,org.keycloak:debug"`                                                                                                                                                                                                                                                                                                                                   |
-| HTTP Proxy           | Derzeit kein Helm-Value. Temporärer Workaround: `RUST_LOG` direkt am Deployment setzen, z. B. `kubectl set env deployment/pep-deployment RUST_LOG=ngx_pep=debug,info` (DEBUG nur für das Proxy-Modul, INFO für alles andere; übliche `RUST_LOG`-Konventionen) — wirkt auf `stdout`- und OTLP-Logs; das nächste `helm upgrade` setzt dies wieder zurück. In den Traces sind DEBUG-Events des Moduls per Default bereits enthalten (`RUST_TRACE=info,ngx_pep=debug`) |
+| HTTP Proxy           | Helm-Value `pepproxy.extraEnv` (ab Chart 2.0.7): `RUST_LOG`, z. B. `ngx_pep=debug,info` (DEBUG nur für das Proxy-Modul, INFO für alles andere; übliche `RUST_LOG`-Konventionen) — wirkt auf `stdout`- und OTLP-Logs. Für die Traces gilt der eigene Filter `RUST_TRACE` (Default `info`); `RUST_TRACE=info,ngx_pep=debug` nimmt DEBUG-Events und Funktions-Spans des Moduls in die Traces auf |
 | Policy Engine        | Helm-Value `opa.logLevel: debug`; `opa.logStatusUpdates: true` für Bundle-/Status-Meldungen im Konsolen-Log                                                                                                                                                                                                                                                                                                                                                        |
 
 Bitte beachten Sie: DEBUG-Level sind nur für die zeitlich begrenzte
@@ -559,6 +565,7 @@ Hinweise zur Optimierung des Logvolumens:
   verdoppeln das Log-Volumen der OPA-Pods.
 * Access- und Error-Log des HTTP Proxy werden per Syslog an das
   Telemetry-Gateway gespiegelt und erscheinen zusätzlich auf `stdout`; die
-  Modul-Logs des HTTP Proxy fallen ebenfalls doppelt an (`stdout` und OTLP).
+  Modul-Logs des HTTP Proxy fallen ebenfalls doppelt an (`stdout` und OTLP),
+  Angriffserkennungen dagegen nur per OTLP.
   Berücksichtigen Sie dies bei der Dimensionierung Ihres Log-Backends und
   filtern Sie ggf. eine der beiden Quellen.
