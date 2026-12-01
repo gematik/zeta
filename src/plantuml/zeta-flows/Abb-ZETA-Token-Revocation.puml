@@ -35,16 +35,16 @@ AuthS -> AuthS : Client-Authentifizierung prüfen\n(Client Assertion [RFC7523], 
 alt Client-Authentifizierung erfolgreich
   alt Token einem anderen Client zugeordnet
     note right of AuthS
-      ohne Wirkung (A_29997-01)
+      ohne Wirkung (A_29997)
     end note
     AuthS --> Client: 200 OK oder 400
   else Eigenes Refresh Token erkannt
     AuthS -> AuthS: Widerrufe übergebenes Refresh Token und ALLE der Session\nzugeordneten (auch rotierten) Refresh Token, terminiere Session,\nlöse Widerruf der Access Token aus
     AuthS -> AuthS: Revisionssichere Protokollierung\n(Trace-Id, Session-Id, Trigger-Source, Reason-Code, Zeitpunkt)
     note right of AuthS
-      Antwort 200 OK (A_29999-01).
+      Antwort 200 OK (A_29999).
       Folge-Refresh-Requests werden mit
-      400 invalid_grant abgelehnt (A_29998-01).
+      400 invalid_grant abgelehnt (A_29998).
     end note
     AuthS --> Client: 200 OK
   else Access Token übergeben (außerhalb Geltungsbereich)
@@ -75,7 +75,7 @@ note over AuthS, Client
   as-well-known-Dokument (revocation_endpoint*, [RFC8414] / [as-well-known.yaml]).
   Client-Authentifizierung wie am Token-Endpunkt; ein Client kann nur eigene Token widerrufen.
   Fehler-Body gemäß [zeta-error.yaml].
-  Ein ungültiges oder unbekanntes Token wird ohne Wirkung mit 200 OK beantwortet (A_29999-01).
+  Ein ungültiges oder unbekanntes Token wird ohne Wirkung mit 200 OK beantwortet (A_29999).
 end note
 
 @enduml

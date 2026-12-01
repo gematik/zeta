@@ -1,14 +1,14 @@
 {
   "header": {
     "alg": "ES256",
-    "kid": "01927a3c-5f10-7c2e-9b4a-3d8f1e6a2b70",
+    "kid": "4W6rBlopcr4XwGFs0OS9q_U1Rpw-d2U0LzjYaRu-dXg",
     "typ": "entity-statement+jwt"
   },
   "payload": {
-    "iss": "https://zeta-guard.example.de",
-    "sub": "https://zeta-guard.example.de",
+    "iss": "https://zeta-guard.example.de/auth/realms/zeta-guard",
+    "sub": "https://zeta-guard.example.de/auth/realms/zeta-guard",
     "iat": 1790265600,
-    "exp": 1790269200,
+    "exp": 1790352000,
     "jwks": {
       "keys": [
         {
@@ -16,7 +16,7 @@
           "crv": "P-256",
           "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
           "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
-          "kid": "01927a3c-5f10-7c2e-9b4a-3d8f1e6a2b70",
+          "kid": "4W6rBlopcr4XwGFs0OS9q_U1Rpw-d2U0LzjYaRu-dXg",
           "use": "sig",
           "alg": "ES256"
         }
@@ -34,7 +34,7 @@
               "crv": "P-256",
               "x": "_iGb7M-anFGLrWlpocIMZc_XyLL6IXpcM8F3W2yTAgo",
               "y": "1P2WSk0ExyCbEFeDBkDVy1BWhFdycOIbBvclhVFeFzw",
-              "kid": "01927a3c-5f11-7a01-8c3d-4e5f6a7b8c9d",
+              "kid": "8N8ga-6v_zy-5YMp7E3EMum5esVYJGbxkslDROsC0fk",
               "use": "sig",
               "alg": "ES256",
               "x5c": [
@@ -46,7 +46,7 @@
               "crv": "P-256",
               "x": "Zk3pQ7Yb2mN8vC1xR5tL0wE9uH4jD6sA2gF7kB3nV1c",
               "y": "Tq8mW2eX5rY1uI9oP3aS7dF4gH6jK0lZ2xC8vB5nM1Q",
-              "kid": "01927a3c-5f12-7b44-9d2e-5f6a7b8c9d0e",
+              "kid": "b9iuws5IudJUVkYBXUY_GQpt1QFEv0ueM7lhl3DPgzk",
               "use": "enc",
               "alg": "ECDH-ES"
             }
@@ -91,8 +91,8 @@
         }
       },
       "oauth_authorization_server": {
-        "issuer": "https://zeta-guard.example.de",
-        "jwks_uri": "https://zeta-guard.example.de/certs",
+        "issuer": "https://zeta-guard.example.de/auth/realms/zeta-guard",
+        "signed_jwks_uri": "https://zeta-guard.example.de/auth/realms/zeta-guard/signed-jwks",
         "ti_security_class": 2
       }
     }

@@ -2,7 +2,7 @@
 # (service-to-service communication). Counterpart of policy-engine-input.yaml for
 # requesting services that are not registered ZETA clients.
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.2.0"
+schemaVersion: "1.2.1"
 title: Policy Engine Input Schema for Workload Identity Federation
 type: object
 description: >-
@@ -21,6 +21,11 @@ description: >-
   Change 1.0.0 -> 1.1.0 (backward compatible, from Stufe 3 on): optional
   schema_version (reason_codes in the decision only from 1.1.0 on;
   pdp-decision.yaml 1.4.0).
+
+  Change 1.2.0 -> 1.2.1 (description only): the target may be requested with
+  the parameter resource or audience; both are passed as
+  authorization_request.resource. The issuer may be any registered issuer, not
+  only a ZETA Guard.
 additionalProperties: false
 properties:
   schema_version:
@@ -38,8 +43,9 @@ properties:
   version:
     description: >-
       Version of the input contract. Always "1.1": the request carries a
-      resource indicator (RFC 8707) that becomes the aud claim unchanged. The legacy contract "1.0" (audience parameter) is not offered for
-      Workload Identity Federation.
+      resource identifier (parameter resource, RFC 8707, or audience, RFC 8693)
+      that becomes the aud claim unchanged. The legacy contract "1.0" is not
+      offered for Workload Identity Federation; audience does not select it here.
     type: string
     enum:
       - "1.1"
@@ -93,8 +99,8 @@ properties:
         type: string
         format: uri
         description: >-
-          Resource indicator (RFC 8707): the resource identifier of the target
-          service, i.e. `resource` of its protected resource metadata,
+          Value of the parameter resource (RFC 8707) or audience (RFC 8693) of the
+          request: the resource identifier of the target service, i.e. `resource` of its protected resource metadata,
           `https://<host>[:<port>]/` (opr-well-known.yaml). Becomes the aud claim
           unchanged. Changed in 1.2.0: formerly the endpoint URL from which the
           Policy Engine derived a logical aud.

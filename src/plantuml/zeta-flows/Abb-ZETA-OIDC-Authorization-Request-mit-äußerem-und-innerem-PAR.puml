@@ -54,7 +54,7 @@ AuthS -> IDP++: POST /PAR (mTLS, self_signed_tls_client_auth)\n\
   code_challenge_method=S256, scope, claims, acr_values, nonce, state_as}
 
 opt Entity Statement des Fachdienstes unbekannt
-    IDP -> AuthS: GET /.well-known/openid-federation
+    IDP -> AuthS: GET <issuer>/.well-known/openid-federation
     AuthS --> IDP: Entity Statement des Fachdienstes (signiert)
     IDP -> FM++: GET federation_fetch_endpoint?sub=<client_id>
     FM --> IDP--: Entity Statement des Fachdienstes (signiert)

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OAuth 2.0 Token Endpoint (RFC 6749 Section 3.2)
-  version: 1.5.1
+  version: 1.6.0
   description: |
     Token endpoint of the ZETA Guard Authorization Server.
 
@@ -66,9 +66,12 @@ info:
 
     Every request is authenticated with a `private_key_jwt` client assertion (RFC 7523) and
     carries a DPoP proof (RFC 9449); requests without them are rejected with
-    `401 invalid_client` resp. `400 invalid_dpop_proof` (A_25659-01). Only exception: the token
+    `401 invalid_client` resp. `400 invalid_dpop_proof` (A_25659-01). Only exceptions: the token
     exchange of Workload Identity Federation, where the requesting service is identified by
-    the validated subject token and a DPoP proof is optional.
+    the validated subject token and a DPoP proof is optional; and the `jwt-bearer` grant,
+    where the `assertion` authenticates the client instance (DPoP proof still required).
+    The `assertion` is not accepted as client authentication for any other grant or
+    endpoint.
 
     Nonce: where a request carries a nonce (subject token, posture of the client
     statement, DPoP proof), the Authorization Server checks and consumes it in one
@@ -85,6 +88,19 @@ info:
     Tab-ZETA-PDP-Fehlerfälle-Token-Endpunkt; the reference to a draft version of the SM(C)-B
     subject-token requirement is removed (the structural variant recognition is described
     in the text).
+
+    Changes 1.5.1 -> 1.6.0: token exchange of Workload Identity Federation compatible with
+    the RFC 8693 implementations of the large cloud providers: `audience` is accepted
+    instead of `resource` with the same meaning; client authentication
+    in any form and `actor_token` are `invalid_request`, parameters without meaning for
+    this request (e.g. `options`) are ignored; lifetime and re-use of the subject token follow the
+    configuration of the issuer (workload-issuer.yaml 1.1.0); subject tokens are signed
+    with ES256 only; the target is the main resource only; a DPoP error may also be
+    answered with `invalid_request`. The `jwt-bearer` grant carries no client assertion;
+    a request with both is `invalid_request`. A missing revocation status of the SM(C)-B
+    certificate is no longer a 503 case: with `fail_closed` it is `400 invalid_grant` (T05);
+    the 503 body no longer carries `denial_reason` and `trace_id` (both announced with
+    1.4.0 for Stufe 3, not in use).
 
 servers:
   - url: https://as.example.com
@@ -115,8 +131,21 @@ paths:
                 (A_28437-02) and configured at this Authorization Server
                 (`workload-issuer.yaml`), otherwise
                 `invalid_grant`. No client assertion; DPoP proof optional; the request
-                carries exactly one `resource` and no `audience` (contract v2 only). Each
-                (`iss`, `jti`) of a subject token is accepted once. The Policy Engine input follows
+                carries exactly one `resource` or exactly one `audience`, never both
+                (otherwise `invalid_request`). `audience` has the meaning of `resource`
+                here (always `ver: 2`). Client
+                authentication in any form (client assertion, `client_secret`,
+                `Authorization` header) and `actor_token`/`actor_token_type` are rejected
+                with `invalid_request` (T20). Parameters without meaning for this
+                request (e.g. `options`, `client_id`) are ignored.
+                The value is the resource identifier of a main resource
+                (`https://<host>[:<port>]/`, no legacy form); any other
+                target, also the Notification Service or the Client Management API, is
+                `invalid_target`. The subject token is signed with ES256. Maximum
+                lifetime and re-use of the subject token
+                are configured per issuer; by default each (`iss`, `jti`) is accepted
+                once (consumed only after all other checks of the subject token and
+                the DPoP proof succeeded) and the lifetime is at most 300 seconds. The Policy Engine input follows
                 `policy-engine-input-workload.yaml`. The response carries an access token
                 according to `access-token-workload.yaml`, `token_type` `Bearer` (or `DPoP`
                 if a valid DPoP proof was sent), `issued_token_type`
@@ -125,7 +154,9 @@ paths:
           * `authorization_code` — outer Authorization Code Flow of mobile clients with
             PKCE (`code`, `redirect_uri` = app_redirect_uri, `code_verifier`), A_29672-01.
           * `urn:ietf:params:oauth:grant-type:jwt-bearer` (RFC 7523 section 2.1) —
-            authentication without user identity (`assertion`), A_29733-01.
+            authentication without user identity (`assertion`), A_29733-01. The
+            `assertion` is grant and client authentication; a request that also carries
+            a client assertion is rejected with `invalid_request`.
           * `refresh_token` — renewal with refresh token rotation (A_25662-01).
 
         Target of the token (contract versioning, A_29693): contract v2 clients send
@@ -133,7 +164,8 @@ paths:
         target and is written into `aud` character by character; the token carries
         `ver: 2`. Contract v1 (legacy) clients send
         `audience`; the value is written verbatim into `aud` and the token carries
-        `ver: 1`. `resource` and `audience` are never combined. Requests that open a
+        `ver: 1`. `resource` and `audience` are never combined. Workload Identity Federation does
+        not know contract v1: there `audience` is treated like `resource`. Requests that open a
         session (token exchange with an SM(C)-B subject token, `authorization_code`,
         `jwt-bearer`) carry exactly one of them. With `refresh_token` both are optional
         (A_29843: a refresh MAY name another `resource` and `scope`); the redemption of
@@ -228,20 +260,23 @@ paths:
                   type: string
                   description: >-
                     Format of the client assertion (RFC 7521/RFC 7523). REQUIRED for all
-                    grants except the token exchange of Workload Identity Federation.
+                    grants except the token exchange of Workload Identity Federation and
+                    `jwt-bearer`.
                   enum:
                     - urn:ietf:params:oauth:client-assertion-type:jwt-bearer
                 client_assertion:
                   type: string
                   description: >-
                     The Private Key JWT authenticating the client (`client-assertion-jwt.yaml`),
-                    signed with PrK.Client.Sig. REQUIRED for all grants except the token
-                    exchange of Workload Identity Federation, where it MUST be absent.
+                    signed with PrK.Client.Sig. REQUIRED for all grants except `jwt-bearer`
+                    and the token exchange of Workload Identity Federation, where it MUST be
+                    absent (otherwise `invalid_request`, T01 or T20).
                 client_id:
                   type: string
                   description: >-
                     The client identifier issued at registration. Optional; if present it MUST
-                    equal `iss`/`sub` of the client assertion.
+                    equal `iss`/`sub` of the client assertion, with `jwt-bearer` of the
+                    `assertion`.
                 code:
                   type: string
                   description: The authorization code (AUTH_CODE_AS) — `authorization_code` grant only.
@@ -262,7 +297,8 @@ paths:
                   type: string
                   description: >-
                     Self-signed JWT of the client instance (RFC 7523 section 2.1), signed with
-                    PrK.Client.Sig — REQUIRED for the `jwt-bearer` grant.
+                    PrK.Client.Sig (`client-assertion-jwt.yaml`) — REQUIRED for the
+                    `jwt-bearer` grant, where it also authenticates the client instance.
                 refresh_token:
                   type: string
                   description: The refresh token — `refresh_token` grant only.
@@ -302,6 +338,10 @@ paths:
                     of the issued access token (`ver: 1`). Sent by clients when the
                     Authorization Server does not announce contract v2 in
                     `api_versions_supported`. MUST NOT be combined with `resource`.
+                    Workload Identity Federation: not legacy; same meaning as `resource`
+                    (resource identifier, unchanged into `aud`, `ver: 2`), exactly one value
+                    (otherwise `400 invalid_request`, T20), an unsupported value is
+                    `invalid_target`.
                 resource:
                   type: string
                   format: uri
@@ -351,9 +391,18 @@ paths:
             email-binding token as `subject_token` fails with `invalid_grant` while the
             registration is not yet `bound`, or when the email-binding token is expired or
             unknown — the client MUST then restart with a new OIDC authorization request.
-            Workload Identity Federation: a subject token that is invalid (signature, `iss`
-            not registered, `aud`, expiry) is answered with `invalid_grant` without asking the
-            Policy Engine.
+            Workload Identity Federation: a subject token that is invalid (`iss` not
+            configured, algorithm other than ES256, signature, `aud`,
+            expiry, `iat` in the future, lifetime above the maximum of the issuer, `jti`
+            missing or (`iss`, `jti`) already used unless re-use is allowed for the issuer) is answered with `invalid_grant`
+            without asking the Policy Engine (T21). An invalid DPoP proof is answered with
+            `invalid_dpop_proof`; `invalid_request` is also permitted (T24).
+            `jwt-bearer`: an invalid `assertion` is answered with `invalid_grant` (T06).
+            Token exchange with an SM(C)-B-signed subject token: certStatus `revoked` or
+            `unknown` of the SM(C)-B certificate is answered with `invalid_grant` (T05); so is a
+            missing OCSP status (neither a usable nor a valid cached OCSP response) if the
+            Authorization Server is configured `fail_closed` (default). With `fail_open` it
+            continues with the Policy Engine instead.
             Every refresh token that can no longer be used — unknown, expired, re-used,
             revoked via `/revoke` or belonging to a terminated session — is answered with
             `invalid_grant` and an identical body; on re-use the session is additionally
@@ -366,7 +415,8 @@ paths:
         '401':
           description: >-
             Client authentication failed or is missing (`invalid_client`) — A_25661-01,
-            A_25659-01; not used for the token exchange of Workload Identity Federation. The token endpoint
+            A_25659-01; not used for the token exchange of Workload Identity Federation; with `jwt-bearer` only for an unknown
+            `client_id` (T04). The token endpoint
             never signals step-up (`insufficient_user_authentication`): step-up need is signalled
             only by the protected endpoints per RFC 9470 (PEP, A_28525-03; client management), whose `WWW-Authenticate` header supplies the `acr_values`. An insufficient
             authentication level at the token endpoint is evaluated by the Policy Engine via
@@ -456,25 +506,14 @@ paths:
             A component required for the decision is not available
             (`temporarily_unavailable`); no tokens are issued. This includes the token
             exchange of Workload Identity Federation when the JWKS of a registered issuer
-            cannot be obtained and no valid cached copy exists, and the token exchange
-            with an SM(C)-B-signed subject token when no usable OCSP response for the
-            SM(C)-B certificate is available and the Authorization Server is configured
-            to fail closed (default); the Policy Engine is not asked then.
-            From Stufe 3 on also when the Policy Engine denies solely because the
-            revocation status of the SM(C)-B certificate is unavailable (`reason_codes`
-            only `revocation_status_unavailable` and no other reason, row AG17 of
-            Tab-ZETA-Ablehnungsgründe). From Stufe 3 on the body carries `denial_reason`
-            `revocation_status_unavailable` and `trace_id` in both cases (fail closed and
-            policy denial; row AG17). The
+            cannot be obtained and no valid cached copy exists. A missing OCSP status of
+            the SM(C)-B certificate is not a 503 case (see 400). The
             client repeats at the earliest after `Retry-After`, at most once per
             original request from Stufe 3 on (T18).
           headers:
             Retry-After:
               description: >-
                 Optional (T18): seconds after which the client may repeat the request.
-                From Stufe 3 on always set for `denial_reason`
-                `revocation_status_unavailable`: `retry_after` of the decision or the
-                configured default (60 s), at least 30 s.
               example: 60
               schema:
                 type: integer
@@ -483,8 +522,4 @@ paths:
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '../schemas/zeta-error.yaml'
-                properties:
-                  trace_id:
-                    $ref: '../schemas/token-response.yaml#/definitions/traceId'
+                $ref: '../schemas/zeta-error.yaml'

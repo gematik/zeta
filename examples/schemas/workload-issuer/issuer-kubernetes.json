@@ -1,0 +1,16 @@
+{
+    "api_version": "zeta.gematik.de/v1",
+    "kind": "WorkloadIssuer",
+    "metadata": {
+        "environment": "TU",
+        "status": "example",
+        "generated_at": "2026-11-30T12:00:00Z",
+        "note": "Formatbeispiel: Aussteller ist ein Kubernetes-Cluster; Service-Account-Tokens werden bis zur Rotation mehrfach verwendet."
+    },
+    "issuer": "https://k8s-oidc.anbieter-d.example.de",
+    "issuer_type": "other",
+    "provider": "Anbieter D",
+    "jwks_uri": "https://k8s-oidc.anbieter-d.example.de/openid/v1/jwks",
+    "max_token_lifetime_seconds": 600,
+    "jti_reuse_allowed": true
+}

@@ -8,6 +8,7 @@
         "note": "Formatbeispiel: Anbieter ohne ZETA Guard hat einen Signaturschlüssel registriert."
     },
     "issuer": "https://wif.anbieter-c.example.de",
+    "issuer_type": "other",
     "provider": "Anbieter C",
     "jwks": {
         "keys": [

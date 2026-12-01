@@ -1,5 +1,5 @@
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.0.0"
+schemaVersion: "1.1.0"
 title: Workload Issuer
 description: >
   Schema für die Konfiguration eines Ausstellers von Subject Tokens der
@@ -19,6 +19,14 @@ description: >
   jwks_uri abgerufenen JWKS. Welche Workloads (Paar
   iss, sub) welche Scopes erhalten, entscheidet die Policy Engine.
 
+  Änderung 1.0.0 -> 1.1.0: neue Felder issuer_type,
+  max_token_lifetime_seconds und jti_reuse_allowed für Aussteller, die kein
+  ZETA Guard sind (z. B. Kubernetes-Cluster). Signaturen nur noch ES256:
+  jwks nimmt nur Schlüssel auf P-256 auf, P-384 (ES384) entfällt. Dateien
+  ohne P-384-Schlüssel bleiben gültig, Bedeutung unverändert. Ein Authorization Server nach 1.0.0 lehnt Dateien mit den neuen
+  Feldern ab. Minor, weil die Workload Identity Federation noch nicht
+  verwendet wird.
+
 type: object
 additionalProperties: false
 required:
@@ -36,6 +44,21 @@ then:
     required: [jwks_uri]
 else:
   required: [jwks_uri]
+
+# Ohne issuer_type = other gelten die strengen Vorgaben für ZETA Guards.
+allOf:
+  - if:
+      required: [issuer_type]
+      properties:
+        issuer_type:
+          const: other
+    then: {}
+    else:
+      properties:
+        max_token_lifetime_seconds:
+          maximum: 300
+        jti_reuse_allowed:
+          const: false
 
 properties:
   api_version:
@@ -77,8 +100,41 @@ properties:
     format: uri
     description: >
       Wert des Claims iss der Subject Tokens dieses Ausstellers
-      (subject-token-workload.yaml). Exakter String-Vergleich, nur https.
+      (subject-token-workload.yaml). Exakter String-Vergleich, nur https. Je
+      Wert höchstens ein Eintrag mit metadata.status = normative; liegen
+      mehrere vor, verwendet der Authorization Server keinen davon.
     pattern: "^https://"
+  issuer_type:
+    type: string
+    description: >
+      Art des Ausstellers. `zeta_guard` (Default): Authorization Server eines
+      ZETA Guard; max_token_lifetime_seconds höchstens 300, jti_reuse_allowed
+      nur false. `other`: anderer
+      Aussteller, z. B. ein Kubernetes-Cluster, ein Cloud-Anbieter, der mit
+      ES256 signiert, oder ein
+      registrierter Signaturschlüssel ohne ZETA Guard.
+    enum: [zeta_guard, other]
+    default: zeta_guard
+  max_token_lifetime_seconds:
+    type: integer
+    description: >
+      Höchste Gültigkeitsdauer (exp - iat) der Subject Tokens dieses
+      Ausstellers; längere lehnt der Secure Token Service mit invalid_grant ab.
+      Auf das Nötige begrenzen: Kubernetes stellt Service-Account-Tokens für
+      mindestens 600 Sekunden aus.
+    minimum: 1
+    maximum: 3600
+    default: 300
+  jti_reuse_allowed:
+    type: boolean
+    description: >
+      false (Default): Das Subject Token trägt jti, und jedes Paar (iss, jti)
+      wird nur einmal angenommen. true: Das Subject Token darf bis exp
+      mehrfach verwendet werden, jti darf fehlen. Nur für Aussteller, die
+      Subject Tokens zur mehrfachen Verwendung ausgeben (z. B. aus einer Datei
+      gelesene Kubernetes-Service-Account-Tokens). Ein abgegriffenes Subject
+      Token ist dann bis exp bei demselben Empfänger einsetzbar.
+    default: false
   provider:
     type: string
     description: >
@@ -100,7 +156,8 @@ properties:
       registriert wurde (A_28437-02, Alternative). Ein Schlüsselwechsel
       erfordert eine Änderung der Konfiguration; der Aussteller nimmt den
       neuen Schlüssel erst in Gebrauch, wenn die Konfiguration mit beiden
-      Schlüsseln bei allen Empfängern eingespielt ist.
+      Schlüsseln bei allen Empfängern eingespielt ist. kid ist innerhalb von
+      keys eindeutig.
     additionalProperties: false
     required:
       - keys
@@ -117,7 +174,9 @@ properties:
     description: >
       Adresse des JWKS des Ausstellers (nur https), wenn ein Authorization
       Server registriert wurde. Der ZETA Guard ruft sie mit TLS und
-      Zertifikatsprüfung ab; Schlüsselverweise im Header des Subject Token
+      Zertifikatsprüfung ab und verwendet daraus nur Schlüssel auf P-256
+      (ES256); bei gleichem kid mehrerer solcher Schlüssel keinen davon. Die
+      Adresse ist ohne Authentisierung erreichbar. Schlüsselverweise im Header des Subject Token
       (jku, x5u, jwk, x5c) verwendet er nicht.
     pattern: "^https://"
 
@@ -142,7 +201,7 @@ properties:
 definitions:
   ecPublicJwk:
     type: object
-    description: Öffentlicher EC-Schlüssel (RFC 7518) für ES256 bzw. ES384.
+    description: Öffentlicher EC-Schlüssel (RFC 7518) für ES256.
     additionalProperties: false
     required:
       - kty
@@ -156,13 +215,13 @@ definitions:
         const: EC
       crv:
         type: string
-        enum: [P-256, P-384]
+        const: P-256
       x:
         type: string
-        pattern: "^[A-Za-z0-9_-]+$"
+        pattern: "^[A-Za-z0-9_-]{43}$"
       y:
         type: string
-        pattern: "^[A-Za-z0-9_-]+$"
+        pattern: "^[A-Za-z0-9_-]{43}$"
       kid:
         type: string
         minLength: 1
@@ -171,4 +230,4 @@ definitions:
         const: sig
       alg:
         type: string
-        enum: [ES256, ES384]
+        const: ES256

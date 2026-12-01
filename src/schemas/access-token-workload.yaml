@@ -3,7 +3,7 @@
 # Token Service. See also https://www.rfc-editor.org/rfc/rfc9068.html and
 # https://www.rfc-editor.org/rfc/rfc8693.html
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.1.0"
+schemaVersion: "1.1.1"
 title: Access Token (Workload)
 description: >-
   Access token that the Authorization Server, acting as Secure Token Service,
@@ -20,6 +20,10 @@ description: >-
   accepts a token with this profile only on routes configured for
   service-to-service communication; a token without cnf
   is accepted only with this profile.
+
+  Change 1.1.0 -> 1.1.1 (description only): the token exchange request names
+  the target with resource or audience; both lead to ver 2 and an unchanged
+  aud. The subject token issuer may be any registered issuer.
 type: object
 properties:
   header:
@@ -69,17 +73,18 @@ properties:
       client_id:
         type: string
         description: >-
-          Issuer of the validated subject token, i.e. the authorization server or
-          signing key of the requesting provider registered with gematik
+          Issuer of the validated subject token, i.e. the authorization server,
+          signing key or other issuer of the requesting provider registered with gematik
           (gemSpec_ZETA 2.0.1 A_28437-02). RFC 9068 requires client_id; in
           Workload Identity Federation the requesting party is identified by the
           registered issuer, not by a dynamic client registration.
       ver:
         type: integer
         description: >-
-          Token-issuance contract version. Always 2: aud is the resource
-          indicator (RFC 8707) of the token exchange, unchanged. The legacy contract (audience parameter, ver 1) is not
-          offered for Workload Identity Federation.
+          Token-issuance contract version. Always 2: aud is the value of resource
+          (RFC 8707) or audience (RFC 8693) of the token exchange, unchanged. The
+          legacy contract (ver 1) is not offered for Workload Identity Federation;
+          audience does not select it here.
         enum:
           - 2
       aud:
@@ -93,7 +98,7 @@ properties:
           type: string
         description: >-
           Resource identifier of the target service, character by character the
-          `resource` parameter of the token exchange: the main resource of the
+          `resource` or `audience` parameter of the token exchange: the main resource of the
           target ZETA Guard, `https://<host>[:<port>]/` (opr-well-known.yaml).
           Changed in 1.1.0: formerly a logical audience determined by the Policy
           Engine decision. Minor version because

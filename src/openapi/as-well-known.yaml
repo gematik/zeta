@@ -1,7 +1,15 @@
 openapi: 3.1.0
 info:
   title: OAuth 2.0 Authorization Server Metadata Endpunkt
-  version: 1.1.0
+  version: 1.2.0
+  description: |
+    Neu in 1.2.0: Das Dokument liegt nach RFC 8414 Abschnitt 3.1 unter
+    `/.well-known/oauth-authorization-server`, gefolgt vom Pfad des `issuer`, z. B.
+    `https://popp.example.de/.well-known/oauth-authorization-server/auth/realms/zeta-guard`
+    für den `issuer` `https://popp.example.de/auth/realms/zeta-guard`. Der Pfad des
+    `issuer` hat mehrere Segmente und ist je Deployment fest; er ist deshalb nicht als
+    Pfadparameter modelliert. Der Pfad in `paths` steht für beide Bereitstellungen:
+    unter der URL nach RFC 8414 (Pflicht) und im Übergang an der Host-Wurzel.
 paths:
   /.well-known/oauth-authorization-server:
     get:
@@ -9,6 +17,17 @@ paths:
       summary: Well-Known-JSON-Objekt herunterladen
       description: |
         Dieser Endpunkt gibt ein JSON-Dokument zurück, das Metadaten über die Konfiguration des Autorisierungsservers enthält.
+
+        **URL:** Der ZETA Guard stellt das Dokument unter `/.well-known/oauth-authorization-server`, gefolgt vom Pfad
+        des `issuer`, bereit (RFC 8414 Abschnitt 3.1). Bis zum Stichtag des Übergangs stellt er dasselbe Dokument
+        (gleicher Inhalt, gleicher ETag) zusätzlich an der Host-Wurzel unter `/.well-known/oauth-authorization-server`
+        bereit; danach darf er es dort weiter bereitstellen. `issuer` endet nicht auf `/`.
+
+        Der ZETA Client bildet die URL aus dem ersten Eintrag von `authorization_servers` der Protected Resource
+        Metadata nach RFC 8414 Abschnitt 3.1. Antwortet der ZETA Guard bis zum Stichtag mit 404, ruft der Client das
+        Dokument einmal an der Host-Wurzel derselben Authority ab; bis zum Stichtag gilt `issuer` auch dann als gleich,
+        wenn er sich vom Eintrag in `authorization_servers` nur durch einen abschließenden `/` unterscheidet. Danach
+        verwendet der Client den `issuer` aus dem Dokument.
 
         Der ZETA Guard liefert in der Antwort einen ETag-Header, der sich bei jeder inhaltlichen Änderung des Dokuments ändert,
         sowie einen Cache-Control-Header mit max-age (höchstens 86400 Sekunden). Der ZETA Client sendet bei erneuten Abfragen
@@ -36,7 +55,9 @@ paths:
             Cache-Control:
               $ref: '#/components/headers/CacheControl'
         '404':
-          description: Not Found
+          description: >-
+            Not Found. Bis zum Stichtag des Übergangs ruft der ZETA Client das Dokument nach einer 404 unter der URL
+            nach RFC 8414 einmal an der Host-Wurzel ab.
         '500':
           description: Internal Server Error
 components:

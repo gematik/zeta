@@ -57,28 +57,12 @@ opt Client Assertion, Attestierung und Signatur des Subject Token gültig, Zerti
   opt keine verwertbare OCSP Response
     AuthS ->> Telemetrie: OTel-Log-Event zeta.ocsp.responder_unavailable\n(Responder-URL, Fehlerart, failure_count; gedrosselt)
     Telemetrie ->> SIEM: Event weiterleiten
-    note right of Telemetrie
-      Betreiber erhält nur die Metrik
-      zeta.ocsp.responder.failures
-      (server.address, error.type)
-    end note
-    AuthS -> AuthS: Fehlschlag für die Entscheidung nach Konfiguration vormerken
   end
 end
-alt Validation successful
-    alt keine verwertbare OCSP Response und Konfiguration fail_closed (Standard)
-        AuthS --> Client: 503 Service Unavailable {"error": "temporarily_unavailable"}, Retry-After (optional)\n(keine Abfrage der Policy Engine; ab Stufe 3\ndenial_reason revocation_status_unavailable)
-    else verwertbare OCSP Response oder Konfiguration policy
-        AuthS -> AuthS: Policy Engine Input erstellen\n(bei Konfiguration policy ggf. mit ocsp_failures)
+alt Validation successful (OCSP certStatus good oder\nkeine verwertbare OCSP Response bei Konfiguration fail_open)
+        AuthS -> AuthS: Policy Engine Input erstellen
         AuthS -> OPA++: POST /v1/data/authz {Policy Engine Input}
         OPA --> AuthS--: Policy Decision
-        note right of OPA
-          Bei ocsp_failures entscheidet die Policy
-          über fail open (allow) oder fail closed
-          (deny); ohne Auswertung fail open.
-          Betreiber sollte policy nur wählen, wenn
-          die Policy ocsp_failures auswertet.
-        end note
 
         alt Policy Decision allow
             AuthS -> AuthS: Create Token (Access Token, Refresh Token)
@@ -94,17 +78,14 @@ alt Validation successful
               Ab Stufe 3: Mapping der reason_codes nach
               Tab-ZETA-Ablehnungsgründe;
               Body zusätzlich denial_reason, trace_id.
-              revocation_status_unavailable als einziger
-              Grund: 503 temporarily_unavailable + Retry-After.
             end note
         end
-    end
 else Validation fehlerhaft
     alt Client-Authentifizierung fehlgeschlagen (Client Assertion)
         AuthS --> Client: 401 Unauthorized {"error": "invalid_client"}
     else DPoP-Proof ungültig
         AuthS --> Client: 400 Bad Request {"error": "invalid_dpop_proof"}
-    else Subject-Token/SM(C)-B ungültig oder gesperrt (OCSP revoked/unknown), Nonce/Grant ungültig
+    else Subject-Token/SM(C)-B ungültig oder gesperrt (OCSP revoked/unknown;\nkeine verwertbare OCSP Response bei Konfiguration fail_closed, Standard), Nonce/Grant ungültig
         AuthS --> Client--: 400 Bad Request {"error": "invalid_grant"}
     end
 end

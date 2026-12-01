@@ -1,35 +1,64 @@
 openapi: 3.1.0
 info:
   title: OpenID Federation Entity Configuration Endpunkt des Authorization Servers
-  version: 1.1.0
+  version: 2.0.0
   description: |
     Der ZETA Guard Authorization Server ist Relying Party der TI-Föderation (A_25655) und
     veröffentlicht seine Entity Configuration (selbst signiertes Entity Statement) unter
-    dem von OpenID Federation festgelegten Pfad. Inhalt und Regeln:
-    `as-entity-statement.yaml`.
+    dem von OpenID Federation festgelegten Pfad, angehängt an seinen Entity Identifier.
+    Inhalt und Regeln: `as-entity-statement.yaml` 2.0.0.
+
+    Neu in 2.0.0 (nicht abwärtskompatibel): Der Entity Identifier ist der `issuer` des
+    Authorization Servers mit Pfad. Die Entity Configuration liegt daher unter
+    `<issuer>/.well-known/openid-federation` und nicht mehr an der Host-Wurzel; die
+    Host-Wurzel gehört dem Fachdienst, der dort ein eigenes Entity Statement
+    veröffentlichen kann. Der Pfad des `issuer` steht in der Server-Variable `issuerPath`.
 
     Der Authorization Server erzeugt das Statement selbst und ohne manuellen Eingriff:
-      * `iss` = `sub` = Entity Identifier des Authorization Servers,
-      * `exp - iat` höchstens 86400 Sekunden; das Statement wird vor Ablauf und bei jeder
-        inhaltlichen Änderung neu ausgestellt,
+      * `iss` = `sub` = Entity Identifier = `issuer` des OAuth Authorization Server
+        Well-known JSON Dokuments, zeichengleich, ohne abschließenden `/`,
+      * `exp - iat` = 86400 Sekunden; Neuausstellung in einem konfigurierbaren Intervall
+        von 1 bis 12 Stunden (Standard 6 Stunden); alle Instanzen liefern dieselbe, zuletzt
+        in der Datenbank eingetragene Ausstellung aus,
+      * eine geplante Änderung, die einen veröffentlichten Wert ersetzt, erscheint in der
+        letzten Stunde vor dem `exp` der zuletzt veröffentlichten Entity Configuration;
+        reguläre Neuausstellungen sind bis dahin ausgesetzt,
       * `metadata.openid_relying_party.redirect_uris` = alle redirect_uris mit letztem
-        Pfad-Abschnitt `oidc` aus den Redirect-URI-Daten des Provisioning Images; ändert
-        sich das Provisioning Image, wird das Statement neu ausgestellt (A_25656-01),
+        Pfad-Abschnitt `oidc` aus den Redirect-URI-Daten des Provisioning Images; der
+        Authorization Server übernimmt Änderungen mit der nächsten Neuausstellung
+        (A_25656-01),
       * `metadata.openid_relying_party.jwks` enthält das mTLS-Client-Zertifikat für
         `self_signed_tls_client_auth` und den Schlüssel zur Entschlüsselung des ID-Token,
-      * `metadata.oauth_authorization_server` verweist auf die Schlüssel, mit denen andere
-        ZETA Guards ZETA Attestation Token dieses Authorization Servers prüfen (A_29915-01),
-      * `jwks` enthält die Federation Entity Signing Keys; ein neuer Schlüssel wird
-        mindestens 24 Stunden vor seiner ersten Verwendung veröffentlicht.
+      * `metadata.oauth_authorization_server` verweist ausschließlich über `signed_jwks_uri`
+        auf die Schlüssel, mit denen andere ZETA Guards ZETA Attestation Token dieses
+        Authorization Servers prüfen (A_29915-01); `issuer` und `ti_security_class`
+        bleiben,
+      * `jwks` enthält die Federation Entity Signing Keys; ein neuer Schlüssel steht
+        mindestens 72 Stunden vor seiner ersten Verwendung in der Entity Configuration
+        und wird frühestens 48 Stunden nach der ersten Ausstellung eines Subordinate
+        Statements, das ihn enthält, zum Signieren verwendet,
+      * `kid` ist deterministisch aus dem öffentlichen Schlüssel abgeleitet.
 servers:
-  - url: https://as.example.com
+  - url: https://{host}{issuerPath}
+    description: Entity Identifier des Authorization Servers (= `issuer`).
+    variables:
+      host:
+        default: popp.example.de
+        description: Host des TI 2.0 Dienstes.
+      issuerPath:
+        default: /auth/realms/zeta-guard
+        description: >-
+          Pfad des `issuer`, beginnt mit `/`, mindestens ein Segment, ohne abschließenden
+          `/`; je Deployment fest.
 paths:
   /.well-known/openid-federation:
     get:
       operationId: getEntityConfiguration
       summary: Entity Configuration des Authorization Servers abrufen
       description: |
-        Liefert die Entity Configuration als signiertes JWT (JWS Compact Serialization).
+        Liefert die Entity Configuration als signiertes JWT (JWS Compact Serialization)
+        unter `<issuer>/.well-known/openid-federation`. Der PEP leitet die Route ohne
+        Tokenprüfung weiter, nur für GET und HEAD.
         Header und Payload des JWT entsprechen `as-entity-statement.yaml`. Der Endpunkt ist
         nicht authentisiert; er wird von sektoralen IDPs, vom Federation Master und von
         anderen ZETA Guards abgerufen.

@@ -1,9 +1,9 @@
 # Schema for the Entity Configuration (self-signed Entity Statement) of the
 # ZETA Guard Authorization Server as Relying Party of the TI-Föderation.
-# Served at GET <iss>/.well-known/openid-federation
+# Served at GET <issuer>/.well-known/openid-federation
 # (Content-Type: application/entity-statement+jwt).
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.1.0"
+schemaVersion: "2.0.0"
 title: ZETA Guard Authorization Server Entity Statement
 description: >-
   Entity Configuration des ZETA Guard Authorization Servers (AuthS) in der
@@ -26,18 +26,46 @@ description: >-
   Neu in 1.1.0 (abwärtskompatibel): optionaler Parameter
   oauth_authorization_server.ti_security_class (Sicherheitsklasse des
   Dienstes für die fachdienstübergreifende Fast-Path-Registrierung).
+  Neu in 2.0.0 (nicht abwärtskompatibel):
+  (a) iss und sub sind der issuer des Authorization Servers mit Pfad; die
+  Entity Configuration liegt unter <issuer>/.well-known/openid-federation,
+  nicht mehr an der Host-Wurzel, die dem Fachdienst gehört. Pattern
+  issuerEntityIdentifier statt entityIdentifier.
+  (b) oauth_authorization_server veröffentlicht die Token-Signaturschlüssel
+  ausschließlich über signed_jwks_uri (Pflicht); jwks und jwks_uri entfallen.
+  issuer und ti_security_class bleiben unverändert.
+  (c) kid ist nicht mehr auf UUIDv7 beschränkt, sondern deterministisch aus
+  dem öffentlichen Schlüssel abgeleitet (Definition keyId); für Instanzen
+  eine Lockerung.
+  (d) exp - iat ist genau 86400 s.
 
   Nicht in draft-07 ausdrückbare Regeln, die zusätzlich gelten:
   (1) payload.iss und payload.sub sind identisch (OpenID Federation 1.1, Entity
   Configuration).
-  (2) payload.exp - payload.iat <= 86400 s; das Statement wird vor Ablauf und bei
-  jeder Änderung neu ausgestellt (A_28857).
-  (3) header.kid referenziert einen Schlüssel aus payload.jwks.
-  (4) redirect_uris und scope dürfen erst nach positiver Rückmeldung des Superiors
-  geändert werden; iss ist unveränderlich (A_27504-01).
-  (5) Neue Signaturschlüssel werden mindestens 24 h vor Verwendung in
-  payload.jwks veröffentlicht (A_28859); alle Schlüssel werden nach maximal
-  398 Tagen getauscht (A_23185-01).
+  (2) payload.iss ist zeichengleich mit dem issuer des OAuth Authorization
+  Server Well-known JSON Dokuments und mit
+  metadata.oauth_authorization_server.issuer.
+  (3) payload.exp - payload.iat = 86400 s. Der AuthS stellt die Entity
+  Configuration in einem konfigurierbaren Intervall von 1 bis 12 Stunden neu
+  aus (Standard 6 Stunden). Eine geplante Änderung, die einen veröffentlichten
+  Wert ersetzt, veröffentlicht er in der letzten Stunde vor dem exp der
+  zuletzt veröffentlichten Entity Configuration. Alle Instanzen liefern
+  dieselbe, zuletzt in der Datenbank eingetragene Ausstellung aus.
+  (4) header.kid referenziert einen Schlüssel aus payload.jwks.
+  (5) redirect_uris und scope dürfen erst nach positiver Rückmeldung des
+  Superiors geändert werden; iss ist unveränderlich, eine Änderung erfordert
+  eine Neuregistrierung (gemSpec_IDP_FD 2.2.0 A_27504-01).
+  (6) Neue Schlüssel (Federation Entity Signing Key, mTLS-Client-Zertifikat,
+  ID-Token-Verschlüsselung) stehen mindestens 72 Stunden vor ihrer ersten
+  Verwendung in der Entity Configuration. Einen neuen Federation Entity
+  Signing Key verwendet der AuthS frühestens 48 Stunden nach der ersten
+  Ausstellung eines Subordinate Statements des Superiors, das ihn enthält;
+  nach einer Kompromittierung frühestens mit der Bestätigung des Ersetzens
+  durch den Federation Master. Ein abgelöster Schlüssel bleibt mindestens bis
+  zum exp der letzten Entity Configuration, die ihn enthielt, plus 24 Stunden
+  veröffentlicht. Alle Schlüssel werden nach höchstens 398 Tagen getauscht.
+  (7) iss und sub enthalten keinen Standardport (:443), keinen Port über
+  65535 und keine Punktsegmente (/./, /../), auch nicht prozentkodiert.
 type: object
 properties:
   header:
@@ -49,10 +77,10 @@ properties:
         description: Signaturalgorithmus. Zulässig ist nur ES256 (P-256, A_23196).
         const: ES256
       kid:
-        $ref: "#/definitions/uuidv7"
+        $ref: "#/definitions/keyId"
         description: >-
-          Key Identifier des Federation Entity Signing Key im UUIDv7-Format
-          (RFC 9562). Referenziert einen Schlüssel aus payload.jwks.
+          Key Identifier des Federation Entity Signing Key. Referenziert einen
+          Schlüssel aus payload.jwks.
       typ:
         type: string
         description: Typ des JWS gemäß OpenID Federation 1.1.
@@ -67,19 +95,20 @@ properties:
     description: Claims der Entity Configuration (gemSpec_IDP_FD Tabelle 4).
     properties:
       iss:
-        $ref: "#/definitions/entityIdentifier"
+        $ref: "#/definitions/issuerEntityIdentifier"
         description: >-
           Entity Identifier des AuthS und damit sein dauerhafter Identifier in der
-          TI-Föderation. Identisch mit sub. Für den ZETA Guard ist dies die
-          Basis-URL des Dienstes auf Host-Ebene (z. B. https://zeta-guard.example.de)
-          ohne Pfad, Query, Fragment oder abschließenden Schrägstrich. Der Identifier
-          enthält keine Implementierungsdetails (Context-Path, Realm), weil jede
-          Änderung eine Deregistrierung und Neuregistrierung erzwingt (Hinweis zu
-          A_27504-01). Die Entity Configuration liegt entsprechend unter
-          <iss>/.well-known/openid-federation (gemSpec_ZETA, Schnittstellen des
-          Authorization Servers).
+          TI-Föderation. Identisch mit sub und zeichengleich mit dem issuer des
+          OAuth Authorization Server Well-known JSON Dokuments, also mit Pfad
+          (z. B. https://popp.example.de/auth/realms/zeta-guard), ohne Query,
+          Fragment und abschließenden Schrägstrich. Derselbe Wert ist client_id
+          beim sektoralen IDP und iss der Token des AuthS. Die Host-Wurzel
+          gehört dem Fachdienst, der dort ein eigenes Entity Statement
+          veröffentlichen kann. Der Wert ist vor der Registrierung festzulegen;
+          jede Änderung erzwingt eine Neuregistrierung. Die Entity Configuration
+          liegt unter <iss>/.well-known/openid-federation.
       sub:
-        $ref: "#/definitions/entityIdentifier"
+        $ref: "#/definitions/issuerEntityIdentifier"
         description: Entity Identifier des AuthS. MUSS identisch mit iss sein.
       iat:
         type: integer
@@ -87,13 +116,16 @@ properties:
       exp:
         type: integer
         description: >-
-          Ablaufzeitpunkt in Sekunden seit 1970 (RFC 7519). exp - iat darf
-          86400 s nicht überschreiten (A_28857).
+          Ablaufzeitpunkt in Sekunden seit 1970 (RFC 7519). exp - iat ist
+          genau 86400 s (Regel (3)).
       jwks:
         type: object
         description: >-
           Öffentliche Federation Entity Signing Keys, mit denen dieses Entity
-          Statement signiert ist bzw. künftig signiert wird (Rollover, A_28859).
+          Statement signiert ist, künftig signiert wird oder bis zum Ende des
+          Nachlaufs signiert war (Schlüsselwechsel nach Regel (6)). Dieselben
+          Schlüssel signieren das signierte JWKS aus
+          metadata.oauth_authorization_server.signed_jwks_uri.
           Enthält ausschließlich diese Schlüssel; TLS-, Verschlüsselungs- und
           Token-Signaturschlüssel stehen in den Metadatenblöcken.
         properties:
@@ -199,16 +231,35 @@ required:
   - payload
 
 definitions:
-  uuidv7:
+  keyId:
     type: string
-    description: UUID Version 7 gemäß RFC 9562 (A_28208).
-    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    description: >-
+      Key Identifier, deterministisch aus dem öffentlichen Schlüssel abgeleitet
+      und je Schlüssel eindeutig, damit alle Instanzen ohne gemeinsamen Zustand
+      denselben Wert verwenden, z. B. base64url(SHA-256) über den öffentlichen
+      Schlüssel (Keycloak-Standard) oder RFC-7638-Thumbprint. Abweichend von
+      gemSpec_IDP_FD 2.2.0 A_23034-02 nicht im UUIDv7-Format.
+    minLength: 1
+    maxLength: 128
+    pattern: "^[A-Za-z0-9_-]+$"
 
   entityIdentifier:
     type: string
     format: uri
     description: HTTPS-URL ohne Query, Fragment, Nutzerinformation und abschließenden Schrägstrich.
     pattern: "^https://[^/?#@\\s]+(/[^?#\\s]*[^/?#\\s])?$"
+
+  issuerEntityIdentifier:
+    type: string
+    format: uri
+    description: >-
+      Entity Identifier des AuthS = issuer: HTTPS-URL mit Host in
+      Kleinbuchstaben, optionalem Port und mindestens einem Pfadsegment, ohne
+      leere Segmente, Query, Fragment, Nutzerinformation und abschließenden
+      Schrägstrich. Ohne Lookahead, damit RE2-basierte Validatoren und
+      Codegeneratoren das Pattern übernehmen; Standardport, Portbereich und
+      Punktsegmente regelt Regel (7).
+    pattern: "^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]{1,5})?(/[^/?#\\s]+)+$"
 
   httpsRedirectUri:
     type: string
@@ -222,8 +273,8 @@ definitions:
   ecP256Jwk:
     type: object
     description: >-
-      Öffentlicher EC-Schlüssel auf Kurve P-256 (A_23196). kid im UUIDv7-Format,
-      der den Erzeugungszeitpunkt widerspiegelt (A_28208).
+      Öffentlicher EC-Schlüssel auf Kurve P-256 (A_23196). kid deterministisch
+      aus dem öffentlichen Schlüssel abgeleitet (Definition keyId).
     properties:
       kty:
         type: string
@@ -238,7 +289,7 @@ definitions:
         type: string
         pattern: "^[A-Za-z0-9_-]{43}$"
       kid:
-        $ref: "#/definitions/uuidv7"
+        $ref: "#/definitions/keyId"
       use:
         type: string
         enum:
@@ -366,7 +417,7 @@ definitions:
         description: >-
           Bei der Registrierung in der TI-Föderation hinterlegte redirect_uris
           (A_27504-01). Für den ZETA Guard sind dies die oidc_redirect_uris aller
-          zulässigen Clients (A_25656), also die vorab bei der gematik
+          zulässigen Clients (gemSpec_ZETA 2.0.0 A_25656-01), also die vorab bei der gematik
           registrierten claimed-HTTPS-URIs (Universal Links / App Links) auf der
           Domain des App-Herstellers mit letztem Pfad-Abschnitt "oidc" (siehe
           dcr-request.yaml, redirect_uris). Der sektorale IDP prüft die
@@ -375,7 +426,12 @@ definitions:
           AuthS. Pfade von Admin- oder Account-Konsolen sind unzulässig.
           Quelle der Liste ist die Client-Registry des Provisioning Images
           (client-registry.yaml): alle redirect_uris mit letztem Pfad-Abschnitt
-          "oidc". Ändert sich die Registry, stellt der AuthS das Statement neu aus.
+          "oidc". Die gematik nimmt eine Redirect-URI erst in das Provisioning
+          Image auf, wenn der Federation Master sie bestätigt hat, und
+          frühestens 48 Stunden danach; der AuthS übernimmt sie mit der
+          nächsten Neuausstellung. Entfernte Redirect-URIs nimmt die gematik
+          zuerst aus dem Provisioning Image und erst danach beim Federation
+          Master heraus.
         minItems: 1
         uniqueItems: true
         items:
@@ -516,42 +572,36 @@ definitions:
       Metadatenblock oauth_authorization_server (RFC 8414 über OpenID Federation
       1.1). Über ihn beziehen die Authorization Server anderer ZETA Guards die
       Schlüssel, mit denen sie ZETA Attestation Token (A_29915-01) dieses AuthS
-      prüfen. Die Werte
+      prüfen, ausschließlich über signed_jwks_uri. jwks und jwks_uri sind
+      unzulässig, weil nur das signierte JWKS an den Federation Entity Signing
+      Key und damit an die Trust Chain gebunden ist. Die Werte
       entsprechen as-well-known.yaml; hier ist nur das für die Föderation
       erforderliche Minimum festgelegt. Ausnahme: ti_security_class steht nur
       in den Föderationsmetadaten, nicht in as-well-known.yaml, weil der Wert
       erst durch die Validierung des Federation Master verlässlich ist.
     properties:
       issuer:
-        type: string
-        format: uri
-        description: Issuer der vom AuthS ausgestellten Token (iss im Access Token).
-      jwks_uri:
-        type: string
-        format: uri
-        description: URL des JWKS mit PuK.AuthS.Sig.
+        $ref: "#/definitions/issuerEntityIdentifier"
+        description: >-
+          Issuer der vom AuthS ausgestellten Token (iss im Access Token);
+          zeichengleich mit payload.iss (Regel (2)).
       signed_jwks_uri:
         type: string
         format: uri
-        description: URL eines mit dem Federation Entity Signing Key signierten JWKS mit PuK.AuthS.Sig.
-      jwks:
-        type: object
-        description: JWKS mit PuK.AuthS.Sig (use=sig).
-        properties:
-          keys:
-            type: array
-            minItems: 1
-            items:
-              type: object
-              properties:
-                use:
-                  type: string
-                  const: sig
-              required:
-                - kty
-                - kid
-        required:
-          - keys
+        description: >-
+          URL des signierten JWKS mit den öffentlichen Token-Signaturschlüsseln
+          (PuK.AuthS.Sig) der Rollen Future, Active und Deprecated. Das
+          signierte JWKS ist ein JWS mit typ jwk-set+jwt und Content-Type
+          application/jwk-set+jwt, signiert mit einem Federation Entity Signing
+          Key aus payload.jwks (alg ES256), mit iss = sub = Entity Identifier
+          des AuthS und exp - iat höchstens 86400 s. Der AuthS stellt es bei
+          jeder Änderung des Schlüsselsatzes und spätestens alle 12 Stunden neu
+          aus und liefert es mit Cache-Control: no-store. Ein prüfender
+          Authorization Server verwendet es höchstens 1 Stunde nach dem Abruf,
+          nimmt keine Ausstellung mit kleinerem iat als dem für diesen
+          Aussteller gespeicherten an, ruft es bei unbekanntem kid höchstens
+          einmal je Minute neu ab und lehnt den Fast-Path ab, wenn kein gültiges
+          signiertes JWKS vorliegt.
       ti_security_class:
         type: integer
         minimum: 1
@@ -578,27 +628,13 @@ definitions:
           die Klasse keine der von der gematik festgelegten Klassen ist oder
           niedriger als die eigene. Bis zur Übernahme ist der Wert eine
           unbestätigte Selbstauskunft des AuthS.
-    # Genau eines von jwks, jwks_uri und signed_jwks_uri.
-    if:
-      required:
-        - jwks
-    then:
-      not:
-        anyOf:
-          - required:
-              - jwks_uri
-          - required:
-              - signed_jwks_uri
-    else:
-      if:
-        required:
-          - jwks_uri
-      then:
-        not:
-          required:
-            - signed_jwks_uri
-      else:
-        required:
-          - signed_jwks_uri
+    # Schlüssel nur über signed_jwks_uri; Generatoren werten not nicht aus.
+    not:
+      anyOf:
+        - required:
+            - jwks
+        - required:
+            - jwks_uri
     required:
       - issuer
+      - signed_jwks_uri

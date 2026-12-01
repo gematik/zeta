@@ -6,49 +6,57 @@
 # - HARDWARE
 # etc
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "2.0.1"
+schemaVersion: "3.0.0"
 title: Android Posture
 description: >-
   The posture of the client instance. The structure depends on the platform.
 
-  Hardware-gestützter Laufzeitnachweis (A_29809, Abb-ZETA-Client-Statement-mit-Android-Attestation):
+  Hardware-gestützter Laufzeitnachweis (A_29809-01, Abb-ZETA-Client-Statement-mit-Android-Attestation):
   Der ZETA Client bildet
 
-    clientDataHash = SHA-256(nonce || posture_c14n || puk_client_sig)
+    clientDataHash = SHA-256(jkt || nonce_bytes)
 
   mit
-  - nonce: UTF-8-Bytes des vom AuthS gelieferten Nonce-Strings (= Feld nonce),
-  - posture_c14n: UTF-8-Bytes der JCS-Kanonisierung (RFC 8785) dieses
-    Posture-Objekts OHNE die Felder signed_client_data_hash und
-    play_integrity_token (beide entstehen erst nach der Hashbildung); alle
-    übrigen gesendeten Felder – einschließlich nonce – gehen ein,
-  - puk_client_sig: PuK.Client.Sig in der Byte-Repräsentation nach
-    dcr-request.yaml, definitions/puk_client_sig_bytes (UTF-8 der
-    RFC-7638-Kanonisierung des JWK).
+  - jkt: die 32 Byte des JWK SHA-256 Thumbprint (RFC 7638) von
+    PuK.Client.Sig, d. h. SHA-256 der Byte-Repräsentation nach
+    dcr-request.yaml, definitions/puk_client_sig_bytes; derselbe Wert wie
+    cnf.jkt des DPoP-gebundenen Tokens, hier als Bytes (nicht base64url),
+  - nonce_bytes: die base64url-dekodierten Bytes (16 Byte) der vom AuthS
+    gelieferten Nonce (= Feld nonce),
 
   und signiert clientDataHash mit dem Attestation Key (PrK.AK.Sig) im TEE /
-  StrongBox (signed_client_data_hash). Die Verkettung ist eindeutig: der
-  AuthS bildet sie selbst aus der von ihm ausgestellten nonce, dem
-  empfangenen Posture-Objekt (das nonce nochmals enthält) und dem
-  registrierten Schlüssel; nur posture_c14n ist vom Client wählbar.
+  StrongBox (signed_client_data_hash). Die Posture-Daten gehen NICHT in
+  clientDataHash ein; es gibt keine Kanonisierung. Ihre Integrität sichert
+  die Signatur der Client Assertion (client-assertion-jwt.yaml), die das
+  Client Statement mit diesem Posture-Objekt in der gesendeten Form enthält
+  und mit PrK.Client.Sig signiert ist. signed_client_data_hash weist nach,
+  dass der bei der DCR attestierte Attestation Key frisch (nonce) und für
+  genau diesen Client Instance Key (jkt) signiert hat.
 
   Der AuthS MUSS vor jeder Verwendung der Posture-Daten
+  0. die Signatur der Client Assertion, die die Posture trägt, gegen den im
+     Registrierungsdatensatz hinterlegten Client Instance Key prüfen,
   1. nonce als von ihm ausgestellt, unverbraucht und nicht abgelaufen prüfen
      und dabei verbrauchen – atomar und genau einmal je Request. Dieselbe
      Nonce steht im selben Token-Request auch im DPoP Proof und – bei Token
      Exchange – im Subject Token; alle Fundstellen müssen gleich sein. Die
      plattformübergreifende Regel steht in dcr-request.yaml,
      definitions/nonce,
-  2. clientDataHash selbst nachrechnen; puk_client_sig bildet er aus dem im
+  2. clientDataHash selbst nachrechnen; jkt bildet er aus dem im
      Registrierungsdatensatz hinterlegten Client Instance Key, gegen den er
      auch die Signatur der Client Assertion prüft (nicht aus einem
-     selbst-behaupteten Wert),
+     selbst-behaupteten Wert), nonce_bytes aus der in 1. geprüften Nonce,
   3. signed_client_data_hash gegen den bei der DCR gepinnten Attestation Key
      (ak_jkt im Registrierungsdatensatz) verifizieren,
   4. ein mitgeliefertes play_integrity_token gemäß Feldbeschreibung prüfen.
   Schlägt eine Prüfung fehl, lehnt der AuthS den Request ab; unsignierte
   Posture-Daten werden für posture_type "android" nicht akzeptiert. Geräte
   ohne TEE / StrongBox nutzen posture_type "software" (posture-software.yaml).
+
+  Änderungen 2.0.1 → 3.0.0 (nicht abwärtskompatibel, Felder und required
+  unverändert): clientDataHash ohne Posture-Daten, ohne Kanonisierung
+  (RFC 8785 entfällt) und mit jkt statt puk_client_sig_bytes sowie
+  dekodierter Nonce; Prüfschritt 0 (Client Assertion) ergänzt.
 
   Änderungen 1.0.0 → 2.0.0 (nicht abwärtskompatibel): nonce und
   signed_client_data_hash ergänzt und verpflichtend;
@@ -140,7 +148,8 @@ properties:
     type: string
     description: >-
       Die vom AuthS über GET /nonce bezogene Nonce, unverändert als String.
-      Geht als UTF-8-Bytes in clientDataHash ein (siehe Schemabeschreibung).
+      Geht base64url-dekodiert (nonce_bytes) in clientDataHash ein (siehe
+      Schemabeschreibung).
       Einmalig verwendbar. Format nach A_28144-01 (base64url ohne Padding, 22 Zeichen; siehe dcr-request.yaml, definitions/nonce).
   signed_client_data_hash:
     type: string

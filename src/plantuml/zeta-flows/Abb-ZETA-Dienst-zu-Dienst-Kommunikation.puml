@@ -32,7 +32,8 @@ par Regelmäßiger Token Exchange (Subject Token gegen Access Token)
   cronjobClient -> AuthS++: Fordert Subject Token an
   AuthS --> cronjobClient--: Subject Token
 
-  cronjobClient -> ZetaSTS++: Fordert Access-Token an\n(Token Exchange mit Subject Token)
+  cronjobClient -> ZetaSTS++: Fordert Access-Token an\n(Token Exchange mit Subject Token,\nresource)
+  note right of ZetaSTS: Nimmt statt resource auch audience\nmit demselben Wert an
   ZetaSTS -> ZetaSTS: Prüft iss (konfigurierter Aussteller)\nund kid (gültiger JWKS-Cache des Ausstellers)
   alt kid nicht im gültigen JWKS-Cache (nur Aussteller mit jwks_uri)
     opt Abruf nicht gesperrt (höchstens einmal je Minute und Aussteller)
@@ -49,7 +50,7 @@ par Regelmäßiger Token Exchange (Subject Token gegen Access Token)
       note over cronjobClient, ZetaSTS: Ablauf endet
     end opt
   end alt
-  ZetaSTS -> ZetaSTS: Validiert Subject Token (Signaturprüfung)
+  ZetaSTS -> ZetaSTS: Validiert Subject Token (Signatur, aud, Gültigkeit,\nVorgaben des Ausstellers)
 
   alt Validation successful
     ZetaSTS -> ZetaSTS: Policy Engine Input erstellen

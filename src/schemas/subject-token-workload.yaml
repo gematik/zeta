@@ -1,22 +1,34 @@
 # Schema for the subject token of service-to-service communication (Workload
 # Identity Federation). Issuer is the authorization server of the requesting
-# provider (or a signing key registered with gematik); the receiver is the
+# provider, a signing key registered with gematik or another registered OpenID
+# Connect issuer (e.g. a Kubernetes cluster); the receiver is the
 # Secure Token Service of the target service. See also
 # https://www.rfc-editor.org/rfc/rfc8693.html and https://www.rfc-editor.org/rfc/rfc7519.html
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.0.0"
+schemaVersion: "1.1.0"
 title: Subject Token (Workload)
 description: >-
   Subject token that a workload presents in the token exchange (RFC 8693) of
   Workload Identity Federation (gemSpec_ZETA 2.0.1 A_28431). It is issued by
-  the authorization server of the requesting provider for one of its workloads and checked by the receiving Secure Token Service: signature against the JWKS of the registered issuer
+  the authorization server of the requesting provider, or another registered
+  issuer, for one of its workloads and checked by the receiving Secure Token Service: signature against the JWKS of the registered issuer
   (A_28437-02), iss, aud, exp, nbf and iat.
 
-  The issuer is either a ZETA Guard or a signing key of the provider
-  registered with gematik. The payload therefore deliberately allows further
+  The issuer is a ZETA Guard, a signing key of the provider registered with
+  gematik, or another OpenID Connect issuer registered with gematik (e.g. a
+  Kubernetes cluster). The payload therefore deliberately allows further
   claims (e.g. platform-specific claims of a Kubernetes service account token);
   the receiving Secure Token Service evaluates only the claims defined here and
   passes iss and sub to the Policy Engine (policy-engine-input-workload.yaml).
+
+  Which lifetime and re-use are accepted is configured
+  per issuer (workload-issuer.yaml 1.1.0). A ZETA Guard always issues subject
+  tokens with jti, a lifetime of at most 300 seconds and ES256.
+
+  Change 1.0.0 -> 1.1.0: alg is ES256 only (ES384 removed);
+  jti is no longer required by the schema; the lifetime limit depends on the
+  issuer. Code generators get an optional jti and one enum value less. Minor
+  version because Workload Identity Federation is not yet in use.
 type: object
 properties:
   header:
@@ -30,10 +42,11 @@ properties:
           - JWT
       alg:
         type: string
-        description: Asymmetric algorithm used to sign the JWT.
+        description: >-
+          Algorithm used to sign the JWT; ES256 only, for every issuer. The
+          receiving Secure Token Service rejects any other algorithm.
         enum:
           - ES256
-          - ES384
       kid:
         type: string
         description: >-
@@ -60,8 +73,8 @@ properties:
         format: uri
         description: >-
           Issuer of the subject token. MUST be an issuer registered with gematik
-          (gemSpec_ZETA 2.0.1 A_28437-02); the Secure Token Service recognises the
-          token exchange of Workload Identity Federation by it.
+          (gemSpec_ZETA 2.0.1 A_28437-02) and configured at the Secure Token
+          Service (workload-issuer.yaml).
       sub:
         type: string
         minLength: 1
@@ -88,8 +101,9 @@ properties:
         type: integer
         description: >-
           Expiration time as a Unix timestamp. The lifetime (exp - iat) MUST NOT
-          exceed 300 seconds; the receiving Secure Token Service rejects longer
-          lifetimes.
+          exceed max_token_lifetime_seconds of the issuer (workload-issuer.yaml;
+          default 300, at most 3600 seconds); the receiving Secure Token Service
+          rejects longer lifetimes.
       iat:
         type: integer
         description: Issued at time as a Unix timestamp.
@@ -100,15 +114,16 @@ properties:
         type: string
         minLength: 1
         description: >-
-          Unique identifier of the subject token. The receiving Secure Token
-          Service accepts each (iss, jti) only once until exp.
+          Unique identifier of the subject token. REQUIRED unless
+          jti_reuse_allowed is true for the issuer (workload-issuer.yaml). Without
+          that permission the receiving Secure Token Service accepts each
+          (iss, jti) only once after all other checks and stores it until exp plus its clock tolerance.
     required:
       - iss
       - sub
       - aud
       - exp
       - iat
-      - jti
 required:
   - header
   - payload

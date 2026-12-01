@@ -121,7 +121,7 @@ Unabhängig von Plattform und Attestierungsverfahren durchläuft jeder ZETA-Clie
 5. **[ ] Token beziehen**: Der Client bezieht am `token_endpoint` (`POST /token`) ein DPoP-gebundenes Access Token samt Refresh Token. Er authentisiert sich dabei mit einer Client Assertion (signiert mit `PrK.Client.Sig`) und einem DPoP-Proof. Der Nachweis der Nutzer- bzw. Institutionsidentität unterscheidet sich:
    - *Stationäre Clients*: Token Exchange mit einem durch die SM(C)-B signierten Subject Token; zuvor wird eine frische Nonce über `GET /nonce` abgerufen ([Kapitel 4](#4-stationäre-clients-windows-linux-macos)).
    - *Mobile Clients*: OIDC Authorization Code Flow mit PAR und PKCE, bei dem der AuthS als Relying Party gegenüber dem sektoralen IDP auftritt ([Kapitel 5](#5-mobile-clients-android-ios-ipados)). Bei der ersten Anmeldung bestätigt der Nutzer dabei zusätzlich eine E-Mail-Adresse per OTP (TOFU), bevor volle Token ausgestellt werden.
-   - *Backend-Dienste*: Client Credentials bzw. Token Exchange mit einem vom eigenen IDP ausgestellten JWT ([Kapitel 6](#6-dienst-zu-dienst-kommunikation-backend-to-backend)).
+   - *Backend-Dienste*: Token Exchange mit einem vom eigenen IDP ausgestellten JWT ([Kapitel 6](#6-dienst-zu-dienst-kommunikation-backend-to-backend)).
 
 6. **[ ] Resource Server anfragen**: Das DPoP-gebundene Access Token wird im `Authorization`-Header zusammen mit einem neuen DPoP-Proof mitgesendet und die geschützte API des Resource Servers aufgerufen — optional über den verschlüsselten ZETA/ASL-Kanal ([Kapitel 7](#7-zugriff-auf-den-resource-server)).
 
@@ -216,11 +216,13 @@ ETag: "w/37b12-abc12345"
 
 Gibt Metadaten und unterstützte Endpunkte des PDP Authorization Servers zurück (gemäß RFC 8414).
 
+Das Dokument liegt nach RFC 8414 Abschnitt 3.1 unter `/.well-known/oauth-authorization-server`, gefolgt vom Pfad des `issuer` (Beispiel: `issuer` `https://auth.example.com/auth/realms/zeta-guard` → `https://auth.example.com/.well-known/oauth-authorization-server/auth/realms/zeta-guard`). Der Client bildet die URL aus dem ersten Eintrag von `authorization_servers` der Protected Resource Metadata. Bis zum Stichtag des Übergangs stellt der ZETA Guard dasselbe Dokument zusätzlich an der Host-Wurzel unter `/.well-known/oauth-authorization-server` bereit; antwortet er unter der URL nach RFC 8414 mit `404`, ruft der Client das Dokument einmal an der Host-Wurzel ab. Bis zum Stichtag gilt `issuer` auch dann als gleich, wenn er sich vom Eintrag in `authorization_servers` nur durch einen abschließenden `/` unterscheidet. `issuer` endet nicht auf `/`. Schnittstelle: [as-well-known.yaml](../../../src/openapi/as-well-known.yaml).
+
 **Anfrage-Beispiel:**
 *Request-Schema:* *Keines (kein Request-Body)*
 
 ```http
-GET /.well-known/oauth-authorization-server HTTP/1.1
+GET /.well-known/oauth-authorization-server/auth/realms/zeta-guard HTTP/1.1
 Host: auth.example.com
 Accept: application/json
 ```
@@ -235,7 +237,7 @@ Cache-Control: public, max-age=86400
 ETag: "w/98d41-xyz98765"
 
 {
-  "issuer": "https://auth.example.com",
+  "issuer": "https://auth.example.com/auth/realms/zeta-guard",
   "authorization_endpoint": "https://auth.example.com/auth",
   "pushed_authorization_request_endpoint": "https://auth.example.com/par",
   "require_pushed_authorization_requests": true,
@@ -292,7 +294,7 @@ Eine `404`-Antwort beim Zugriff auf eine geschützte Ressource führt **nicht** 
 **Anfrage-Beispiel (bedingte Anfrage):**
 
 ```http
-GET /.well-known/oauth-authorization-server HTTP/1.1
+GET /.well-known/oauth-authorization-server/auth/realms/zeta-guard HTTP/1.1
 Host: auth.example.com
 Accept: application/json
 If-None-Match: "w/98d41-xyz98765"
@@ -329,7 +331,7 @@ Die folgende Abbildung zeigt den Attestierungsablauf im Überblick und die Unter
 | Endpunkt | Methode | Zweck | Relevant für |
 | ---------- | --------- | ------- | -------------- |
 | `/.well-known/oauth-protected-resource` | GET | PEP-Metadaten und AuthS-Verweis abrufen | Alle Client-Typen |
-| `/.well-known/oauth-authorization-server` | GET | PDP-Endpunkte und Konfiguration abrufen | Alle Client-Typen |
+| `/.well-known/oauth-authorization-server` + Pfad des `issuer` (RFC 8414; bis zum Stichtag auch an der Host-Wurzel) | GET | PDP-Endpunkte und Konfiguration abrufen | Alle Client-Typen |
 | `/register` | POST | Client-Registrierung starten (DCR) | Alle Client-Typen |
 | `/register/verify` | POST | TPM ActivateCredential-Secret übermitteln | Nur TPM (4.1) |
 | `/nonce` | GET | Frische Nonce für Token Exchange sowie für die DCR im Fast-Path und bei Software-Attestierung abrufen | Alle Client-Typen |
@@ -567,9 +569,9 @@ Der Token Exchange ist der zentrale Schritt zur Erlangung eines DPoP-gebundenen 
 
 - *(01) DPoP Proof:* Der Client erstellt einen DPoP Proof mit der Nonce des AuthS.
 - *(02) POST /token:* Der Client sendet die Anfrage mit `client_assertion` (JWT, signiert mit `PrK.Client.Sig`), `subject_token` (SMC-B signiert, inkl. Nonce) und `DPoP`-Header.
-- *(03) Validierung:* Der AuthS validiert Client Assertion, DPoP Proof, Subject Token und Nonce; den Sperrstatus (OCSP) der SM(C)-B prüft er erst nach (04), siehe (05). Zu den Key-Bindings aus der DCR gehört insbesondere der Abgleich der bei der Registrierung gepinnten Attribute: der Instanzschlüssel gegen `jwks` sowie `client_statement.platform` und `client_statement.posture_type` gegen `platform` bzw. `attestation_type` des Registrierungsdatensatzes. Weicht eines davon ab, wird der Request abgelehnt. Für Clients, die vor Einführung des Pinnings registriert wurden (`binding_status: legacy_unpinned`), entfällt dieser Abgleich und die Werte werden wie bisher aus dem `client_statement` übernommen.
+- *(03) Validierung:* Der AuthS validiert Client Assertion, DPoP Proof, Subject Token und Nonce; den Sperrstatus (OCSP) der SM(C)-B prüft er ebenfalls, siehe (05); ein Fehler der Client-Authentisierung einschließlich Attestierung (04) hat dabei Vorrang in der Antwort. Zu den Key-Bindings aus der DCR gehört insbesondere der Abgleich der bei der Registrierung gepinnten Attribute: der Instanzschlüssel gegen `jwks` sowie `client_statement.platform` und `client_statement.posture_type` gegen `platform` bzw. `attestation_type` des Registrierungsdatensatzes. Weicht eines davon ab, wird der Request abgelehnt. Für Clients, die vor Einführung des Pinnings registriert wurden (`binding_status: legacy_unpinned`), entfällt dieser Abgleich und die Werte werden wie bisher aus dem `client_statement` übernommen.
 - *(04) TPM Attestation Prüfung:* Verifizierung der Hardware-Signatur (Quote) gegen die extrahierte Nonce mit PCR-Replay via Event Log. Die Quote-Signatur wird gegen den bei der Registrierung gepinnten Attestation Key (`ak_jkt`) geprüft — **nicht** gegen den in `posture.tpm_attestation_key` mitgelieferten Schlüssel; dieser dient nur der Diagnose und muss mit dem gepinnten Schlüssel übereinstimmen.
-- *(05) Policy Engine:* Bei erfolgreicher Validierung wird der Policy Engine Input erstellt und an die OPA Policy Engine übermittelt (`POST /v1/data/authz`). Liefert der OCSP Responder des SM(C)-B-TSP keine verwertbare Antwort (Timeout, Verbindungsfehler, HTTP- oder OCSP-Fehlerstatus, ungültige Response) und liegt keine gültige Response im Cache, hängt das Verhalten von der Konfiguration des AuthS ab. Standard ist `fail_closed`: Der AuthS lehnt nach den übrigen Prüfungen mit `503 temporarily_unavailable` ab, ohne die Policy Engine zu fragen. Nur mit der Konfiguration `policy` übergibt er die Entscheidung an die Policy; der Betreiber sollte sie nur für Dienste wählen, deren Policy `ocsp_failures` auswertet. Den OCSP Responder fragt er erst ab, wenn Client-Authentisierung einschließlich Attestierung (04), Signatur des Subject Token und Zertifikatskette erfolgreich geprüft sind, und zwar unter der Adresse aus der TSL. Nach einem Fehlschlag fragt er denselben Responder für eine kurze, konfigurierbare Dauer nicht erneut ab. Er meldet ein gedrosseltes OTel-Log-Event `zeta.ocsp.responder_unavailable` an den Telemetriedaten-Service, der es an das TI-SIEM weiterleitet. Der Betreiber erhält nur die Metrik `zeta.ocsp.responder.failures` (Responder-Host, Fehlerart). In der Konfiguration `policy` übergibt der AuthS die Fehlschläge im Feld `ocsp_failures` des Policy Engine Input ([policy-engine-input.yaml](../../../src/schemas/policy-engine-input.yaml) ab 1.4.0). Die Policy entscheidet dann über fail open (allow) oder fail closed (deny, `403 access_denied`; ab Stufe 3 bei `revocation_status_unavailable` als einzigem Grund `503 temporarily_unavailable` mit `Retry-After`). Bei `certStatus` `revoked` oder `unknown` lehnt der AuthS selbst mit `400 invalid_grant` ab.
+- *(05) Policy Engine:* Bei erfolgreicher Validierung wird der Policy Engine Input erstellt und an die OPA Policy Engine übermittelt (`POST /v1/data/authz`). Den Sperrstatus des SM(C)-B-Zertifikats prüft der AuthS per OCSP. Wann er den Responder abfragt, ist ihm überlassen; für den Client zählt nur der Vorrang der Fehlerantwort: Ein Fehler der Client-Authentisierung einschließlich Attestierung (04) geht einem Fehler des Subject Token oder seines Sperrstatus vor. Bei `certStatus` `revoked` oder `unknown` lehnt er mit `400 invalid_grant` ab. Liegt weder eine verwertbare OCSP Response (Timeout, Verbindungsfehler, HTTP- oder OCSP-Fehlerstatus, ungültige Response) noch eine gültige zwischengespeicherte Response vor, entscheidet der Konfigurationsparameter des AuthS: Mit `fail_closed` (Standard) behandelt er den Status als ungültig und lehnt ebenfalls mit `400 invalid_grant` ab; mit `fail_open` setzt er die Bearbeitung wie bei gültigem Status mit der Policy Engine fort. Der Policy Engine Input enthält keine Angaben zum OCSP-Status. In beiden Konfigurationen meldet er ein gedrosseltes OTel-Log-Event `zeta.ocsp.responder_unavailable` an den Telemetriedaten-Service, der es an das TI-SIEM weiterleitet.
 - *(06) Token-Erstellung:* Bei positiver Policy Decision erstellt der AuthS Access Token, Refresh Token und (bei Hardware Attestation) das `zeta_attestation_token`.
 
 ![Abbildung 7: Token Exchange mit Attestation](../../../images/zeta-flows/Abb-ZETA-Token-Exchange-mit-Attestation.svg)
@@ -734,7 +736,7 @@ Die Vorbereitung für macOS unterscheidet sich in der Evidence-Erhebung: Statt e
 - *(03) Subject Token:* Erstellen und über den Konnektor/TI-Gateway mit der SM(C)-B signieren.
 - *(04)–(07) SMC-B Signatur:* Wie bei Windows/Linux.
 - *(08) Posture-Erhebung:* macOS-spezifische Posture-Daten ermitteln (SIP-Status, Gatekeeper, OS-Version, Secure Boot).
-- *(09) clientDataHash:* SHA-256(`nonce` ‖ JCS(Posture-Daten) ‖ `PuK.Client.Sig`), Details in `posture-apple.yaml`.
+- *(09) clientDataHash:* SHA-256(`jkt` von `PuK.Client.Sig` ‖ base64url-dekodierte `nonce`), ohne Posture-Daten. Die Posture-Daten schützt die Signatur der Client Assertion in (14). Details in `posture-apple.yaml`.
 - *(10)–(12) App Attest Assertion:* Über `DCAppAttest.generateAssertion(keyId: Handle_PrK.AK.Sig, clientDataHash)` wird in der Secure Enclave eine Hardware-Signatur über den `clientDataHash` erstellt. Ergebnis ist die `dc_assertion` (CBOR: Signatur + authenticatorData mit Counter).
 - *(13) Client-Statement:* `posture` mit den Posture-Daten im Klartext, `nonce` und `assertion` (`dc_assertion`).
 - *(14) Client Assertion:* JWT signiert mit `PrK.Client.Sig`.
@@ -860,7 +862,8 @@ Die folgenden cURL-Befehle zeigen den aktuell unterstützten Software-Attestatio
 curl -s https://$RESOURCE_SERVER/.well-known/oauth-protected-resource | jq .
 
 # PDP-Metadaten abrufen
-curl -s https://$AUTH_SERVER/.well-known/oauth-authorization-server | jq .
+# ISSUER_PATH = Pfad des issuer aus authorization_servers, z. B. /auth/realms/zeta-guard
+curl -s https://$AUTH_SERVER/.well-known/oauth-authorization-server$ISSUER_PATH | jq .
 ```
 
 **Schritt 2 — Client-Registrierung (DCR):**
@@ -1076,7 +1079,7 @@ Client und AuthS verwenden jeweils eigenes PKCE-Material (`*_app` bzw. `*_as`).
 - *(05) PKCE des AuthS:* Der AuthS erzeugt eigenes PKCE-Material (`code_verifier_as`, `code_challenge_as`), `state_as` und `nonce`.
 - *(06) Optional – Entity Statement des IDP:* Ist das Entity Statement des IDP unbekannt, lädt der AuthS es über `GET /.well-known/openid-federation`, validiert die Trust Chain über den Federation Master und importiert Signaturschlüssel sowie OP-Metadaten (PAR-, Authorization-, Token-Endpunkt).
 - *(07) POST /PAR:* Der AuthS sendet den inneren PAR (mTLS, `self_signed_tls_client_auth`) mit `{client_id, redirect_uri=oidc_redirect_uri, response_type=code, code_challenge_as, code_challenge_method=S256, scope, claims, acr_values, nonce, state_as}` an den IDP. `oidc_redirect_uri` ist der für den SekIDP-Flow bestimmte Redirection-Endpunkt der OIDC Relying Party (AuthS) und wird im **Entity Statement des AuthS** geführt.
-- *(08) Optional – Entity Statement des Fachdienstes:* Bei Bedarf validiert der IDP analog die Trust Chain des Fachdienstes (Automatic Registration) und importiert dessen Schlüssel.
+- *(08) Optional – Entity Statement des Fachdienstes:* Bei Bedarf lädt der IDP die Entity Configuration des AuthS über `GET <issuer>/.well-known/openid-federation` (Entity Identifier = `issuer`; die Host-Wurzel gehört dem Fachdienst), validiert analog die Trust Chain (Automatic Registration) und importiert dessen Schlüssel.
 - *(09) 201 Created:* Der IDP validiert den PAR – u. a. prüft er `oidc_redirect_uri` gegen die im **AS-Entity-Statement** geführten `redirect_uris` –, erzeugt eine `request_uri` und antwortet mit `{request_uri, expires_in}` (max. 90 s).
 - *(10) 302 Found:* Der AuthS beantwortet den `GET /authorize` des Clients mit einer Weiterleitung an den `authorization_endpoint` des IDP (`?client_id&request_uri`).
 
@@ -1344,7 +1347,7 @@ Die `redirect_uris` sind ein Client-Attribut (auf der App-Hersteller-Domain) und
 
 Für die sichere Maschine-zu-Maschine Interaktion zwischen Backends wird die **Workload Identity Federation** etabliert. Ein Backend-Dienst authentifiziert sich mit einem signierten JWT (ausgestellt durch den eigenen PDP/Kubernetes IDP) am token_endpoint des Ziel-Dienstes.
 
-### 6.1 POST /token (Client Credentials & Token Exchange)
+### 6.1 POST /token (Token Exchange)
 
 *Siehe auch [Abbildung 22: Dienst-zu-Dienst Kommunikation](../../../images/zeta-flows/Abb-ZETA-Dienst-zu-Dienst-Kommunikation.svg)*
 
@@ -1359,7 +1362,11 @@ grant_type=urn:ietf:params:oauth:grant-type:token-exchange
 &subject_token_type=urn:ietf:params:oauth:token-type:jwt
 &subject_token=eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2F1dGgtc291cmNlLmV4YW1wbGUuY29tIiwic3ViIjoic2VydmljZS1hIiwiYXVkIjoiaHR0cHM6Ly9hdXRoLXRhcmdldC5leGFtcGxlLmNvbS90b2tlbiJ9.signature
 &requested_token_type=urn:ietf:params:oauth:token-type:access_token
+&resource=https%3A%2F%2Ffachdienst-b.example.com%2F
+&scope=b-api%3Aread
 ```
+
+Statt `resource` ist `audience` mit demselben Wert zulässig, damit die RFC-8693-Bibliotheken der Cloud-Anbieter verwendbar sind; beide zugleich lehnt der AuthS mit `400 invalid_request` ab. Das gilt auch für jede Client-Authentisierung (Client Assertion, `client_secret`, Header `Authorization`) und `actor_token`. Andere Parameter (z. B. `options`) ignoriert er. Das Subject Token ist mit ES256 signiert; Ziel ist nur die Hauptressource (sonst `400 invalid_target`). Welche Gültigkeitsdauer und Wiederverwendung des Subject Token zulässig sind, legt die Konfiguration des Ausstellers fest ([workload-issuer.yaml](../../../src/schemas/workload-issuer.yaml)). Ohne Angabe gelten höchstens 300 Sekunden und Einmalverwendung. Für Aussteller, die kein ZETA Guard sind (z. B. Kubernetes-Cluster), sind höchstens 3600 Sekunden und Wiederverwendung konfigurierbar. Je Aussteller gibt es genau einen Eintrag; die Werte stammen aus der Registrierung bei der gematik.
 
 **Antwort-Beispiel (200 OK):**
 
@@ -1369,6 +1376,7 @@ Content-Type: application/json
 
 {
   "access_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVC...",
+  "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
   "token_type": "Bearer",
   "expires_in": 3600
 }
@@ -1539,8 +1547,8 @@ Sämtliche Fehler der ZETA Guard Endpunkte folgen dem JSON-Schema [zeta-error.ya
 | **403** | `access_denied` | Attestierungsprüfung fehlgeschlagen; PCR-Werte weichen von Baseline ab. | 1. TPM PCRs prüfen (Integrität von ZAS/System).<br>2. Sicherstellen, dass keine unerlaubte Kernel-Modifikation vorliegt. |
 | **403** | `access_denied` (PEP) | Der PEP HTTP Proxy lehnt ab (Header `zeta-error-origin: pep`): `htu` des DPoP Proof passt nicht zur Route; `acr` des Access Token liegt unter dem Mindest-`acr` der Route und ein Step-up ist nicht möglich (`acr` = `gematik-ehealth-loa-low`); die Route verlangt ZETA/ASL, der Request kam aber nicht über den ZETA/ASL-Kanal. Oder das PoPP Token ist ungültig (ohne `zeta-error-origin`). Gilt ab Stufe 2; ab Stufe 3 zusätzlich mit `denial_reason` (`dpop_target_mismatch`, `authentication_level_insufficient`, `asl_required`, `popp_invalid`). | 1. `htu`: Reaktion nach 5.4.6.1 Nr. 3b(ii): einmal Token-Refresh und Request wiederholen; bei erneutem 403 einmal volle Authentifizierung, danach Abbruch; Konfiguration der Ziel-URL prüfen.<br>2. `acr` ohne Step-up: kein Refresh, keine Authentifizierung; Fehler an den Fach-Client.<br>3. ZETA/ASL: Well-known-Dokument neu abrufen und den Request einmal im ZETA/ASL-Kanal wiederholen, sonst Fehler an den Fach-Client.<br>4. Ohne `zeta-error-origin` (PoPP ungültig): kein Refresh, keine Authentifizierung; Fehler unverändert an den Fach-Client bzw. das Primärsystem durchreichen (gemSpec_ZETA A_29853). |
 | **403** | `insufficient_acr` | Token-Endpunkt, nur bei Grants mit Nutzerauthentisierung (`authorization_code`, Einlösung des E-Mail-Binding-Tokens, Refresh solcher Sessions): Die Policy Engine verlangt für Scope oder Ressource ein höheres Authentifizierungsniveau (`acr`, `gematik-ehealth-loa-substantial` oder `-high`) oder eine jüngere Authentisierung. Der Body enthält `acr_values` und ggf. `max_age` ([token-response.yaml](../../../src/schemas/token-response.yaml) `denyResponse`). | 1. War der Request der Token-Request eines Step-up nach PEP-401 (`insufficient_user_authentication`): abbrechen, Nutzer informieren (je Ausgangsrequest nur eine interaktive Anmeldung).<br>2. Sonst je Ausgangsrequest höchstens einmal den Authorization Code Flow mit `acr_values` und ggf. `max_age` aus dem Body durchlaufen, dann den Ausgangsrequest wiederholen.<br>3. Erneut 403 oder `insufficient_acr` im Token-Request dieses Flows oder scheitert dieser Flow vor dem Token-Request (Fehler-Redirect `access_denied`): abbrechen, Nutzer informieren.<br>4. Fehlen gültige `acr_values` oder kennt der Client den Code nicht: wie `access_denied` behandeln. |
-| **403** / **503** | `access_denied` / `temporarily_unavailable` mit `denial_reason` (ab Stufe 3) | Ablehnung durch Policy, PEP oder Client Management; `denial_reason` nennt den Grund nach Tab-ZETA-Ablehnungsgründe, z. B. `client_update_required` (mit `min_version`), `os_update_required`, `client_not_allowed`, `security_check_failed`, `policy_denied`, am PEP z. B. `dpop_target_mismatch` oder `asl_required`; 503 nur bei `revocation_status_unavailable` als einzigem Grund. | 1. Reaktion nur nach HTTP-Status und `error`: 403 am Token-Endpunkt nach T16 (Workload Identity Federation T23), 503 frühestens nach `Retry-After`, ab Stufe 3 höchstens einmal je Ausgangsrequest wiederholen.<br>2. Nutzer anhand von `denial_reason` informieren; unbekannter oder fehlender Wert wie `policy_denied`.<br>3. Für den Support `trace_id` angeben. |
-| **503** | `temporarily_unavailable` | Token-Endpunkt: Policy Engine oder Authorization Backend liefern keine Entscheidung, JWKS eines Workload-Issuers nicht abrufbar oder (Token Exchange mit SM(C)-B) kein verwertbarer OCSP-Status des SM(C)-B-Zertifikats bei Konfiguration `fail_closed` des AuthS (Standard). | 1. Frühestens nach `Retry-After` (falls vorhanden) wiederholen; ab Stufe 3 höchstens einmal je Ausgangsrequest.<br>2. Danach abbrechen und den Nutzer informieren. |
+| **403** | `access_denied` mit `denial_reason` (ab Stufe 3) | Ablehnung durch Policy, PEP oder Client Management; `denial_reason` nennt den Grund nach Tab-ZETA-Ablehnungsgründe, z. B. `client_update_required` (mit `min_version`), `os_update_required`, `client_not_allowed`, `security_check_failed`, `policy_denied`, am PEP z. B. `dpop_target_mismatch` oder `asl_required`. | 1. Reaktion nur nach HTTP-Status und `error`: 403 am Token-Endpunkt nach T16 (Workload Identity Federation T23).<br>2. Nutzer anhand von `denial_reason` informieren; unbekannter oder fehlender Wert wie `policy_denied`.<br>3. Für den Support `trace_id` angeben. |
+| **503** | `temporarily_unavailable` | Token-Endpunkt: Policy Engine oder Authorization Backend liefern keine Entscheidung oder JWKS eines Workload-Issuers nicht abrufbar. | 1. Frühestens nach `Retry-After` (falls vorhanden) wiederholen; ab Stufe 3 höchstens einmal je Ausgangsrequest.<br>2. Danach abbrechen und den Nutzer informieren. |
 | **404** | `resource_not_found` | Falscher Well-Known Pfad oder Endpoint. | 1. FQDN des Resource Servers und Pfadstruktur prüfen. |
 | **409** | `conflict` | Der Client Instance Key (`PuK.Client.Sig`) existiert bereits im PDP-System. | 1. Verwenden Sie ein neues Schlüsselpaar für eine Neuinstallation.<br>2. Prüfen Sie, ob ein Registrierungs-Reset nötig ist. |
 | **429** | `rate_limit_exceeded` | Zu viele Anfragen (z.B. an den `/nonce` Endpoint). | 1. Implementieren Sie Exponential Backoff mit Jitter clientseitig.<br>2. Den Timeout-Wert in `Retry-After` auswerten. |

@@ -265,8 +265,7 @@ definitions:
     description: >
       One machine-readable denial reason of the policy (added in 1.4.0).
       `min_version` only with
-      `product_version_outdated` or `os_version_outdated`, `retry_after` only
-      with `revocation_status_unavailable`.
+      `product_version_outdated` or `os_version_outdated`.
     type: object
     additionalProperties: false
     properties:
@@ -284,19 +283,6 @@ definitions:
         maxLength: 64
         pattern: "^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$"
         example: "2.4.0"
-      retry_after:
-        description: >
-          Seconds after which a repetition of the request may succeed. Passed
-          to the client in the `Retry-After` header of the 503 response;
-          without this field the Authorization Server uses its configured
-          default. At least 30 seconds, so that an
-          outage of the OCSP responder is not amplified by retries (each
-          retry needs a new SM(C)-B signature and may trigger a new OCSP
-          request).
-        type: integer
-        minimum: 30
-        maximum: 3600
-        example: 60
     required:
       - code
     allOf:
@@ -307,13 +293,6 @@ definitions:
             code:
               enum: [product_version_outdated, os_version_outdated]
               example: product_version_outdated
-      - if:
-          required: [retry_after]
-        then:
-          properties:
-            code:
-              const: revocation_status_unavailable
-              example: revocation_status_unavailable
   reasonCode:
     description: >-
       Machine-readable denial reason of the policy (added in 1.4.0). Each code
@@ -376,8 +355,6 @@ definitions:
           - network_not_allowed
           # authorization_request.ip_address / previous_ip_address
           - impossible_travel
-          # ocsp_failures
-          - revocation_status_unavailable
           # no specific code applies
           - other
       - description: Further code, not listed here (forward compatibility).

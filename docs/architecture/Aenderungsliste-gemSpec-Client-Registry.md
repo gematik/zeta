@@ -216,7 +216,7 @@ Bereits registrierte Clients würden weiter Codes an eine möglicherweise übern
 
 ### D.1 Freigabe geänderter redirect_uris durch den Federation Master
 
-Nach A_27504-01 (Föderation, außerhalb gemSpec_ZETA; siehe `as-entity-statement.yaml` Regel 4) darf eine Relying
+Nach A_27504-01 (Föderation, außerhalb gemSpec_ZETA; siehe `as-entity-statement.yaml` Regel 4, ab 2.0.0 Regel (5)) darf eine Relying
 Party `redirect_uris` erst nach positiver Rückmeldung des Superiors ändern. Mit A_25656-01 ändert jede neue App das
 Entity Statement **jedes** ZETA-AuthS. Einzeln beantragt ist das nicht betreibbar.
 

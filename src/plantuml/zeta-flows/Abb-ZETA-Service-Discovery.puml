@@ -18,8 +18,13 @@ end box
 Client++
 Client -> HP ++ : GET /.well-known/oauth-protected-resource Host: RS-FQDN
 HP --> Client--: Client: 200 OK; JSON body with Well-Known JSON Document  (RFC9728)
-Client -> AuthS ++ : GET /.well-known/oauth-authorization-server\nHost:  AuthS Issuer from OAuth Protected Resource Metadata
+Client -> AuthS ++ : GET /.well-known/oauth-authorization-server<Pfad des issuer>\nHost:  AuthS Issuer from OAuth Protected Resource Metadata\n(authorization_servers[0], RFC8414 Abschnitt 3.1)
 AuthS --> Client -- : 200 OK; JSON body with Well-Known JSON Document   (RFC8414)
+note right of Client
+  Bis zum Stichtag: Bei 404 einmal
+  GET /.well-known/oauth-authorization-server
+  an der Host-Wurzel derselben Authority.
+end note
 Client -> Client: Update Configuration
 
 @enduml

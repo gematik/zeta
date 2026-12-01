@@ -1,5 +1,5 @@
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.2.0"
+schemaVersion: "1.2.1"
 title: ZG Client Target
 description: >
   Schema für eine Datei im Verzeichnis /targets/ des ZG Client
@@ -16,6 +16,9 @@ description: >
 
   Änderung 1.0.1 -> 1.1.0: zusätzliche Verwendung als statische Konfiguration
   des Authorization Servers; am Format ändert sich nichts.
+
+  Änderung 1.2.0 -> 1.2.1 (nur Beschreibung): audience am Secure Token Service
+  eines ZETA Guard; Signaturverfahren des Subject Token.
 
   Das Konfigurations-Image wird von der gematik je Fachdienst-Typ signiert
   über die ZETA Artifact Registry bereitgestellt und vom ZG Client über die
@@ -174,10 +177,12 @@ properties:
       audience:
         type: string
         description: >
-          Wert des Parameters `audience` [RFC8693] im Token Exchange
-          (Contract v1, Legacy). Genau eines von `resource` und `audience` ist
-          anzugeben. Nur für Zieldienste ohne ZETA Guard; der Secure Token
-          Service eines ZETA Guard lehnt audience ab (T20) und verlangt resource.
+          Wert des Parameters `audience` [RFC8693] im Token Exchange. Genau
+          eines von `resource` und `audience` ist anzugeben. Nur für
+          Zieldienste ohne ZETA Guard, z. B. den Secure Token Service eines
+          Cloud-Anbieters. Der Secure Token Service eines ZETA Guard nimmt
+          audience zwar wie resource an (für Cloud-Bibliotheken); Einträge für
+          Zieldienste mit ZETA Guard verwenden aber immer resource.
         minLength: 1
       scopes:
         type: array
@@ -226,7 +231,8 @@ properties:
           Wert des `aud`-Claims, mit dem der lokale PDP Authorization Server
           das Subject Token ausstellt. In der Regel die URL des Token-Endpunkts
           des STS (`sts.token_endpoint`) oder ein vom Zieldienst vorgegebener
-          Bezeichner.
+          Bezeichner. Der Authorization Server signiert das Subject Token mit
+          ES256.
         minLength: 1
       scopes:
         type: array

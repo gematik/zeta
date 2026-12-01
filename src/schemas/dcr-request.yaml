@@ -1,5 +1,5 @@
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "2.0.1"
+schemaVersion: "2.0.2"
 title: RegistrationRequest
 description: >-
   Payload Schema für den DCR POST /register Body.
@@ -102,6 +102,12 @@ description: >-
   App-Identität und lehnt Ketten ohne diese Extension ab; OS-Version,
   Patch-Level und Boot-Status aus der Kette übergibt er der Policy Engine
   (policy-engine-client-data.yaml 1.4.0).
+
+  Präzisierung 2.0.2 (nur Beschreibung, gültige Instanzen unverändert):
+  Der Laufzeitnachweis der Posture (posture-android.yaml 3.0.0,
+  posture-apple.yaml 2.0.0) nutzt puk_client_sig_bytes nur noch über den
+  jkt und die base64url-dekodierte Nonce; definitions/puk_client_sig_bytes
+  und definitions/nonce sind entsprechend angepasst.
 
   Auswahl des Zweigs: attestation_type lesen; fehlt das Feld, gilt "software"
   (Requests nach Schema 1.0.0). tpm | apple | android | zeta_attestation_token
@@ -677,8 +683,9 @@ definitions:
       Byte-Repräsentation von puk_client_sig (PuK.Client.Sig) in allen
       Hash-Eingaben dieses Schemas und der Posture-Schemas
       (SHA-256(puk_client_sig), SHA-256(puk_client_sig || nonce),
-      attestationChallenge, App-Attest-clientDataHash, clientDataHash in
-      posture-android.yaml): die UTF-8-Bytes der RFC-7638-Kanonisierung des
+      attestationChallenge, App-Attest-clientDataHash; in den Posture-Schemas
+      posture-android.yaml und posture-apple.yaml nur mittelbar über jkt =
+      SHA-256(puk_client_sig)): die UTF-8-Bytes der RFC-7638-Kanonisierung des
       JWK aus jwks, d. h. {"crv":"P-256","kty":"EC","x":"…","y":"…"} mit
       genau diesen Membern in lexikografischer Reihenfolge, ohne Leerzeichen.
       Damit gilt SHA-256(puk_client_sig) = JWK-Thumbprint (jkt) des Client
@@ -720,7 +727,9 @@ definitions:
       kryptographisch sicheren Zufallszahlengenerator, base64url ohne Padding
       (22 Zeichen). Der Client verwendet den String unverändert, ohne
       Dekodierung; in Hash-Eingaben und als qualifyingData (TPM2_Certify,
-      TPM2_Quote) gehen seine UTF-8-Bytes ein. Die Länge ist durch das TPM
+      TPM2_Quote) gehen seine UTF-8-Bytes ein. Ausnahme: In den
+      clientDataHash des Laufzeitnachweises nach posture-android.yaml und
+      posture-apple.yaml geht die base64url-dekodierte Nonce (16 Byte) ein. Die Länge ist durch das TPM
       begrenzt: qualifyingData ist ein TPM2B_DATA mit höchstens 34 Byte bei
       TPMs mit SHA-256; die 22 Byte der Nonce passen.
 

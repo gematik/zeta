@@ -6,31 +6,42 @@
 # die dekodierten Inhalte der Attestation- und Assertion-Objekte.
 # ===================================================================
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.1.0"
+schemaVersion: "2.0.0"
 title: Apple Posture
 description: >-
   The posture of the client instance. The structure depends on the platform.
-  Hardware-gestützter Laufzeitnachweis (A_29810,
+  Hardware-gestützter Laufzeitnachweis (A_29810-01,
   Abb-ZETA-Client-Statement-mit-Apple-AppAttest): Der ZETA Client bildet
-    clientDataHash = SHA-256(nonce || posture_c14n || puk_client_sig)
+    clientDataHash = SHA-256(jkt || nonce_bytes)
   mit
-  - nonce: UTF-8-Bytes des vom AuthS gelieferten Nonce-Strings (= Feld nonce),
-  - posture_c14n: UTF-8-Bytes der JCS-Kanonisierung (RFC 8785) dieses
-    Posture-Objekts OHNE die Felder assertion, signature und
-    assertionAuthenticatorData (sie entstehen erst nach der Hashbildung).
-    Alle übrigen gesendeten Felder gehen ein: nonce, die Basis-Felder sowie –
-    falls ein Client sie noch sendet – fmt, attStmt, authData und
-    client_data_json. Der AuthS kanonisiert genau das empfangene Objekt ohne
-    die drei ausgenommenen Felder,
-  - puk_client_sig: PuK.Client.Sig in der Byte-Repräsentation nach
-    dcr-request.yaml, definitions/puk_client_sig_bytes,
+  - jkt: die 32 Byte des JWK SHA-256 Thumbprint (RFC 7638) von
+    PuK.Client.Sig, d. h. SHA-256 der Byte-Repräsentation nach
+    dcr-request.yaml, definitions/puk_client_sig_bytes; derselbe Wert wie
+    cnf.jkt des DPoP-gebundenen Tokens, hier als Bytes (nicht base64url),
+  - nonce_bytes: die base64url-dekodierten Bytes (16 Byte) der vom AuthS
+    gelieferten Nonce (= Feld nonce),
   und übergibt clientDataHash an DCAppAttestService.generateAssertion. Das
   Ergebnis sendet er unverändert im Feld assertion.
-  Der AuthS prüft nonce (ausgestellt, unverbraucht, nicht abgelaufen), rechnet
-  clientDataHash nach, verifiziert die Signatur der Assertion über
+  Die Posture-Daten gehen NICHT in clientDataHash ein; es gibt keine
+  Kanonisierung. Ihre Integrität sichert die Signatur der Client Assertion
+  (client-assertion-jwt.yaml), die das Client Statement mit diesem
+  Posture-Objekt in der gesendeten Form enthält und mit PrK.Client.Sig
+  signiert ist. Die Assertion weist nach, dass der bei der DCR attestierte
+  Attestation Key frisch (nonce) und für genau diesen Client Instance Key
+  (jkt) signiert hat.
+  Der AuthS prüft vor jeder Verwendung der Posture-Daten die Signatur der
+  Client Assertion gegen den im Registrierungsdatensatz hinterlegten Client
+  Instance Key, prüft nonce (ausgestellt, unverbraucht, nicht abgelaufen),
+  rechnet clientDataHash aus dem hinterlegten Client Instance Key und der
+  geprüften Nonce nach, verifiziert die Signatur der Assertion über
   SHA-256(authenticatorData || clientDataHash) gegen den bei der DCR gepinnten
   Attestation Key (ak_jkt), vergleicht rpIdHash mit der gepinnten App-Identität
   und prüft, dass der Counter größer ist als der zuletzt gespeicherte Wert.
+  Änderungen 1.1.0 → 2.0.0 (nicht abwärtskompatibel, Felder und required
+  unverändert): clientDataHash ohne Posture-Daten, ohne Kanonisierung
+  (RFC 8785 entfällt) und mit jkt statt puk_client_sig_bytes sowie
+  dekodierter Nonce; Prüfung der Client Assertion vor Verwendung der
+  Posture ausdrücklich genannt.
   Änderungen 1.0.0 → 1.1.0 (abwärtskompatibel, kein required-Block erweitert):
   nonce und assertion ergänzt. Ohne das Feld assertion liegen dem AuthS die
   signierten authenticatorData-Bytes nicht vor (assertionAuthenticatorData
@@ -144,7 +155,8 @@ properties:
     type: string
     description: >-
       Die vom AuthS über GET /nonce bezogene Nonce, unverändert als String.
-      Geht als UTF-8-Bytes in clientDataHash ein (siehe Schemabeschreibung).
+      Geht base64url-dekodiert (nonce_bytes) in clientDataHash ein (siehe
+      Schemabeschreibung).
       Einmalig verwendbar. Format nach A_28144-01 (base64url ohne Padding, 22 Zeichen; siehe dcr-request.yaml, definitions/nonce).
   assertion:
     type: string

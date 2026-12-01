@@ -34,7 +34,7 @@
 #
 # 1.8.0 (abwärtskompatibel, Umsetzung ab Stufe 3; keine neuen error-Werte):
 # optionales Feld denial_reason (offenes Enum definitions/denialReason) für
-# Ablehnungen (403, 503 bei nicht verfügbarem Sperrstatus) des Token-Endpunkts,
+# Ablehnungen (403) des Token-Endpunkts,
 # des PEP HTTP Proxy und des Client Management nach Tab-ZETA-Ablehnungsgründe. Information für Nutzer und
 # Support; die Reaktion des Clients richtet sich weiter nur nach HTTP-Status und
 # error.
@@ -85,7 +85,6 @@ then:
         - insufficient_acr
         - registration_forbidden
         - forbidden_target
-        - temporarily_unavailable
       example: access_denied
 
 definitions:
@@ -97,9 +96,8 @@ definitions:
       decision (pdp-decision.yaml `result.reason_codes`), the Authorization
       Backend or own checks; at the PEP HTTP Proxy and the Client Management
       from their own checks. Only with error access_denied,
-      insufficient_acr, registration_forbidden,
-      forbidden_target or temporarily_unavailable (403, and 503 when the
-      revocation status is unavailable); a further error value with
+      insufficient_acr, registration_forbidden or
+      forbidden_target; a further error value with
       denial_reason requires a new minor version of this schema, and clients
       do not validate this rule. At most one value per response. It informs the
       user and support; the reaction of the client follows HTTP status and
@@ -114,7 +112,7 @@ definitions:
     anyOf:
       - description: Known values (Tab-ZETA-Ablehnungsgründe).
         enum:
-          # --- Token-Endpunkt (AG01–AG17) ---
+          # --- Token-Endpunkt (AG01–AG16) ---
           - policy_denied
           - user_not_entitled
           - request_not_allowed
@@ -129,7 +127,6 @@ definitions:
           - authentication_too_old
           - registration_limit_reached
           - backend_denied
-          - revocation_status_unavailable
           # --- PEP HTTP Proxy (AP01–AP04; AP02 acr ohne Step-up-Möglichkeit
           # verwendet authentication_level_insufficient, siehe oben) ---
           - dpop_target_mismatch
