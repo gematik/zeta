@@ -25,17 +25,18 @@ Client -> Client : Create DPoP Proof (without Nonce)
 Client -> Client : Create Client Assertion JWT (without Attestation)
 Client -> AuthS++: POST /token dpop: dpop_proof\nclient_assertion (JWT, PrK.Client.Sig signiert), refresh_token\ngrant_type=refresh_token, resource, scope
 AuthS -> AuthS : Validate Request (Client Assertion, DPoP Proof, Refresh Token)
-AuthS -> AuthS: Invalidate Refresh token
 note right of AuthS
-  Refresh Token Rotation (Einmalnutzung). Die Vorlage eines bereits
-  rotierten/invalidierten Refresh Token gilt als Diebstahl-Indikator und
-  MUSS die gesamte Token-Familie/Session terminieren (400 invalid_grant).
+  Erneute Vorlage eines verwendeten Refresh Token nach erfolgreicher
+  Prüfung von Client Assertion, DPoP Proof und Bindung: Session terminieren,
+  Widerruf der Access Token auslösen (400 invalid_grant).
+  Scheitert eine dieser Prüfungen, bleibt die Session bestehen.
 end note
 alt Validation successful
   AuthS -> AuthS: Policy Engine Input erstellen
   AuthS -> OPA++: POST /v1/data/authz {Policy Engine Input}
   OPA --> AuthS--: Policy Decision
   alt Policy Decision allow
+    AuthS -> AuthS: Refresh Token als verwendet markieren, neues Token-Set ausstellen
     AuthS --> Client: 200 OK {Access Token, Refresh Token}
   else Policy Decision deny wegen acr oder Alter der Authentisierung (required_acr), Session mit Nutzerauthentisierung
     AuthS --> Client: 403 Forbidden {"error": "insufficient_acr", "acr_values": ..., "max_age": ...}

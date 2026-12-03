@@ -42,7 +42,7 @@ alt Kein ZETA Attestation Token
         Client -> AuthS: POST /register\n{attestation_type="android", client_name, jwks (enthält PuK.Client.Sig),\nandroid_key_attestation_certificate_chain, nonce, signed_hash_puk_client_sig,\nplay_integrity_token, grant_types, redirect_uris}
         AuthS -> AuthS: Prüfe und verbrauche nonce (zuerst, A_30515); prüfe signed_hash_puk_client_sig mit PuK.Client.Sig\nüber SHA-256(PuK.Client.Sig || nonce) (Selbstsignatur, PoP des Client Instance Keys;\nohne nonce Legacy-Form über SHA-256(PuK.Client.Sig) bis 01.01.2028, A_30193)
         AuthS -> AuthS: Validiere Zertifikatskette gegen Google Root CA
-        AuthS -> AuthS: Extrahiere aus KeyDescription ASN.1-Extension des Blatt-Zertifikats:\nattestationChallenge, attestationApplicationId, osVersion, osPatchLevel, rootOfTrust
+        AuthS -> AuthS: Prüfe, dass ausschließlich das Blatt-Zertifikat die KeyDescription trägt; extrahiere daraus:\nattestationChallenge, attestationApplicationId, osVersion, osPatchLevel, rootOfTrust
         AuthS -> AuthS: Prüfe attestationChallenge == SHA-256(PuK.Client.Sig);\nprüfe attestationApplicationId (Paketname, Signatur-Digest) gegen die App-Identität der product_id
 
         opt Play Integrity Prüfung

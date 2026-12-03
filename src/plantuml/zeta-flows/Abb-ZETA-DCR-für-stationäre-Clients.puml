@@ -19,10 +19,10 @@ end box
 alt Kein ZETA Guard Attestation Token
     alt Hardware Attestation: Windows / Linux (TPM)
         Client++
-        note right of Client: nonce, client_key_pop, tpm_* aus\nAbb-ZETA-TPM-Attestation-Key;\nPflicht (A_30514-01)
+        note right of Client: nonce, client_key_pop, tpm_* aus\nAbb-ZETA-TPM-Attestation-Key;\nPflicht (A_30514)
         Client -> AuthS++: POST /register\n{attestation_type="tpm", PuK.EK.Enc, C.EK.Enc,\nPuK.AK.Sig, PuK.Client.Sig, signed_Hash_PuK.Client.Sig,\nnonce, client_key_pop, tpm_client_key_public, tpm_certify_info, tpm_certify_signature}
         AuthS -> AuthS: Validiere C.EK.Enc-Chain & signed_Hash_PuK.Client.Sig;\nprüfe und verbrauche nonce; prüfe client_key_pop mit PuK.Client.Sig;\nprüfe tpm_certify_info (extraData = nonce, certify.name = tpm_client_key_public,\nSignatur mit PuK.AK.Sig) – Ergebnis vorläufig bis /register/verify
-        note right of AuthS: Fehlt ein Nachweis oder schlägt eine Prüfung fehl:\ninvalid_attestation (A_30514-01).
+        note right of AuthS: Fehlt ein Nachweis oder schlägt eine Prüfung fehl:\ninvalid_attestation (A_30514).
         AuthS -> AuthS: CredentialBlob = MakeCredential(...);\n(TPM 2.0 Commands, Section 12.5)
         AuthS --> Client: 202 Accepted {challenge_type, tpm_credential_blob, tpm_encrypted_secret}
 
@@ -35,9 +35,9 @@ alt Kein ZETA Guard Attestation Token
         AuthS -> AuthS: Secret korrekt? → PuK.AK.Sig im selben TPM wie PuK.EK.Enc ✓;\nclient_key_binding = tpm_certified
 
     else Hardware Attestation: macOS (Apple App Attest)
-        Client -> AuthS: POST /register\n{attestation_type="apple", PuK.AK.Sig, Apple_Attestation_Object,\nPuK.Client.Sig, nonce, signed_Hash_PuK.Client.Sig}
+        Client -> AuthS: POST /register\n{attestation_type="apple", Apple_Attestation_Object,\nPuK.Client.Sig, nonce, signed_Hash_PuK.Client.Sig}
         AuthS -> AuthS: Validiere Apple_Attestation_Object; prüfe und verbrauche nonce;\nprüfe signed_Hash_PuK.Client.Sig über SHA-256(PuK.Client.Sig || nonce)\n(ohne nonce Legacy-Form über SHA-256(PuK.Client.Sig) bis 01.01.2028, A_30193)
-        note right of AuthS: AuthS verifiziert Apple App Attest Root CA und prüft,\ndass PuK.AK.Sig mit x5c[0] des Objekts übereinstimmt.\nnonce vom nonce_endpoint (GET /nonce, nicht dargestellt);\nclientDataHash bleibt SHA-256(PuK.Client.Sig).
+        note right of AuthS: AuthS verifiziert Apple App Attest Root CA.\nPuK.AK.Sig = Schlüssel aus x5c[0] des Objekts.\nnonce vom nonce_endpoint (GET /nonce, nicht dargestellt);\nclientDataHash bleibt SHA-256(PuK.Client.Sig).
 
     else Software Attestation (Legacy OIDC DCR)
         Client -> AuthS: POST /register\n{\n  "client_name": "myClient",\n  "grant_types": ["urn:ietf:params:oauth:grant-type:token-exchange", "refresh_token"],\n  "jwks": { "keys": [ PuK.Client.Sig ] },\n  "token_endpoint_auth_method": "private_key_jwt"\n  [, "platform", "product_id", "nonce", "signed_hash_puk_client_sig"]\n}
@@ -51,8 +51,8 @@ else ZETA Attestation Token vorhanden (Fast-Path)
     Client -> ZAS: Sign(PrK.AK.Sig, SHA-256(PuK.Client.Sig || nonce))
     ZAS --> Client: attestation_pop
     Client -> AuthS: POST /register\n{attestation_type="zeta_attestation_token",\nzeta_attestation_token, PuK.Client.Sig, nonce,\nsigned_Hash_PuK.Client.Sig, attestation_pop}
-    AuthS -> AuthS: Prüfe Token-Signatur (JWKS des Ausstellers) & Vertrauensstellung\n(Aussteller im Entity Statement des Federation Master, aud = zeta-guard)
-    AuthS -> AuthS: Prüfe und verbrauche nonce (eigener nonce_endpoint, unverbraucht, nicht abgelaufen)
+    AuthS -> AuthS: Prüfe und verbrauche nonce (zuerst, A_30515; eigener nonce_endpoint, unverbraucht, nicht abgelaufen)
+    AuthS -> AuthS: Prüfe Token-Signatur (signiertes JWKS des Ausstellers, Trust Chain über Federation Master) & Vertrauensstellung\n(Aussteller im Entity Statement des Federation Master, aud = zeta-guard)
     AuthS -> AuthS: Prüfe signed_Hash_PuK.Client.Sig mit PuK.Client.Sig\n(Selbstsignatur, PoP des Client Instance Keys)
     AuthS -> AuthS: Extrahiere attestation_type und PuK.AK.Sig (cnf.jwk) aus dem Token
     AuthS -> AuthS: Verifiziere attestation_pop mit PuK.AK.Sig über SHA-256(PuK.Client.Sig || nonce)\n(Bindung des neuen Client Instance Keys an den attestierten AK)
