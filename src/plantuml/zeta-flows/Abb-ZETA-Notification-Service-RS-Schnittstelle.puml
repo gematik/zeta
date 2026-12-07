@@ -209,11 +209,11 @@ else >= 1 Pusher vorhanden
       NS -> NSDB ++ : **Zugehörige Pusher entfernen**\n(rejected Pushkeys, Pusher-Konfig **verschlüsselt**)
       NSDB --> NS -- : aktualisiert
       note right of NS #FFCCCC
-        Push-Spec (RejectedPushKeys):
-        Client **MUSS** den Versand an diese Pushkeys
-        einstellen **und die zugehörigen Pusher entfernen**.
-        Gilt auch retroaktiv (frühere Notification kann
-        ursächlich gewesen sein).
+        RejectedPushKeys ([gemF_PushNotification]):
+        Notification Service **MUSS** den Versand an diese
+        Pushkeys einstellen **und die zugehörigen Pusher
+        entfernen** (A_29971). Gilt auch retroaktiv (frühere
+        Notification kann ursächlich gewesen sein).
       end note
     end opt
   else Channel nicht aktiv
