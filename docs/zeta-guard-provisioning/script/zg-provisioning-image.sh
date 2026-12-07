@@ -97,8 +97,13 @@ echo "Daten werden aus Verzeichnis kopiert: $DATA_DIR"
 cp -r "$DATA_DIR"/* "$STAGING_DIR/"
 
 git_revision=$(git -C "$DATA_DIR" rev-parse HEAD 2>/dev/null || echo "unknown")
-echo "$git_revision" > "$STAGING_DIR/.revision"
 echo "Git Revision: $git_revision"
+
+# .revision = Erstellungszeitpunkt in UTC (JJJJ-MM-TTThh.mm.ssZ), feste Breite,
+# daher auch als Zeichenkette sortierbar; Format wie die Registry-Pipeline, ohne Zeilenumbruch
+build_time=$(date -u +%Y-%m-%dT%H.%M.%SZ)
+printf '%s' "$build_time" > "$STAGING_DIR/.revision"
+echo "Revision (Erstellungszeitpunkt UTC): $build_time"
 
 echo "Erstelle .manifest Datei..."
 (cd "$STAGING_DIR" && find . -type f -print0 | xargs -0 sha256sum) > "$STAGING_DIR/.manifest"

@@ -67,7 +67,7 @@ alt Policy Decision allow
       gebunden (DPoP) und spiegelt die positive Policy-Entscheidung wider.
     end note
 else Policy Decision deny
-    AuthS --> Client: 403 Forbidden {"reasons": ["..."]}
+    AuthS --> Client: 403 Forbidden {"error": "access_denied", "reasons": {...}}
 end
 deactivate AuthS
 

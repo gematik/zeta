@@ -47,7 +47,7 @@ Das Provisioning Image stellt kryptografische Vertrauensanker, Sperrlisten und K
 | Pfad im Image | Beschreibung / Zweck | Offizielle Quelle / Herkunft | Format & Spezifikation |
 |---|---|---|---|
 | `.manifest` | SHA-256-Prüfsummen aller Dateien zur Integritätsprüfung beim Entpacken | Build-Pipeline (automatisch beim OCI-Build erzeugt) | Text (`<SHA-256-Hex> <Relativer-Pfad>`) |
-| `.revision` | Git-Commit-Hash oder Build-Kennung des Datenstands | Build-Pipeline (automatisch beim OCI-Build erzeugt) | Text (Git-SHA / Versionsstring) |
+| `.revision` | Erstellungszeitpunkt des Images in UTC; ordnet die Stände (kein älterer Stand als der zuletzt geladene); Git-Commit-Hash nur als Label `git_revision` | Build-Pipeline (automatisch beim OCI-Build erzeugt, mindestens alle 14 Tage) | Text `JJJJ-MM-TTThh.mm.ssZ`, z. B. `2026-12-03T06.37.24Z`, ohne Zeilenumbruch |
 | `android-roots/roots.json` | Google Hardware Attestation Root-Zertifikate zur Verifikation der Key-Attestation-Ketten | [Google Attestation Root](https://android.googleapis.com/attestation/root) | JSON-Array mit Base64-/PEM-X.509-Root-Zertifikaten |
 | `android-roots/status.json` | Certificate Revocation Status List für Google Attestation Keys (Sperrliste kompromittierter Attestation Keys) | [Google Attestation Status](https://android.googleapis.com/attestation/status) | JSON (Schema draft-07) mit Zertifikatsseriennummern (Hex) und Status (`REVOKED`, `SUSPENDED`) |
 | `apple-roots/apple-root.pem` | Apple App Attest Root CA Zertifikat zur Verifikation der Apple-App-Attest-Objekte | [Apple PKI](https://www.apple.com/certificateauthority/) (Apple App Attest Root CA) | X.509 PEM-Zertifikat |

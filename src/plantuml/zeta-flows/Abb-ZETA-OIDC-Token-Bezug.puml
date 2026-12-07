@@ -198,7 +198,7 @@ alt Policy Decision allow
     end
 
 else Policy Decision deny
-    AuthS --> Client: 403 Forbidden {"error": "access_denied" bzw. "insufficient_acr", "reasons": [...]}
+    AuthS --> Client: 403 Forbidden {"error": "access_denied" bzw. "insufficient_acr", "reasons": {...}}
 end
 
 note over Client, AuthS

@@ -53,7 +53,7 @@ alt Secure Enclave und App Attest verfügbar
 else Fallback: keine Secure Enclave oder App Attest nicht verfügbar
 == Client Instance Key Pair (PrK.Client.Sig; PuK.Client.Sig) ==
     note left of Client
-      Es gilt die Software Attestierung (A_30480).
+      Es gilt die Software Attestierung.
       Der Client Instance Key wird trotzdem in der Secure Enclave
       erzeugt, sofern das Gerät eine bereitstellt (A_30481).
     end note

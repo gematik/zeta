@@ -29,7 +29,7 @@ alt Kein ZETA Attestation Token
       nonce vom nonce_endpoint (GET /nonce, nicht dargestellt), in allen drei Sub-Pfaden.
       Sie geht nur in signed_hash_puk_client_sig ein; clientDataHash (Apple) und
       attestationChallenge (Android) bleiben SHA-256(PuK.Client.Sig).
-      grant_types bestimmt den Status (A_30086); mobile, identitätsgebundene Clients
+      grant_types bestimmt den Status; mobile, identitätsgebundene Clients
       senden Form (1) aus dcr-request.yaml: authorization_code, token-exchange, refresh_token.
     end note
 
@@ -67,10 +67,10 @@ alt Kein ZETA Attestation Token
           Fehlt attestation_type, gilt "software" (A_30192).
         end note
         note right of AuthS
-          grant_types bestimmt den Lebenszyklus der Registrierung (A_30086). Mobile, identitätsgebundene Clients registrieren
+          grant_types bestimmt den Lebenszyklus der Registrierung. Mobile, identitätsgebundene Clients registrieren
           authorization_code (OIDC mit sektoralem IDP, Status pending_user_binding), dazu token-exchange (Einlösung des
-          E-Mail-Binding-Tokens, A_30218) und refresh_token. jwt-bearer gehört NICHT in diesen Request: Der Grant kennzeichnet
-          identitätslose Registrierungen (A_29894) und wird zusammen mit authorization_code oder token-exchange mit
+          E-Mail-Binding-Tokens) und refresh_token. jwt-bearer gehört NICHT in diesen Request: Der Grant kennzeichnet
+          identitätslose Registrierungen und wird zusammen mit authorization_code oder token-exchange mit
           invalid_client_metadata abgelehnt. Eine Registrierung ist entweder identitätsgebunden oder identitätslos, nie beides.
           Dasselbe gilt für die beiden Hardware-Attestation-Pfade.
         end note
@@ -85,7 +85,7 @@ alt Kein ZETA Attestation Token
     end note
 
     AuthS -> AuthS: Pinne attestation_type, platform, product_id und ak_jkt (Thumbprint PuK.AK.Sig;\nnur Hardware-Attestierung, nicht bei software) im Registrierungsdatensatz (binding_status: pinned)
-    AuthS -> AuthS: Store Client (status: pending_user_binding bei authorization_code,\nregistered bei identitätsloser Registrierung, A_30086)
+    AuthS -> AuthS: Store Client (status: pending_user_binding bei authorization_code,\nregistered bei identitätsloser Registrierung)
     AuthS --> Client--: 201 Created {client_id[, status]}\n(status informativ, Werte gemäß dcr-response.yaml)
 
 

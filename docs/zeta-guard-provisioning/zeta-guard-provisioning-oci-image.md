@@ -4,7 +4,7 @@
 
 Dieses Dokument beschreibt den Prozess zur Erstellung eines minimalen, reinen OCI-Daten-Images für das ZETA Guard Provisioning. Das Ziel ist es, einen Container zu bauen, der ausschließlich Provisionierungsdaten enthält, ohne ein Basisbetriebssystem (`from scratch`).
 
-Dieser Ansatz bietet maximale Sicherheit (minimale Angriffsfläche) und Effizienz (minimale Größe). Wichtige Metadaten wie die Git-Revision und ein Datei-Manifest werden automatisch hinzugefügt, um Versionierung und Integrität zu gewährleisten.
+Dieser Ansatz bietet maximale Sicherheit (minimale Angriffsfläche) und Effizienz (minimale Größe). Wichtige Metadaten wie der Erstellungszeitpunkt (`.revision`), die Git-Revision (Label) und ein Datei-Manifest werden automatisch hinzugefügt, um Versionierung und Integrität zu gewährleisten.
 
 Der gesamte Prozess wird durch das Skript `zg-provisioning-image.sh` automatisiert.
 
@@ -34,9 +34,10 @@ Zunächst bereitet das Skript die Umgebung vor und stellt eine sichere Verbindun
 
 Um die Nachverfolgbarkeit und Integrität der Daten sicherzustellen, werden zwei wichtige Metadaten-Dateien automatisch generiert und dem Image hinzugefügt:
 
-1. **Git-Revision (`.revision`):**
-    * **Was:** Der vollständige SHA-Commit-Hash der `HEAD`-Position aus dem Datenverzeichnis wird ermittelt.
-    * **Warum:** Dies ermöglicht es, jederzeit exakt nachzuvollziehen, welcher Stand des Git-Repositorys für den Bau dieses Images verwendet wurde. Die Revision wird in die Datei `.revision` geschrieben.
+1. **Revision (`.revision`):**
+    * **Was:** Der Erstellungszeitpunkt des Images in UTC im Format `JJJJ-MM-TTThh.mm.ssZ` (z. B. `2026-12-03T06.37.24Z`), ohne Zeilenumbruch.
+    * **Warum:** Der ZETA Guard ordnet Stände anhand dieses Zeitpunkts und lädt keinen älteren Stand als den zuletzt geladenen. Das Format hat eine feste Breite und ist daher auch als Zeichenkette sortierbar. Die gematik baut das Image mindestens alle 14 Tage neu, auch ohne inhaltliche Änderung.
+    * **Git-Revision:** Der vollständige SHA-Commit-Hash der `HEAD`-Position des Datenverzeichnisses wird als Label `git_revision` in die Image-Konfiguration geschrieben. So bleibt nachvollziehbar, welcher Stand des Git-Repositorys verwendet wurde.
 
 2. **Datei-Manifest (`.manifest`):**
     * **Was:** Das Skript berechnet die SHA256-Prüfsumme für jede einzelne Datei, die dem Image hinzugefügt wird.
@@ -132,6 +133,7 @@ Login Succeeded!
 --- 2. Metadaten vorbereiten ---
 Daten werden aus Verzeichnis kopiert: ./my-provisioning-data
 Git Revision: a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2
+Revision (Erstellungszeitpunkt UTC): 2026-12-07T14.30.00Z
 Erstelle .manifest Datei...
 --- 3. Buildah Image-Bau (from scratch) ---
 Temporärer Container erstellt: working-container-1
