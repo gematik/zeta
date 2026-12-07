@@ -42,7 +42,7 @@ end note
 
     AuthS -> AuthS: Prüfe und verbrauche nonce (zuerst, A_30515: frisch, einmalig), dann\nsigned_hash_puk_client_sig mit PuK.Client.Sig (PoP des Client Instance Keys);\nbei Fehlschlag Ablehnung (A_30192)
     AuthS -> AuthS: Pinne attestation_type="software" (immer) sowie platform und product_id\n(sofern übermittelt) im Registrierungsdatensatz — kein ak_jkt; binding_status: pinned
-    AuthS -> AuthS: Store Client (status: pending_user_binding,\ngrant_types mit authorization_code, A_30086)
+    AuthS -> AuthS: Store Client (status: pending_user_binding,\ngrant_types mit authorization_code)
     AuthS --> Client--: 201 Created {client_id[, status: pending_user_binding]}\n(status informativ, Werte gemäß dcr-response.yaml)
 
     note right of AuthS

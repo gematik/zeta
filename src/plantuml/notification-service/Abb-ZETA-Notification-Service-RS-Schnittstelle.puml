@@ -32,7 +32,7 @@ note over NS, HSM #lightyellow
   in **bestehender Form** (Encrypt/Decrypt, kein MAC-RPC).
   Zugriff nur durch **attestierte/gepairte** VAU-Instanz,
   Beschränkung nach Komponente + key_id per **mTLS/ABAC**
-  (A_28746-A_28748, A_28830). Der KEK bleibt im HSM; **DEK** und
+  (A_28746-A_28748, A_28830-01). Der KEK bleibt im HSM; **DEK** und
   **HMAC-Schlüssel** werden in der VAU erzeugt und HSM-KEK-
   versiegelt (via Encrypt/Decrypt) gespeichert.
 end note
@@ -50,7 +50,7 @@ note right of RS #lightblue
 end note
 
 note over NS, HSM #lightyellow
-  **At-rest-Schutz (nur VAU-Betrieb, Variante A, A_29957):**
+  **At-rest-Schutz (nur VAU-Betrieb, Variante A, A_29957-01):**
   **Alle** persistierten Daten liegen **verschlüsselt** vor
   (Envelope: DEK, KEK-gewrappt im HSM; Identifikatoren als
   Keyed-HMAC-Pseudonym). Vor **jedem** DB-Zugriff werden die
@@ -161,7 +161,7 @@ alt Kein Pusher zum Pseudonym vorhanden (Nutzer unbekannt)
     **mind. ein** registriertes Gerät (Pusher) existiert
     (geräte-/pushkey-gebundene Haltung). Kein Gerät =
     **unbekannter Nutzer** -> **404**. **Keine** Persistierung
-    (Datensparsamkeit, A_29966/A_29988).
+    (Datensparsamkeit, A_29966/A_29988-01).
   end note
 else >= 1 Pusher vorhanden
   NS -> NS : Channel-Status + Pusher-Daten **entschlüsseln** (in der VAU;\nbei Per-Record-DEK Record-DEK **lokal** entwrappen, transient;\nAAD=Pseudonym/Record-ID)
@@ -207,7 +207,7 @@ else >= 1 Pusher vorhanden
       NS -> NSDB ++ : **Zugehörige Pusher entfernen**\n(rejected Pushkeys, Pusher-Konfig **verschlüsselt**)
       NSDB --> NS -- : aktualisiert
       note right of NS #FFCCCC
-        Push-Spec (RejectedPushKeys, gemF A_27374):
+        Push-Spec (RejectedPushKeys):
         Client **MUSS** den Versand an diese Pushkeys
         einstellen **und die zugehörigen Pusher entfernen**.
         Gilt auch retroaktiv (frühere Notification kann
@@ -219,7 +219,7 @@ else >= 1 Pusher vorhanden
     note left of NS #FFCCCC
       Terminaler Status **synchron** in der Antwort.
       **Kein** Versand und **keine** Persistierung
-      (Datensparsamkeit, A_29966/A_29988) -
+      (Datensparsamkeit, A_29966/A_29988-01) -
       notification_id nur transient erzeugt.
     end note
   end alt

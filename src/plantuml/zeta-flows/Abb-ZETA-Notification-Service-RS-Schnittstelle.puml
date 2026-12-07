@@ -32,7 +32,7 @@ note over NS, HSM #lightyellow
   in **bestehender Form** (Encrypt/Decrypt, kein MAC-RPC).
   Zugriff nur durch **attestierte/gepairte** VAU-Instanz,
   Beschränkung nach Komponente + key_id per **mTLS/ABAC**
-  (A_28746-A_28748, A_28830). Der KEK bleibt im HSM; **DEK** und
+  (A_28746-A_28748, A_28830-01). Der KEK bleibt im HSM; **DEK** und
   **HMAC-Schlüssel** werden in der VAU erzeugt und HSM-KEK-
   versiegelt (via Encrypt/Decrypt) gespeichert.
 end note
@@ -209,7 +209,7 @@ else >= 1 Pusher vorhanden
       NS -> NSDB ++ : **Zugehörige Pusher entfernen**\n(rejected Pushkeys, Pusher-Konfig **verschlüsselt**)
       NSDB --> NS -- : aktualisiert
       note right of NS #FFCCCC
-        Push-Spec (RejectedPushKeys, gemF A_27374):
+        Push-Spec (RejectedPushKeys):
         Client **MUSS** den Versand an diese Pushkeys
         einstellen **und die zugehörigen Pusher entfernen**.
         Gilt auch retroaktiv (frühere Notification kann

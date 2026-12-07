@@ -41,7 +41,7 @@ alt TPM und ZAS vorhanden
   == Hardware-Attestierung (Attestation Key) ==
   note left of Client
     Messung des Primärsystems und Erzeugung des Attestation Keys durch den ZAS.
-    Linux: exklusiver TPM-Zugriff des ZAS nach A_30591, sonst Software Attestierung.
+    Linux: exklusiver TPM-Zugriff des ZAS, sonst Software Attestierung.
   end note
   ZAS --> ZAS: Messung des PS & Vergleich mit Hersteller-Wert
   ZAS -> TPM++: TPM2_CreatePrimary() → Storage Root Key (SRK)
@@ -60,8 +60,9 @@ alt TPM und ZAS vorhanden
   note left of Client
     Linux: kein direkter TPM-Zugriff des Clients, weil PCR 23
     aus Locality 0 rücksetzbar ist (TPM2_PCR_Reset).
-    Erlaubte TPM-Kommandos, Key-Blob je Benutzerkonto und
-    Bindung an den über (03)–(04) authentisierten Client: A_30590.
+    Der ZAS beschränkt die TPM-Kommandos, hält den Key-Blob
+    je Benutzerkonto und bindet ihn an den über (03)–(04)
+    authentisierten Client.
     Beim Rollover erzeugt der ZAS auch den neuen Schlüssel.
   end note
   opt Linux
