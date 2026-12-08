@@ -10,7 +10,7 @@
 | Status                        | Draft                             |
 | Verantwortlich                | gematik                           |
 | Gültigkeitsbereich            | ZETA Guard API, ZETA Stufe 2      |
-| Spezifikationsgrundlage       | gemSpec_ZETA, Version 2.0.0_CC2   |
+| Spezifikationsgrundlage       | gemSpec_ZETA 2.0.0_CC2 (r1800574) |
 
 ---
 
@@ -66,7 +66,7 @@ Unabhängig von der jeweiligen Client-Plattform stellt die ZETA API Mechanismen 
 Dieses Dokument beschreibt die ZETA API für ZETA Stufe 2 nach gemSpec_ZETA 2.0.0_CC2. Folgende Funktionen sind nicht Teil von ZETA Stufe 2; sie sind für ZETA Stufe 3 vorgesehen und in diesem Dokument mit „ab ZETA Stufe 3“ gekennzeichnet:
 
 - TPM-Attestierung stationärer Clients mit dem ZETA Attestation Service (ZAS), einschließlich `POST /register/verify`,
-- Fast-Path-Registrierung mit dem ZETA Attestation Token (`zeta_attestation_token`),
+- Fast-Path-Registrierung über einen anderen ZETA Guard mit dem ZETA Attestation Token (`zeta_attestation_token`) dieses Guards,
 - Schlüssel-Rollover des Client Instance Key,
 - Dienst-zu-Dienst-Kommunikation zwischen Anbietern über Workload Identity Federation,
 - Terminierung von ZETA/ASL am Resource Server (`zeta_asl_use: required_passthrough`),
@@ -91,7 +91,9 @@ Bevor ein ZETA-Client erfolgreich mit einem Resource Server kommunizieren kann, 
 
 Der Authorization Server (AuthS) prüft die Zeitstempel **aller** vom Client signierten Artefakte (`iat`, `exp` und `nbf` in Client Assertion, DPoP-Proof und Subject Token) gegen seine **eigene** Uhr. Die dabei tolerierten Abweichungen sind eng und clientseitig nicht konfigurierbar. Eine abweichende lokale Systemuhr — auf nicht domänengebundenen Windows-Arbeitsplätzen keine Seltenheit — führt deshalb zu HTTP `400`/`401`, obwohl Signatur, Schlüsselbindung und Attestierung korrekt sind.
 
-**Regel (A_30230):** Ein ZETA-Client MUSS alle Zeitstempel in signierten Artefakten aus der **Serverzeit** ableiten und DARF sich dabei NICHT auf die lokale Systemuhr verlassen. Eine NTP-Synchronisation des Betriebssystems ist empfohlen, als alleinige Maßnahme jedoch nicht ausreichend, da sie in der Einsatzumgebung des Leistungserbringers nicht durchsetzbar ist.
+**Regel (A_30230):** Ein ZETA-Client MUSS die Zeitstempel (`iat`, `exp`, `nbf`) aller Artefakte, die er gegenüber dem ZETA Guard signiert, aus der Uhr des Authorization Servers ableiten und DARF dafür die lokale Systemzeit NICHT ohne Ausgleich verwenden.
+
+*Empfehlung (nicht normativ):* Eine NTP-Synchronisation des Betriebssystems ist sinnvoll, ersetzt den Ausgleich aber nicht, da sie in der Einsatzumgebung des Leistungserbringers nicht durchsetzbar ist.
 
 #### Ermittlung des Offsets
 
@@ -106,7 +108,7 @@ Sämtliche `iat`-, `exp`- und `nbf`-Werte werden anschließend aus `serverNow()`
 
 Hinweise zur Umsetzung:
 
-- Für die Zeitspanne zwischen Offset-Ermittlung und Signatur SOLLTE eine monotone Uhr verwendet werden, damit ein NTP-Sprung oder eine Zeitumstellung den Offset nicht verfälscht.
+- Empfehlung (nicht normativ): Für die Zeitspanne zwischen Offset-Ermittlung und Signatur eine monotone Uhr verwenden, damit ein NTP-Sprung oder eine Zeitumstellung den Offset nicht verfälscht.
 - Der `Date`-Header hat eine Auflösung von einer Sekunde; zusammen mit der halben Round-Trip-Zeit verbleibt eine Restunsicherheit von deutlich unter einer Sekunde. Gegenüber den vom AuthS tolerierten Abweichungen ist das unkritisch.
 - Der Client MUSS den Offset bei jedem Abruf einer Nonce (`GET /nonce`) neu bestimmen und DARF ihn NICHT über einen Neustart des ZETA Clients hinaus speichern.
 - Empfängt der Client eine Fehlerantwort, für die die Wiederholungsregel W1 gilt (siehe [8.2 API Fehler-Tabelle & Troubleshooting](#82-api-fehler-tabelle--troubleshooting)), bestimmt er den Offset aus dem `Date`-Header dieser Fehlerantwort neu, holt bei Abläufen mit Nonce eine neue Nonce, erzeugt alle signierten Artefakte neu und wiederholt die Anfrage einmal, bevor er den Fehler an das Primärsystem meldet.
@@ -167,10 +169,16 @@ In dieser Phase ermittelt der ZETA-Client dynamisch die Endpunkte und Konfigurat
 
 Der Discovery-Ablauf ist für alle Client-Typen identisch und greift auf standardisierte `.well-known` Endpunkte zu:
 
-1. Der Client sendet eine `GET`-Anfrage an den Well-Known-Endpunkt der geschützten Ressource (PEP).
-2. PEP antwortet mit Metadaten über unterstützte Token-Methoden und den zuständigen Authorization Server (PDP).
-3. Der Client fragt die detaillierten Authorization Server Metadaten (PDP) ab, um Endpunkte für Registrierung, Token-Bezug und Nonce-Generierung zu erhalten.
+1. Der Client sendet eine `GET`-Anfrage an `https://<authority>/.well-known/oauth-protected-resource` mit der Authority der Hauptressource R. Einen Rückfall auf andere Pfade gibt es nicht.
+2. PEP antwortet mit Metadaten über unterstützte Token-Methoden und den zuständigen Authorization Server (PDP). Der Client vergleicht `resource` mit dem konfigurierten, nach RFC 3986 normalisierten Ressourcenbezeichner (A_30701 Nr. 2). Bei Abweichung oder einem anderen HTTP-Status als `200` (bei bedingtem Abruf auch `304`) verwirft er das Dokument.
+3. Der Client fragt die detaillierten Authorization Server Metadaten (PDP) ab, um Endpunkte für Registrierung, Token-Bezug und Nonce-Generierung zu erhalten (URL-Bildung siehe [3.2.2](#322-get-well-knownoauth-authorization-server)). Er prüft:
+   - `issuer` entspricht der URL aus `authorization_servers`, die er verwendet hat (RFC 8414 Abschnitt 3.3; Toleranz für einen abschließenden `/` bis zum Stichtag nach A_30193). Danach verwendet er den Wert von `issuer` aus dem Dokument.
+   - Alle URLs in Feldern, deren Name auf `_endpoint` oder `_uri` endet (u. a. `token_endpoint`, `pushed_authorization_request_endpoint`, `registration_endpoint`, `revocation_endpoint`, `nonce_endpoint`, `openid_providers_endpoint`, `jwks_uri`), haben dieselbe Origin wie `issuer`.
+
+   Schlägt eine Prüfung fehl, verwirft er beide Dokumente. Ohne gültige Dokumente sendet er keine Requests an Notification Service und Client Management (A_26681-03 Nr. 1); ohne AS-Dokument fehlen ihm zudem die Endpunkte des Authorization Servers. Für Notification Service und Client Management führt er keine Service Discovery durch (A_30703).
 4. Der Client cacht beide Dokumente anhand der Header `ETag` und `Cache-Control` und validiert sie bei jedem Session-Start per `If-None-Match` (siehe [3.3](#33-caching-und-validierung-der-well-known-dokumente-etag-cache-control)).
+
+Regel: A_30626 (gemSpec_ZETA 2.0.0_CC2, Kap. 5.4.2.6).
 
 ![Abbildung 1: Ablauf Service Discovery](../../../images/zeta-flows/Abb-ZETA-Service-Discovery.svg)
 
@@ -361,7 +369,7 @@ Die folgende Abbildung zeigt den Attestierungsablauf im Überblick und die Unter
 
 ### Quick Start: Welches Kapitel betrifft mich?
 
-| Ihr Client-Szenario | Attestation-Typ | Kapitel | Gilt ab (gemSpec_ZETA 1.3) |
+| Ihr Client-Szenario | Attestation-Typ | Kapitel | Gilt ab (gemSpec_ZETA 2.0.0_CC2, Kap. 1.3) |
 | --------------------- | ----------------- | --------- | -------- |
 | Windows / Linux **mit** TPM 2.0 | TPM Hardware Attestation | [4.1](#41-windows-oder-linux-clients-mit-tpm-attestation-ab-zeta-stufe-3) | ZETA Stufe 3 |
 | macOS **mit** Secure Enclave | Apple App Attest | [4.2](#42-macos-clients-mit-apple-app-attest-attestation) | ZETA Stufe 2 |
@@ -415,7 +423,7 @@ Bei jedem Token Request mit Client Statement gilt: `client_statement.platform` u
 
 Die `product_id` wird je Attestierungsverfahren unterschiedlich belegt: Bei Apple/Android gegen die attestierte App-Identität; ab ZETA Stufe 3 bei TPM darüber, dass der ZETA Attestation Service die Hersteller-Signatur des Primärsystems prüft und das Ergebnis samt Signer-Identität in PCR 23 misst — die Policy Engine vergleicht den gemessenen Signer mit dem für **diese** `product_id` bei der gematik registrierten Schlüssel. Bei Software-Attestierung bleibt sie eine unveränderliche, aber unbelegte Selbstauskunft.
 
-**Übergangsregelung:** `attestation_type` und `ak_jkt` werden bei **jeder** Registrierung gepinnt — beide ergeben sich aus dem Request selbst (gewählter Schema-Zweig bzw. soeben verifizierter Attestation Key), es ist kein zusätzliches Client-Feld nötig. Nur `platform` und `product_id` sind im DCR-Request optional; fehlen sie, bleiben genau diese beiden ungepinnt und werden wie bisher aus dem `client_statement` übernommen. `binding_status: legacy_unpinned` tragen ausschließlich Clients, die vor Einführung des Pinnings registriert wurden und für die der AuthS keinen `attestation_type` hält; nur für sie entfällt auch der `posture_type`-Abgleich. Der `binding_status` wird an die Policy Engine übergeben, sodass Policies beide Populationen unterscheiden können. Ein Datensatz mit `legacy_unpinned` wechselt nicht nach `pinned`: Der Client registriert sich neu (identitätsgebunden als Folgeregistrierung) und deregistriert danach die bisherige Registrierung (A_30193). Ab ZETA Stufe 3 kann ein Hardware-Client diese Neuregistrierung über den Fast-Path (`attestation_type: zeta_attestation_token`) durchführen: Er nutzt den bereits verifizierten Attestation Key und benötigt **keine** erneute Plattform-Attestierung — der `attestation_pop` ist eine einfache AK-Signatur (Android/TPM) bzw. eine App-Attest-Assertion (Apple), die nicht den Rate Limits der Attestierungs-APIs unterliegen.
+**Übergangsregelung:** `attestation_type` und `ak_jkt` werden bei **jeder** Registrierung gepinnt — beide ergeben sich aus dem Request selbst (gewählter Schema-Zweig bzw. soeben verifizierter Attestation Key), es ist kein zusätzliches Client-Feld nötig. Nur `platform` und `product_id` sind im DCR-Request optional. Fehlt `platform`, leitet der AuthS sie aus `attestation_type` ab (`apple` → `apple`, `android` → `android`) und pinnt sie; ungepinnt bleibt sie bei `software`. Für `tpm` (ab ZETA Stufe 3) ist die Ableitung nicht eindeutig (`windows` oder `linux`); die Spezifikation legt dafür noch kein Verhalten fest. Fehlt `product_id`, bleibt sie ungepinnt (A_30186). `binding_status: legacy_unpinned` tragen ausschließlich Clients, die vor Einführung des Pinnings registriert wurden und für die der AuthS keinen `attestation_type` hält; nur für sie entfällt auch der `posture_type`-Abgleich. Der `binding_status` wird an die Policy Engine übergeben, sodass Policies beide Populationen unterscheiden können. Ein Datensatz mit `legacy_unpinned` wechselt nicht nach `pinned`: Der Client registriert sich neu (identitätsgebunden als Folgeregistrierung) und deregistriert danach die bisherige Registrierung (A_30193).
 
 #### Ablauf der Registrierung stationärer Clients
 
@@ -437,7 +445,7 @@ Den Abruf der Nonce über `GET /nonce` vor `POST /register` zeigt die Abbildung 
 
 ### 4.1 Windows oder Linux Clients mit TPM Attestation (ab ZETA Stufe 3)
 
-> **Ab ZETA Stufe 3** — Die TPM-Attestierung mit dem ZETA Attestation Service (ZAS) ist nicht Teil von ZETA Stufe 2 (gemSpec_ZETA 1.3). Die Kapitel 5.3.1.1.1, 5.3.1.2, 5.3.1.4.1 und 5.3.1.6.1 der Spezifikation enthalten dazu nur den Hinweis, dass der Ablauf mit TPM und ZAS für ZETA Stufe 3 vorgesehen ist.
+> **Ab ZETA Stufe 3** — Die TPM-Attestierung mit dem ZETA Attestation Service (ZAS) ist nicht Teil von ZETA Stufe 2 (gemSpec_ZETA 2.0.0_CC2, Kap. 1.3). Die Kapitel 5.3.1.1.1, 5.3.1.2, 5.3.1.4.1 und 5.3.1.6.1 der Spezifikation enthalten dazu nur den Hinweis, dass der Ablauf mit TPM und ZAS für ZETA Stufe 3 vorgesehen ist.
 
 In ZETA Stufe 2 gilt für Windows- und Linux-Clients:
 
@@ -470,7 +478,7 @@ Die Registrierung für macOS Clients nutzt das `Apple Attestation Object`, um di
 - **Verwendete Endpunkt-Pfade:** `GET /nonce`, `POST /register`
 - *(11) POST /register:* Der Client sendet die Registrierungsanfrage mit `attestation_type: "apple"`, dem `apple_attestation_object` (CBOR, Base64; enthält `PuK.AK.Sig` im Blattzertifikat), `PuK.Client.Sig` in `jwks`, `platform`, `product_id`, `product_version`, `nonce` und `signed_hash_puk_client_sig`. Die `nonce` holt der Client vorher über `GET /nonce` (A_30190); `signed_hash_puk_client_sig` ist die Signatur mit `PrK.Client.Sig` über SHA-256(`PuK.Client.Sig` ‖ nonce). Ohne `nonce` gilt die Legacy-Form über SHA-256(`PuK.Client.Sig`) nur bis zum Stichtag 01.01.2028 (A_30193). Der `clientDataHash` des Attestation Objects bleibt SHA-256(`PuK.Client.Sig`).
 - *(12) Validierung:* Der AuthS prüft und verbraucht zuerst die `nonce` (A_30515), verifiziert das Apple Attestation Object gegen die Apple App Attest Root CA, entnimmt `PuK.AK.Sig` dem Blattzertifikat (`x5c[0]`) und prüft `signed_hash_puk_client_sig` mit `PuK.Client.Sig` (A_30627, A_29740-01).
-- *(14)–(24) Alternativ — ZETA Attestation Token (ab ZETA Stufe 3):* Liegt bereits ein gültiges `zeta_attestation_token` aus einer früheren Attestierung vor, kann dieses anstelle des Apple Attestation Objects vorgelegt werden (Fast-Path). Der Client sendet dann `zeta_attestation_token`, `PuK.Client.Sig`, `nonce` (aus `GET /nonce`), `signed_hash_puk_client_sig` über SHA-256(`PuK.Client.Sig` ‖ nonce) und `attestation_pop`, eine App-Attest-Assertion mit dem Attestation Key und `clientDataHash` = SHA-256(`PuK.Client.Sig` ‖ nonce); der ZAS ist nicht beteiligt. Der AuthS prüft Token, `nonce`, beide Signaturen und die Counter-Monotonie.
+- *(14)–(24) Alternativ — ZETA Attestation Token (ab ZETA Stufe 3):* Liegt bereits ein gültiges `zeta_attestation_token` aus einer früheren Attestierung an einem **anderen** ZETA Guard vor, kann dieses anstelle des Apple Attestation Objects vorgelegt werden (Fast-Path). Der Client sendet dann `zeta_attestation_token`, `PuK.Client.Sig`, `nonce` (aus `GET /nonce`), `signed_hash_puk_client_sig` über SHA-256(`PuK.Client.Sig` ‖ nonce) und `attestation_pop`, eine App-Attest-Assertion mit dem Attestation Key und `clientDataHash` = SHA-256(`PuK.Client.Sig` ‖ nonce); der ZAS ist nicht beteiligt. Der AuthS prüft Token, `nonce`, beide Signaturen und die Counter-Monotonie.
 - *(25)–(27) Abschluss:* Der AuthS pinnt `attestation_type`, `platform`, `product_id` und `ak_jkt` (A_30186), legt den Client mit Status `registered` an (A_30709) und antwortet mit `201 Created {client_id}`.
 
 ##### 4.2.2.1 Dynamic Client Registration Request
@@ -565,11 +573,11 @@ Die rein software-basierte Attestation dient als **Fallback**, wenn keine hardwa
 Die Registrierung bei Software-basierter Attestation erfordert kein Challenge-Response-Verfahren und kein Attestation Object. Die Schritte des Clients legt A_30478 fest; in [Abbildung 3](#ablauf-der-registrierung-stationärer-clients) sind sie Schritt (13) im Zweig „Software Attestation (Legacy OIDC DCR)“.
 
 - **Verwendete Endpunkt-Pfade:** `GET /nonce`, `POST /register`
-- *Vorbereitung (A_30478 (01)–(03), in der Abbildung nicht dargestellt):* Der Client erzeugt `PrK.Client.Sig` / `PuK.Client.Sig` ohne Attestation Key, ruft `GET /nonce` am AuthS auf (A_30190) und signiert SHA-256(`PuK.Client.Sig` ‖ nonce) mit `PrK.Client.Sig` → `signed_hash_puk_client_sig`. Nonce und Besitznachweis sind bei Software-Attestierung SOLL (A_30191).
+- *Vorbereitung (A_30478 (01)–(03), in der Abbildung nicht dargestellt):* Der Client erzeugt `PrK.Client.Sig` / `PuK.Client.Sig` ohne Attestation Key, ruft `GET /nonce` am AuthS auf und signiert SHA-256(`PuK.Client.Sig` ‖ nonce) mit `PrK.Client.Sig` → `signed_hash_puk_client_sig`. Nonce und Besitznachweis sind bei Software-Attestierung SOLL (A_30191).
 - *(13) POST /register:* Der Client sendet `client_name`, `grant_types`, `jwks` (mit `PuK.Client.Sig`), `token_endpoint_auth_method`, `attestation_type` = `software`, `platform`, `product_id` und `product_version` sowie `nonce` und `signed_hash_puk_client_sig` (A_30478 (04)). Der AuthS prüft und verbraucht die Nonce und prüft einen vorhandenen Besitznachweis; schlägt eine Prüfung fehl, lehnt er ab. Fehlt der Besitznachweis, nimmt er die Registrierung bis zum Stichtag 01.01.2028 an und protokolliert das Fehlen (A_30192, A_30193).
 - *(25)–(27) Abschluss:* Der AuthS pinnt `attestation_type` = `software` sowie `platform` und `product_id`, sofern übermittelt (A_30186), legt den Client mit Status `registered` an (A_30709) und antwortet mit `201 Created {client_id}`.
 
-> **Hinweis:** `nonce` und `signed_hash_puk_client_sig` sind im Software-Zweig aus Kompatibilitätsgründen bis zum Stichtag 01.01.2028 optional (A_30193). Ohne Besitznachweis ist die Registrierung allerdings nicht an den Besitz von `PrK.Client.Sig` gebunden; ein Dritter kann dann einen fremden öffentlichen Schlüssel registrieren und dessen spätere Registrierung per `409 registration_conflict` blockieren. Neue Client-Implementierungen sollten beide Felder setzen.
+> **Hinweis:** `nonce` und `signed_hash_puk_client_sig` sind im Software-Zweig aus Kompatibilitätsgründen bis zum Stichtag 01.01.2028 optional (A_30193). Ohne Besitznachweis ist die Registrierung allerdings nicht an den Besitz von `PrK.Client.Sig` gebunden; ein Dritter kann dann einen fremden öffentlichen Schlüssel registrieren und dessen spätere Registrierung blockieren (Ablehnung mit `409` nach [dcr-request.yaml](../../../src/schemas/dcr-request.yaml)). Neue Client-Implementierungen sollten beide Felder setzen.
 
 ##### 4.3.2.1 Dynamic Client Registration Request
 
@@ -631,7 +639,7 @@ Content-Type: application/json
 
 #### 4.3.3 Client Statement bei Software-Attestation
 
-Bei Software-Attestierung erhebt der Client das Client Statement ohne kryptografische Evidence (A_30479). Die Nonce aus (01) verwendet er im gesamten folgenden [Token Exchange](#44-token-exchange-post-token).
+Bei Software-Attestierung erhebt der Client das Client Statement ohne kryptografische Evidence (A_30479). Die Nonce aus (01) verwendet er im gesamten folgenden [Token Exchange](#44-token-exchange-post-token). Bis zum Stichtag 01.01.2028 nimmt der AuthS bei `posture_type: software` ein `client_statement` ohne Nonce noch an (A_30508, T04, A_30193); neue Clients senden sie immer.
 
 - *(01) Nonce abholen:* Der Client ruft `GET /nonce` am AuthS auf und bestimmt aus dem `Date`-Header den Serverzeit-Offset.
 - *(02) Posture-Erhebung:* Betriebssystem und Version, Architektur, Produkt- und Versionsinformationen, `PuK.Client.Sig` und die Nonce nach [posture-software.yaml](../../../src/schemas/posture-software.yaml).
@@ -812,7 +820,7 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
     "iat": 1765197000,
     "exp": 1765197060,
     "client_key": {
-      "jkt": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
+      "jkt": "DtxrU6c6ocuaIM6MPPxVPgFu1ntUbd_8UFuKDZX-ias"
     },
     "dpop_key": {
       "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
@@ -839,7 +847,7 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
     "iss": "zeta-client-sw-fallback-x9y8z7",
     "sub": "zeta-client-sw-fallback-x9y8z7",
     "aud": [
-      "https://auth.example.com/auth/realms/zeta-guard"
+      "https://auth.example.com/token"
     ],
     "exp": 1765197060,
     "jti": "c1f6f0a2-3c55-4a8e-b2f5-7a9d1e0b6c44",
@@ -862,7 +870,7 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
 }
 ```
 
-Der `jwk` im Header ist nur informativ. Der AuthS prüft die Signatur ausschließlich mit dem registrierten `PuK.Client.Sig`; ein `jwk` im Header muss diesem Schlüssel entsprechen (A_30834). Das Beispiel zeigt `aud` = `issuer` nach A_30835.
+Der `jwk` im Header ist nur informativ. Der AuthS prüft die Signatur ausschließlich mit dem registrierten `PuK.Client.Sig`; ein `jwk` im Header muss diesem Schlüssel entsprechen (A_30834). Das Beispiel zeigt `aud` = URL des Token-Endpunkts: Das AS-Well-known-Dokument in [3.2.2](#322-get-well-knownoauth-authorization-server) enthält kein `zeta_client_assertion_aud`, und der Stichtag 01.01.2028 ist nicht erreicht (A_30835). `client_key.jkt` im Subject Token ist der Thumbprint nach RFC 7638 des `PuK.Client.Sig` aus dem `jwk` der Client Assertion (A_30643); `dpop_key.jkt` steht für den Thumbprint des DPoP-Schlüssels, dessen Proof hier nicht ausgeschrieben ist.
 
 #### 4.4.2 Token Exchange Response
 
@@ -925,11 +933,11 @@ Content-Type: application/json
 
 ## 5. Mobile Clients (Android, iOS, iPadOS)
 
-Dieses Kapitel beschreibt die Dynamic Client Registration (DCR) mobiler Clients und die anschließende OIDC-basierte Nutzerauthentifizierung. Beides ist Teil von ZETA Stufe 2; nur der Fast-Path mit `zeta_attestation_token` gilt ab ZETA Stufe 3 (gemSpec_ZETA 1.3).
+Dieses Kapitel beschreibt die Dynamic Client Registration (DCR) mobiler Clients und die anschließende OIDC-basierte Nutzerauthentifizierung. Beides ist Teil von ZETA Stufe 2; nur der Fast-Path mit `zeta_attestation_token` gilt ab ZETA Stufe 3 (gemSpec_ZETA 2.0.0_CC2, Kap. 1.3).
 
 ### Quick Start: Welches Kapitel betrifft mich?
 
-| Ihr Client-Szenario | Attestation-Typ | Kapitel | Gilt ab (gemSpec_ZETA 1.3) |
+| Ihr Client-Szenario | Attestation-Typ | Kapitel | Gilt ab (gemSpec_ZETA 2.0.0_CC2, Kap. 1.3) |
 | --------------------- | ----------------- | --------- | -------- |
 | iOS / iPadOS **mit** Secure Enclave | Apple App Attest | [5.1](#51-ios-und-ipados-clients-mit-apple-app-attest-attestation) | ZETA Stufe 2 |
 | Android **mit** TEE / StrongBox | Android Key Attestation | [5.2](#52-android-clients-mit-android-key-attestation) | ZETA Stufe 2 |
@@ -986,9 +994,9 @@ Die Registrierung etabliert den Client Instance Key und die Apple-Attestierung; 
 
 **Fast-Path (`zeta_attestation_token` vorhanden, ab ZETA Stufe 3):**
 
-- *(16)–(18) POST /register:* Liegt ein gültiger `zeta_attestation_token` aus einer früheren Registrierung vor, sendet der Client `attestation_type: "zeta_attestation_token"`, den Token, `PuK.Client.Sig`, die `nonce` aus `GET /nonce`, `signed_hash_puk_client_sig` (Signatur mit `PrK.Client.Sig` über SHA-256(`PuK.Client.Sig` ‖ nonce)) und einen Besitznachweis des Attestation Keys (`attestation_pop` über denselben Hash). Ohne `nonce` gelten beide Signaturen in der Legacy-Form über SHA-256(`PuK.Client.Sig`) nur bis zum Stichtag 01.01.2028 (A_30193).
+- *(16)–(18) POST /register:* Liegt ein gültiger `zeta_attestation_token` aus einer früheren Registrierung an einem **anderen** ZETA Guard vor, sendet der Client `attestation_type: "zeta_attestation_token"`, den Token, `PuK.Client.Sig`, die `nonce` aus `GET /nonce`, `signed_hash_puk_client_sig` (Signatur mit `PrK.Client.Sig` über SHA-256(`PuK.Client.Sig` ‖ nonce)) und einen Besitznachweis des Attestation Keys (`attestation_pop` über denselben Hash). Ohne `nonce` gelten beide Signaturen in der Legacy-Form über SHA-256(`PuK.Client.Sig`) nur bis zum Stichtag 01.01.2028 (A_30193).
 - *(19)–(24) Prüfung:* Der AuthS prüft und verbraucht zuerst die `nonce` (19, A_30515), prüft dann Signatur und Vertrauensstellung des Tokens (20) und `signed_hash_puk_client_sig` (21), entnimmt dem Token `attestation_type` und `PuK.AK.Sig` (22) und verifiziert `attestation_pop`: bei `apple` als App-Attest-Assertion mit `clientDataHash` = SHA-256(`PuK.Client.Sig` ‖ nonce) und Counter-Monotonie (23), bei `android` als Signatur mit `PuK.AK.Sig` über denselben Hash (24). Die `redirect_uris` übernimmt er aus dem Token.
-- *(25)–(26) Pinning und 201 Created:* Da der Token die bereits verifizierte E-Mail-Bindung trägt, entfällt die erneute TOFU-Bestätigung: Die Antwort lautet `{client_id, status: "bound"}`.
+- *(25)–(26) Pinning und 201 Created:* Da der Token die bereits verifizierte E-Mail-Bindung trägt, entfällt die erneute TOFU-Bestätigung: Die Antwort lautet `{client_id, status: "bound"}`. Besteht für die TI-Identität (`sub` des Tokens) an diesem ZETA Guard bereits ein Identitätsdatensatz, lehnt der AuthS mit `409 registration_conflict` ab; der Client registriert sich dann über die Folgeregistrierung (gemSpec_ZETA_Stufe3 0.0.1, A_30756).
 
 Der `zeta_attestation_token` (ab ZETA Stufe 3; signiert, an `PuK.AK.Sig` gebunden über `cnf`, enthält die registrierten `redirect_uris`; siehe [zeta-attestation-token.yaml](../../../src/schemas/zeta-attestation-token.yaml)) wird **nicht** bei `/register` ausgestellt, sondern erst mit den vollen Token nach abgeschlossener E-Mail-Bindung (siehe [5.1.3.3](#5133-teilflow-c-token-bezug-e-mail-bindung-und-ausstellung-der-zeta-token)).
 
@@ -1191,7 +1199,7 @@ Der Ablauf entspricht dem der Apple-Clients (siehe [5.1.2](#512-dynamic-client-r
 - *(09)–(11) Play Integrity (optional):* Der AuthS entschlüsselt das `play_integrity_token`, prüft, dass dessen `nonce` SHA-256(`PuK.Client.Sig`) entspricht (nicht die Nonce aus `GET /nonce`), und wertet die Verdicts aus (A_30628). Nach gemSpec_ZETA 5.3.2.2 unterstützt der AuthS diese Prüfung noch nicht; wie das Token entschlüsselt wird, ist noch nicht entschieden.
 - *(13) Pinning:* Der AuthS pinnt `attestation_type`, `platform`, `product_id` und `ak_jkt` im Registrierungsdatensatz (`binding_status: pinned`, A_30186).
 - *(14)–(15) 201 Created:* Der AuthS legt den Client im Status `pending_user_binding` an (A_30709) und antwortet mit `{client_id, status: "pending_user_binding"}`.
-- *(16)–(26) Fast-Path (ab ZETA Stufe 3):* Mit einem gültigen `zeta_attestation_token` registriert sich der Client wie in [5.1.2](#512-dynamic-client-registration-dcr) beschrieben ohne erneute Hardware-Attestierung und ohne erneute E-Mail-Bindung (`status: "bound"`). `attestation_pop` ist unter Android eine Signatur mit `PrK.AK.Sig` über SHA-256(`PuK.Client.Sig` ‖ nonce) (24).
+- *(16)–(26) Fast-Path (ab ZETA Stufe 3):* Mit einem gültigen `zeta_attestation_token` eines anderen ZETA Guard registriert sich der Client wie in [5.1.2](#512-dynamic-client-registration-dcr) beschrieben ohne erneute Hardware-Attestierung und ohne erneute E-Mail-Bindung (`status: "bound"`). `attestation_pop` ist unter Android eine Signatur mit `PrK.AK.Sig` über SHA-256(`PuK.Client.Sig` ‖ nonce) (24).
 
 ##### 5.2.2.1 Dynamic Client Registration Request
 
@@ -1430,9 +1438,11 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer
 
 Die Antwort entspricht [4.4.2](#442-token-exchange-response) (`token_type=DPoP`, Access Token ohne Nutzer-Identität).
 
+**Fehler am PEP:** Antwortet der PEP mit `403` und `zeta-error-origin: pep` auf einen Request mit einem so bezogenen Access Token (auch nach Refresh in dieser Session), versucht der ZETA Client weder Token-Refresh noch erneute Authentifizierung, weil beide wieder ein Token mit `acr` `gematik-ehealth-loa-low` ergeben, und gibt den Fehler an den Fach-Client (gemSpec_ZETA 2.0.0_CC2, Kap. 5.4.6.1 Nr. 3b(ii); siehe [8.2](#82-api-fehler-tabelle--troubleshooting)).
+
 ### 6.2 Dienst-zu-Dienst Kommunikation über Workload Identity Federation (ab ZETA Stufe 3)
 
-> **Ab ZETA Stufe 3** — Die Dienst-zu-Dienst-Kommunikation zwischen Anbietern über Workload Identity Federation und der ZG Client sind für ZETA Stufe 3 vorgesehen (gemSpec_ZETA 1.3, 5.3.4). Für den Zugriff des ZETA Guard auf Dienste der gematik gilt gemSpec_ZETA 5.6.3. Die Schemas [subject-token-workload.yaml](../../../src/schemas/subject-token-workload.yaml) und [workload-issuer.yaml](../../../src/schemas/workload-issuer.yaml) enthalten Elemente dieser Funktion; sie gelten erst ab ZETA Stufe 3.
+> **Ab ZETA Stufe 3** — Die Dienst-zu-Dienst-Kommunikation zwischen Anbietern über Workload Identity Federation und der ZG Client sind für ZETA Stufe 3 vorgesehen (gemSpec_ZETA 2.0.0_CC2, Kap. 1.3 und 5.3.4). Für den Zugriff des ZETA Guard auf Dienste der gematik gilt gemSpec_ZETA 5.6.3. Die Schemas [subject-token-workload.yaml](../../../src/schemas/subject-token-workload.yaml) und [workload-issuer.yaml](../../../src/schemas/workload-issuer.yaml) enthalten Elemente dieser Funktion; sie gelten erst ab ZETA Stufe 3.
 
 ---
 
@@ -1543,7 +1553,8 @@ Notification Service (`R + notification-service/`) und Client Management (`<issu
 | Authorization Server (`/nonce`, `/register`, PAR, `/token`, `/revoke`) und Client Management | AS-Dokument hat `zeta_asl_use: required` oder `issuer` hat die Origin von R und R hat `required` | `https://<authority von issuer>/ASL` | PEP |
 | Well-known-Dokumente | nie | – | – |
 
-- Ab ZETA Stufe 3: Bei `required_passthrough` laufen Notification Service, Authorization Server und Client Management ohne ZETA/ASL, weil `/ASL` an den Resource Server durchreicht. Hat dann das AS-Dokument auf derselben Origin `required`, ist die Konfiguration widersprüchlich; der ZETA Client verwirft die Dokumente.
+- Widerspruch (A_26681-03 Nr. 2): Gibt das AS-Dokument für `zeta_asl_use` einen anderen Wert als `not_supported` oder `required` an (z. B. `required_passthrough`), verwirft der ZETA Client die Dokumente und meldet einen Fehler an den Fach-Client.
+- Ab ZETA Stufe 3: Bei `required_passthrough` laufen Notification Service, Authorization Server und Client Management ohne ZETA/ASL, weil `/ASL` an den Resource Server durchreicht. Hat dann das AS-Dokument auf derselben Origin `required`, ist die Konfiguration widersprüchlich; der ZETA Client verwirft die Dokumente und meldet einen Fehler an den Fach-Client (A_26681-03 Nr. 2).
 - Ein Kanal je ZETA/ASL-Endpunkt reicht: Bei Terminierung am PEP trägt er die inneren Requests an alle Ziele dieser Origin, die ZETA/ASL verlangen. Ein Kanal zum Resource Server (`required_passthrough`) trägt nur Requests an R.
 - Äußerer Request bei Terminierung am PEP: ohne Access Token und ohne DPoP-Proof. Der `asl_access_token` gilt nur für `required_passthrough` und nur für R.
 - Innerer Request: Access Token der jeweiligen Ressource (`aud` = NS- bzw. CM-Bezeichner) und DPoP-Proof mit `htu` = URL des aufgerufenen Endpunkts; an `/nonce`, `/register` und PAR ohne Access Token, an `/token` und `/revoke` mit DPoP-Proof und Client Assertion ohne Access Token.
@@ -1578,7 +1589,7 @@ Der ZETA Guard setzt Cookies insbesondere für Session Affinity ein, damit Reque
 Mit dem Refresh Token bezieht der Client neue Token, ohne Attestierung, SM(C)-B-Signatur oder Nutzerauthentisierung zu wiederholen (A_29377-01).
 
 - *(01) DPoP Proof:* ohne Nonce; der Replay-Schutz beruht auf der Einmalverwendung des Refresh Token und dem `iat`-Fenster.
-- *(02) Client Assertion:* signiert mit `PrK.Client.Sig`; ein `client_statement` ist optional. Fehlt es, verwendet der AuthS die zuletzt verifizierten Client-Daten der Session mit ihrem ursprünglichen `attestation_timestamp` (A_30508).
+- *(02) Client Assertion:* signiert mit `PrK.Client.Sig`; ein `client_statement` ist optional. Sendet der Client eines mit, muss dessen Nonce frisch über `GET /nonce` bezogen sein; der AuthS prüft und verbraucht sie, ein Abgleich mit dem DPoP Proof entfällt (A_30515). Das Client Statement eines früheren Token Request darf der Client nicht wiederverwenden (sonst T04). Fehlt es, verwendet der AuthS die zuletzt verifizierten Client-Daten der Session mit ihrem ursprünglichen `attestation_timestamp` (A_30508).
 - *(03) POST /token:* `DPoP`-Header, `grant_type=refresh_token`, `refresh_token`, `client_assertion_type`, `client_assertion`. Mit `resource` und `scope` kann der Client ein Token für eine andere Ressource desselben ZETA Guard anfordern, z. B. für den Notification Service oder die Client-Management-API (`resource` = `<issuer>/zeta/`); die Scopes dürfen über den ursprünglichen Grant hinausgehen und werden wie beim ersten Token Request geprüft (A_29843-01).
 - *(04) Validierung:* Client Assertion, DPoP Proof, Refresh Token und Session-Status (A_29848).
 - *(05)–(07) Policy Engine:* erst nach erfolgreicher Prüfung des Refresh Token (A_29844).
@@ -1651,7 +1662,7 @@ Die Fehlerfälle des Authorization Servers und die Reaktion des ZETA Clients leg
 | T01 | Request syntaktisch fehlerhaft, Pflichtparameter fehlt oder doppelt, `subject_token_type` bzw. `requested_token_type` nicht unterstützt, `client_statement` fehlt bei Token Exchange, `authorization_code` oder `jwt-bearer` | 400 | `invalid_request` | W1, dann Abbruch |
 | T02 | `grant_type` nicht unterstützt bzw. für die Registrierung nicht zugelassen | 400 | `unsupported_grant_type` bzw. `unauthorized_client` | Abbruch |
 | T03 | DPoP Proof fehlt (auch bei fehlendem Header), Signatur ungültig, `htm`/`htu`/`jti` falsch, `iat` außerhalb des Fensters; bei `authorization_code` (ab 01.01.2028), Token Exchange und `jwt-bearer` zusätzlich Nonce fehlt, unbekannt, verbraucht oder abgelaufen | 400 | `invalid_dpop_proof` (`invalid_request` zulässig) | W1 |
-| T04 | Client-Authentisierung fehlgeschlagen: Assertion-Signatur, `exp`/`iat`, `client_assertion_type`, unbekannte `client_id`, Evidence passt nicht zur Registrierung, Nonce im `client_statement` fehlt, ist unbekannt oder weicht vom DPoP Proof ab | 401 (400 zulässig) | `invalid_client` | W1 |
+| T04 | Client-Authentisierung fehlgeschlagen: Assertion-Signatur, `exp`/`iat`, `client_assertion_type`, unbekannte `client_id`, Evidence passt nicht zur Registrierung, Nonce im `client_statement` fehlt (bei `posture_type: software` erst ab dem Stichtag 01.01.2028, A_30193), ist unbekannt oder weicht vom DPoP Proof ab | 401 (400 zulässig) | `invalid_client` | W1 |
 | T05 | Token Exchange: Subject Token ungültig (in ZETA Stufe 2 auch ohne `x5c`), abgelaufen, Zertifikat gesperrt (`revoked`/`unknown`), OCSP-Status fehlt bei `fail_closed`, Nonce im Subject Token weicht ab | 400 | `invalid_grant` | W1, dann Nutzer informieren |
 | T05a | Token Exchange: Höchstzahl der SMC-B-Registrierungen je Telematik-ID erreicht | 403 | `access_denied` | wie T16 |
 | T06 | `jwt-bearer` ohne `client_assertion`: jeder Fehler der `assertion` | 400 | `invalid_grant` | W1 |
@@ -1699,8 +1710,9 @@ Auf jede andere Antwort außer 429 und 5xx sowie nach einer erfolglosen Wiederho
 | 400 | `invalid_attestation` | Attestierungsnachweis fehlt oder ist ungültig; in ZETA Stufe 2 jede Registrierung mit `attestation_type` `tpm` oder `zeta_attestation_token` (A_25644-02); ab 01.01.2028 auch ohne `nonce` bzw. `signed_hash_puk_client_sig` (A_30193) | Abbruch; Implementierung bzw. Plattformfähigkeit prüfen |
 | 400 | `invalid_client_metadata` | unzulässige `grant_types`-Kombination, z. B. `jwt-bearer` zusammen mit `authorization_code` | Abbruch; Registrierungsdaten korrigieren |
 | 400 | nicht festgelegt | Request syntaktisch fehlerhaft oder unvollständig | Abbruch |
-| 403 | nicht festgelegt | Registrierung nicht zulässig | keine weiteren Versuche, Nutzer informieren |
-| 409 | `registration_conflict` | Client Instance Key bereits registriert | keine weiteren Registrierungsversuche mit diesem Schlüssel; Nutzer informieren |
+| 403 | `registration_forbidden` ([zeta-error.yaml](../../../src/schemas/zeta-error.yaml)) | Registrierung an diesem ZETA Guard nicht zulässig | keine weiteren Versuche, Nutzer informieren |
+| 409 | nicht festgelegt | Konflikt bei der Registrierung, z. B. ein Client mit der gleichen ID existiert bereits (Tab-ZETA-HTTP-Statuscodes); nach [dcr-request.yaml](../../../src/schemas/dcr-request.yaml) auch ein bereits registrierter Client Instance Key | keine weiteren Registrierungsversuche; Nutzer informieren (Tab-ZETA-HTTP-Statuscodes) |
+| 409 | `registration_conflict` | ab ZETA Stufe 3: Fast-Path für eine TI-Identität, für die an diesem ZETA Guard bereits ein Identitätsdatensatz besteht (gemSpec_ZETA_Stufe3 0.0.1, A_30756) | kein Abbruch: Folgeregistrierung |
 
 #### PEP HTTP Proxy
 
@@ -1709,10 +1721,10 @@ Fehler des PEP erkennt der Client am Header `zeta-error-origin: pep` (A_29852). 
 | Status | `error` | Ursache | Reaktion des ZETA Clients |
 | --- | --- | --- | --- |
 | 400 | – | PoPP-Header fehlt an einer Route, die ihn verlangt (A_26477-01), oder Request nicht kanonisch | keine Wiederholung; an den Fach-Client |
-| 401 | `invalid_token` | Access Token ungültig oder abgelaufen, auch wenn `aud` nicht genau dem Ressourcenbezeichner der Route entspricht | einmal Token-Refresh und Request wiederholen; bei erneutem 401/403 einmal volle Authentifizierung, danach Abbruch |
+| 401 | `invalid_token` | Access Token ungültig oder abgelaufen, auch wenn `aud` nicht genau dem Ressourcenbezeichner der Route entspricht | einmal Token-Refresh und Request wiederholen; liefert der Refresh `403 insufficient_acr`, ersetzt der acr-Flow (T15) die volle Authentifizierung; bei erneutem 401/403 einmal volle Authentifizierung, danach Abbruch |
 | 401 | `insufficient_user_authentication` | Step-up: Route verlangt höheres `acr` (`WWW-Authenticate` mit `acr_values`, ggf. `max_age`, RFC 9470) | einmal Authentisierung auf dem geforderten Niveau, dann Request wiederholen; sonst Abbruch (A_29859-01) |
 | 401 | `insufficient_scope` | Pflicht-Scope der Route fehlt (`WWW-Authenticate` mit `scope`) | einmal Token mit dem geforderten Scope beziehen und wiederholen; liegt der Scope außerhalb der Vorgabe des Fach-Clients, Step-up-Bedarf an den Fach-Client melden |
-| 403 | `access_denied` | endgültige Ablehnung: `htu` des DPoP Proof passt nicht zur Route, `acr` ohne Step-up-Möglichkeit (`gematik-ehealth-loa-low`), Request ohne ZETA/ASL an einer Route mit ZETA/ASL, Policy-Deny | `htu` bzw. Policy: einmal Token-Refresh und Request wiederholen, bei erneutem 403 einmal volle Authentifizierung, danach Abbruch; `acr` ohne Step-up: Fehler an den Fach-Client; ZETA/ASL: Well-known-Dokument neu abrufen und Request einmal im Kanal wiederholen |
+| 403 | `access_denied` | endgültige Ablehnung: `htu` des DPoP Proof passt nicht zur Route, `acr` ohne Step-up-Möglichkeit (`gematik-ehealth-loa-low`), Request ohne ZETA/ASL an einer Route mit ZETA/ASL, Policy-Deny | Token aus der Authentifizierung ohne Nutzer-Identität ([6.1](#61-authentifizierung-ohne-nutzer-identität-jwt-bearer), A_29733-01) oder aus einem Refresh in einer so eröffneten Session: kein Refresh, keine Authentifizierung, Fehler an den Fach-Client. `acr` ohne Step-up: Fehler an den Fach-Client. Sonst: einmal Token-Refresh und Request wiederholen; liefert der Refresh `403 insufficient_acr`, ersetzt der acr-Flow (T15, A_30810) die volle Authentifizierung; bei erneutem 403 einmal volle Authentifizierung, danach Abbruch und Nutzer informieren. Neuaufbau und Wiederholung im ZETA/ASL-Kanal nach A_26681-03 Nr. 8 bleiben unberührt (gemSpec_ZETA 2.0.0_CC2, Kap. 5.4.6.1 Nr. 3b(ii)) |
 | 403 | – (ohne `zeta-error-origin`) | PoPP Token ungültig (A_26477-01) | unverändert an den Fach-Client |
 | 404 | – | keine Route für den Pfad | an den Fach-Client |
 | 405 | – | Methode ohne Route an einem konfigurierten Pfad (Header `Allow`) | an den Fach-Client |
