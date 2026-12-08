@@ -4,7 +4,7 @@
 **Anlass:** Review-Kommentar, dass ein Binding der `client_id` an Plattform und Attestierungsverfahren fehlt.
 **Repo-Stand:** Die Annexe sind bereits angepasst (`dcr-request.yaml` 1.1.0, `policy-engine-client-data.yaml` 1.1.0,
 `client-statement.yaml` 1.1.0, `zeta-attestation-token.yaml` 1.1.0, `posture-tpm.yaml`,
-`zeta-guard-client-management.yaml`, acht DCR-Diagramme, `examples/opa-bundle`). Diese Liste enthält, was **in der
+`zeta-guard-client-management.yaml`, die beiden DCR-Diagramme, `examples/opa-bundle`). Diese Liste enthält, was **in der
 Spezifikation** noch umzusetzen ist.
 
 ## Leitplanken
@@ -342,13 +342,11 @@ Alle Abbildungen der Spezifikation stammen aus `src/plantuml/zeta-flows/` und we
 | Diagramm | Änderung |
 | --- | --- |
 | `Abb-ZETA-DCR-für-mobile-Clients` | Fast-Path: Nonce-Schritte, nonce-gebundener Hash, Pinning; HW-Zweig: Pinning. **Treibt die Nummerierung in 5.3.2.2.** |
-| `Abb-ZETA-DCR-für-mobile-SW-Att-Clients` | `GET /nonce`, Request-Felder, PoP-Prüfung, Pinning, Kompatibilitätsnotiz |
-| `Abb-ZETA-DCR-für-stationäre-SW-Att-Clients` | wie vor, zusätzlich Client-seitige Signaturerzeugung |
-| `Abb-ZETA-DCR-für-mobile-Apple-HW-Att-Clients` | Pinning-Schritt |
-| `Abb-ZETA-DCR-für-mobile-Android-HW-Att-Clients` | Pinning-Schritt |
-| `Abb-ZETA-DCR-für-stationäre-Apple-Clients` | Pinning-Schritt |
-| `Abb-ZETA-DCR-für-stationäre-Win-Linux-Clients-TPM-Att` | Pinning-Schritt |
 | `Abb-ZETA-DCR-für-stationäre-Clients` | Pinning-Schritt (nach dem alt/else); Fast-Path an das mobile Diagramm angeglichen (`GET /nonce`, `attestation_pop`, Nonce-Prüfung, AK-Verifikation). **Treibt die Nummerierung in 5.3.1.5.** |
+
+Die Teildiagramme je Plattform (Varianten von `Abb-ZETA-DCR-für-stationäre-Clients` und
+`Abb-ZETA-DCR-für-mobile-Clients`) sind nicht Teil der Spezifikation und seit 2026-12-08 entfernt; maßgeblich
+sind die beiden Gesamtdiagramme.
 
 Nicht geändert, aber in der Spec zu prüfen: `Abb-ZETA-Token-Exchange-mit-Attestation` — falls dort ein Schritt
 „Key-Bindings aus der DCR prüfen" existiert, sollte er den Abgleich gegen die gepinnten Attribute benennen.

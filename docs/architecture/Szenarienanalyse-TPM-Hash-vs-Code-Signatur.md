@@ -17,7 +17,7 @@ abgeleiteter Empfehlung.
 
 | Artefakt | Relevanz |
 |---|---|
-| [docs/api/v1/index.md, Kapitel 4.1](../api/v1/index.md#41-windows-oder-linux-clients-mit-tpm-attestation) | TPM-Attestierungsablauf (Windows/Linux), Schritt „(04) TPM Attestation Prüfung" |
+| [Abb-ZETA-Token-Exchange-mit-Attestation](../../src/plantuml/zeta-flows/Abb-ZETA-Token-Exchange-mit-Attestation.puml) | TPM-Attestierungsablauf (Windows/Linux, ab ZETA Stufe 3), Zweig „TPM Attestation" |
 | [docs/user-manual/ReadMePrimaersystemHersteller.md](../user-manual/ReadMePrimaersystemHersteller.md#registrierung) | Heutiger, manueller Meldeprozess für den TPM-Hash über das gematik-Fachportal |
 | [src/schemas/posture-tpm.yaml](../../src/schemas/posture-tpm.yaml) | Posture-Schema für TPM-Attestierung: `tpm_quote`, `tpm_event_log`, `product_version` |
 | [src/schemas/policy-engine-client-data.yaml](../../src/schemas/policy-engine-client-data.yaml) | `attestation_result.tpm` — vom AuthS aufbereitete Attestation-Claims für die Policy Engine |
@@ -73,7 +73,7 @@ abgeleiteter Empfehlung.
 
 Die TPM-Attestierung in ZETA sieht vor, dass der AuthS beim Token Exchange die per TPM-Quote/
 Event-Log ermittelten PCR-Werte gegen einen Referenzwert prüft
-([docs/api/v1/index.md, Schritt „(04) TPM Attestation Prüfung"](../api/v1/index.md#41-windows-oder-linux-clients-mit-tpm-attestation)).
+([Abb-ZETA-Token-Exchange-mit-Attestation, Zweig „TPM Attestation"](../../src/plantuml/zeta-flows/Abb-ZETA-Token-Exchange-mit-Attestation.puml)).
 Ungeklärt ist bislang, **woher** dieser Referenzwert stammt. Die einzige im Repository dokumentierte
 Quelle ist ein manueller Meldeprozess: Der Hersteller übermittelt „Liste der unveränderlichen
 Dateien, Hashwerte" über das gematik-Fachportal
@@ -114,7 +114,7 @@ Unterscheidungskriterium** zwischen ihnen ist: Weder der heutige Hash-Ansatz noc
 Signatur-Ansatz verankert die Integrität des ZAS selbst hardwareseitig. Der ZAS ist in beiden Fällen
 die Software-Instanz, die entscheidet, was in das PCR geschrieben wird — das TPM validiert diese
 Entscheidung nicht gegen. Ein Angreifer mit lokalen Administrator-/Root-Rechten (die der ZAS
-laut [4.1.1](../api/v1/index.md#41-windows-oder-linux-clients-mit-tpm-attestation) selbst benötigt)
+laut [Abb-ZETA-Schlüsselgenerierung-Windows-und-Linux-TPM-Att](../../src/plantuml/zeta-flows/Abb-ZETA-Schlüsselgenerierung-Windows-und-Linux-TPM-Att.puml) selbst benötigt)
 könnte einen manipulierten ZAS unterschieben, der in beiden Szenarien ein falsches, aber
 „erfolgreiches" Prüfergebnis meldet. Diese Lücke ist **unabhängig von der Hash-vs-Signatur-Frage**
 und wird in Kapitel 7 gesondert behandelt.
@@ -144,7 +144,7 @@ Kapitel 8 als optionale Verstärkung geführt.
 
 - **Kein Eingriff in die ZAS-Messlogik.** Der ZAS hasht Dateien und schreibt den Wert ins PCR —
   genau das im Repository bereits skizzierte Verhalten
-  ([4.1.1](../api/v1/index.md#41-windows-oder-linux-clients-mit-tpm-attestation)). Es ist keine
+  ([Abb-ZETA-Schlüsselgenerierung-Windows-und-Linux-TPM-Att](../../src/plantuml/zeta-flows/Abb-ZETA-Schlüsselgenerierung-Windows-und-Linux-TPM-Att.puml)). Es ist keine
   Änderung an einer sicherheitskritischen Komponente nötig.
 - **Konzeptionell einfach zu erklären und zu prüfen.** „Hash stimmt überein oder nicht" ist ohne
   PKI-Kenntnisse nachvollziehbar.
@@ -523,7 +523,7 @@ Hersteller signiert wurde. Sie beweist nicht automatisch,
    ergänzt werden (siehe neuer Offener Punkt 8 in Kapitel 11).
 3. **Messung muss am tatsächlich überwachten Prozess ansetzen, nicht an einem beliebigen
    Installationsartefakt.** Das ZAS-Modell sieht laut
-   [5.3.1.2](../api/v1/index.md#41-windows-oder-linux-clients-mit-tpm-attestation) bereits ein
+   [Abb-ZETA-Client-Start-mit-TPM-und-ZAS](../../src/plantuml/zeta-flows/Abb-ZETA-Client-Start-mit-TPM-und-ZAS.puml) bereits ein
    kontinuierliches Monitoring des Primärsystem-Prozesses vor; die Signaturprüfung muss an genau
    diesem überwachten Prozess-Image ansetzen (Pfad/Hauptmodul des laufenden Prozesses), nicht an
    einer separat abgelegten Kopie des Installationspakets.
@@ -608,7 +608,7 @@ aktuellen Hersteller-Trust-Store und OCSP-Konnektivität benötigt.
 ### 13.2 Windows: Authenticode-Verifikation
 
 1. **Zielartefakt bestimmen:** Der ZAS ermittelt den Dateipfad des Hauptmoduls des Prozesses, den er
-   laut [5.3.1.2](../api/v1/index.md#41-windows-oder-linux-clients-mit-tpm-attestation) ohnehin
+   laut [Abb-ZETA-Client-Start-mit-TPM-und-ZAS](../../src/plantuml/zeta-flows/Abb-ZETA-Client-Start-mit-TPM-und-ZAS.puml) ohnehin
    kontinuierlich überwacht — nicht eine separat abgelegte Kopie des Installationspakets (siehe
    Kapitel 12.1, Baustein 3).
 2. **Signatur prüfen:** Aufruf von `WinVerifyTrust()` mit `WINTRUST_ACTION_GENERIC_VERIFY_V2` und
@@ -676,7 +676,7 @@ Bislang nirgends spezifiziert (neuer Offener Punkt 9, Kapitel 11) — zwei Optio
   auswertbar zurückweisbar.
 - **Option B:** Der ZAS verweigert die PCR-Nutzung vollständig und erzwingt den Fallback auf reine
   Software-Attestation — analog zum bestehenden „PCR bereits belegt"-Fallback in
-  [5.3.1.1.1](../api/v1/index.md#41-windows-oder-linux-clients-mit-tpm-attestation).
+  [Abb-ZETA-Schlüsselgenerierung-Windows-und-Linux-TPM-Att](../../src/plantuml/zeta-flows/Abb-ZETA-Schlüsselgenerierung-Windows-und-Linux-TPM-Att.puml).
 
 Option A wird empfohlen, weil sie einen aktiven Manipulationsversuch nicht wie einen harmlosen
 Fallback aussehen lässt, sondern explizit und auswertbar protokolliert.
