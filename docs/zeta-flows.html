@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZETA-Abläufe interaktiv</title>
+<meta name="claude:search" content="Interaktive Erklärgrafik zu den ZETA-Abläufen der Telematikinfrastruktur: Ein Sequenzdiagramm mit Fach-Client, ZETA Client, Konnektor, Authenticator, Ingress, Authorization Server, Policy Engine, Notification Service, HTTP Proxy, HSM Proxy, Resource Server, sektoralem IDP, Federation Master, OCSP-Responder und Push Gateway spielt Service Discovery, ZETA/ASL-Kanal, Registrierung, Token Exchange, Ressourcenzugriff, Token-Refresh, Abmeldung sowie für Apps Registrierung mit Android-Attestierung, Anmeldung mit sektoralem IDP, E-Mail-Bindung, Zugriff ohne Nutzer, Client Management und Push-Benachrichtigung Schritt für Schritt ab, dazu den Schlüsselbezug über den HSM Proxy. Zu jedem Abschnitt zeigt die Seite die HTTP-Nachricht mit Headern, JSON, dekodierten Tokens und den beteiligten Schlüsseln; ZETA/ASL und PoPP lassen sich zuschalten. Paket-Tracer im Stil eines PlantUML-Sequenzdiagramms.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE   technisch und genau, für Leute, die ZETA Client oder ZETA Guard bauen, prüfen oder betreiben; jede Aussage mit Afo belegt
+   IDEA    ein Paket-Tracer im Gewand der PlantUML-Abbildungen der Spezifikation: die Nachricht wandert von Lebenslinie zu Lebenslinie und ändert sich unterwegs
+   PICTURE die Kästen Primärsystem, Anbieter und ZETA Guard mit ihren Teilnehmern, gestrichelte Lebenslinien, der aktive Abschnitt als dunkelgelber Pfeil, ZETA/ASL blau mit Schloss
+   COLOUR  Farben aus src/plantuml/puml-layout.txt: ZETA #FFE6CC/#D79B00, Anbieter #D5E8D4/#82B366, Lavender, #EDFDEC, #FFF3E5; Notizgelb für Erklärungen
+   TYPE    Helvetica wie in den Abbildungen, JetBrains Mono für Nachrichten
+   LAYOUT  Kopfband mit Abläufen und Schaltern; Diagramm in voller Breite mit festem Teilnehmerkopf; darunter Nachricht links, Erklärung rechts; Telefon: untereinander */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--ink:light-dark(#111111,#ececec);--soft:light-dark(#575a60,#a7abb1);--hair:light-dark(#d4d6da,#3a3d42);--card:light-dark(#ffffff,#1c1f23);
+--zbg:light-dark(#FFE6CC,#4a3512);--zln:#D79B00;--pbg:light-dark(#D5E8D4,#243b26);--pln:#82B366;--bps:light-dark(#E6E6FA,#26263c);--ban:light-dark(#EDFDEC,#17261a);--bzg:light-dark(#FFF3E5,#2e2412);
+--note:light-dark(#FFFFE0,#34311a);--red:light-dark(#FFCCCC,#4a2626);--lblue:light-dark(#ADD8E6,#21404b);--asl:light-dark(#2f7fb5,#6cb8e6);--cur:light-dark(#D79B00,#f0b429);--bti:light-dark(#EAF2FF,#1b2738);--bau:light-dark(#F2F2F2,#24262a);--codebg:#1f2328;--code:#e8e8e8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Helvetica,Arial,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,44px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--bzg);border-bottom:2px solid var(--zln)}
+h1{font-size:clamp(30px,4.2vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:22px;line-height:1.15;margin:0 0 8px}
+h3{font-size:16px;margin:18px 0 6px}
+.lead{max-width:72ch;margin:0 0 18px;font-size:17px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tgl{flex-basis:100%;font-size:13px;font-weight:700;color:var(--soft);margin:6px 0 -2px;text-transform:uppercase;letter-spacing:.04em}
+.tab{font:700 15px Helvetica,Arial,sans-serif;min-height:44px;padding:8px 14px;border-radius:6px;border:1.5px solid var(--zln);background:var(--card);color:var(--ink);cursor:pointer}
+.tab[aria-pressed=true]{background:var(--zbg);border-width:3px;padding:6.5px 12.5px}
+.tab:disabled{opacity:.45;cursor:default}
+.opts{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:14px}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:700}
+.sw small{font-weight:400;color:var(--soft)}
+.sw input{appearance:none;width:46px;height:26px;border-radius:13px;background:var(--hair);position:relative;cursor:pointer;margin:0;flex:none;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0005;transition:left .2s}
+.sw input:checked{background:var(--zln)}.sw input:checked::after{left:23px}
+:focus-visible{outline:3px solid var(--asl);outline-offset:2px}
+.fl{margin:0 0 4px;font-size:15px}.fl b{font-size:17px}
+.pre{margin:0 0 12px;color:var(--soft);font-size:15px}
+.box{max-height:min(66vh,760px);overflow:auto;border:1px solid var(--hair);border-radius:10px;background:var(--card);position:relative}
+.heads{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--hair)}
+svg{display:block;width:100%}
+.gx{font:700 11px Helvetica,Arial,sans-serif;fill:var(--ink)}
+.pt{stroke-width:1.5}.pt.z{fill:var(--zbg);stroke:var(--zln)}.pt.p{fill:var(--pbg);stroke:var(--pln)}.pt.x{fill:var(--card);stroke:#8a8f98;stroke-dasharray:4 2}
+.ky{fill:none;stroke:var(--soft);stroke-width:1.4}.r.c .ky{stroke:var(--ink)}
+.pn{font:700 12px Helvetica,Arial,sans-serif;fill:var(--ink)}.ps{font:10.5px Helvetica,Arial,sans-serif;fill:var(--soft)}
+.ll{stroke:var(--ink);stroke-opacity:.55;stroke-dasharray:5 4}
+.r .hit{fill:transparent;cursor:pointer}
+.r.c .hit{fill:var(--note)}
+.r.f{opacity:.3}
+.r .a{stroke:var(--ink);stroke-width:1.3;fill:none}.r .h{fill:var(--ink)}
+.r.asl .a{stroke:var(--asl);stroke-width:2.6}.r.asl .h{fill:var(--asl)}
+.r.resp .a{stroke-dasharray:6 4}.r.sig .a{stroke-dasharray:2 4}
+.r.c .a{stroke:var(--cur);stroke-width:3}.r.c .h{fill:var(--cur)}
+.lb{font:11.5px Helvetica,Arial,sans-serif;fill:var(--ink)}.r.c .lb{font-weight:700}
+.lk .b{fill:var(--card)}.lk rect{fill:var(--asl)}.lk path{fill:none;stroke:var(--asl);stroke-width:1.5}
+.dot{fill:var(--cur)}
+.emp{padding:28px 24px;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:16px auto 0}
+.btn{font:700 15px Helvetica,Arial,sans-serif;min-height:44px;padding:8px 14px;border-radius:6px;border:1.5px solid var(--zln);background:var(--zbg);color:var(--ink);cursor:pointer}
+.btn.go{background:var(--zln);color:#1a1200;border-color:var(--zln)}
+.btn:disabled{opacity:.4;cursor:default}
+.where{flex-basis:100%;text-align:center;font-weight:700;margin:4px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;margin:10px 0 0;font-size:14px;color:var(--soft)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{width:38px;height:14px;display:inline}
+.panel{border:1px solid var(--hair);border-radius:10px;padding:18px 20px;background:var(--card)}
+.why{background:var(--note);border:1px solid color-mix(in srgb,var(--zln) 45%,transparent);border-radius:4px;padding:10px 14px;margin:0 0 10px}
+.why b{display:block;font-size:18px;margin-bottom:4px}
+.sp{font:700 14px "JetBrains Mono",monospace;color:var(--soft)}
+.side{font-weight:700;color:var(--soft);margin:0 0 6px}
+.env{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0 2px}
+.seg{font:700 12.5px "JetBrains Mono",monospace;padding:5px 8px;border-radius:4px;border:1px solid var(--hair);color:var(--ink)}
+.seg.t{background:var(--hair)}.seg.h{background:var(--zbg);border-color:var(--zln)}.seg.a{background:var(--lblue);border-color:var(--asl)}.seg.i{background:var(--pbg);border-color:var(--pln)}.seg.p{background:var(--bps)}
+.sep{color:var(--soft)}
+.cap{font-size:14px;color:var(--soft);margin:4px 0 0}
+.dg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;margin-top:14px;align-items:start}
+.blk{margin-bottom:14px}
+.bh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:6px}
+.cp{font:700 13px Helvetica,Arial,sans-serif;min-height:36px;padding:4px 12px;border-radius:6px;border:1px solid var(--hair);background:var(--card);color:var(--ink);cursor:pointer}
+pre{margin:0;background:var(--codebg);color:var(--code);padding:12px 14px 12px 30px;border-radius:8px;font:13px/1.55 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto;white-space:pre}
+pre.plain{padding-left:14px}
+.ln{display:block;position:relative;width:max-content;min-width:100%}
+.ln::before{content:attr(data-m);position:absolute;left:-18px;color:#9aa0a6;font-weight:700}
+.ln.da{background:rgba(130,179,102,.3)}.ln.dc{background:rgba(215,155,0,.28)}
+.ln.st{font-weight:700;color:#fff}
+.hn{color:#b9c2cc}.hn.z{color:#ffb84d;font-weight:700}.hn.o{color:#8fc7ee}
+.mk{font-size:13px;color:var(--soft);margin:6px 0 0}
+ul.chk{margin:0;padding-left:20px}ul.chk li{margin:3px 0;font-size:15px}
+dl.hl{margin:0;display:grid;gap:6px}dl.hl dt{font:700 13.5px "JetBrains Mono",monospace}dl.hl dd{margin:0 0 4px;font-size:14.5px}
+details{border:1px solid var(--hair);border-radius:8px;margin:6px 0;padding:6px 10px}
+summary{cursor:pointer;font-weight:700;font-size:14.5px;min-height:28px}
+details pre{margin-top:6px;padding-left:14px}
+.op{background:var(--note);border:1px dashed var(--zln);border-radius:4px;padding:8px 12px;margin:14px 0 0;font-size:14.5px}.op b{display:block}
+ul.keys{list-style:none;margin:0;padding:0}ul.keys li{margin:5px 0;font-size:14.5px}
+.kc{display:inline-block;font:700 12.5px "JetBrains Mono",monospace;padding:1px 7px;border-radius:4px;border:1px solid var(--hair);margin-right:7px;white-space:nowrap}
+.kc.z{background:var(--zbg);border-color:var(--zln)}.kc.c{background:var(--bps)}.kc.p{background:var(--pbg);border-color:var(--pln)}.kc.g{background:var(--lblue);border-color:var(--asl)}.kc.x{background:var(--card);border-style:dashed}
+#keys td:first-child{white-space:normal}#keys a{color:var(--ink)}
+.alt{background:color-mix(in srgb,var(--lblue) 45%,transparent);border-radius:4px;padding:8px 12px 8px 30px;margin:0;font-size:14.5px}
+.src{font-size:13.5px;color:var(--soft);margin:14px 0 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--hair);vertical-align:top}
+th{font-size:13px;color:var(--soft)}
+td:first-child{font:700 13.5px "JetBrains Mono",monospace;white-space:nowrap}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:26px}
+.facts div{border-left:4px solid var(--zln);padding-left:12px}
+.facts h3{margin:0 0 4px}.facts p{margin:0;font-size:15px}
+.ref h2{margin-top:0}
+.fine{font-size:14px;color:var(--soft);margin:22px 0 0;max-width:90ch}
+@media(max-width:900px){.dg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.lead{font-size:16px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font:13px Helvetica,Arial,sans-serif;color:var(--soft)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <h1>Was ZETA Client und ZETA Guard sich schicken</h1>
+    <p class="lead">Ablauf wählen, abspielen oder Schritt für Schritt durchgehen. Jede Zeile im Diagramm ist ein Abschnitt einer HTTP-Nachricht oder ein Arbeitsschritt einer Komponente. Darunter steht die Nachricht genau so, wie sie auf diesem Abschnitt aussieht: mit allen Headern, die ZETA festlegt, mit JSON, mit den Tokens im Klartext und mit den Schlüsseln, die dabei wirken. Die Abläufe 1, 2 und 5 bis 7 gelten für Primärsysteme und Apps gleichermaßen; gezeigt sind sie mit SM(C)-B.</p>
+    <div class="tabs" id="tabs" role="group" aria-label="Ablauf wählen"></div>
+    <div class="opts">
+      <label class="sw"><input type="checkbox" id="o-asl" role="switch"> ZETA/ASL <small>zeta_asl_use: required, Terminierung am PEP</small></label>
+      <label class="sw"><input type="checkbox" id="o-popp" role="switch"> PoPP-Token <small>der Endpunkt verlangt PoPP</small></label>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <p class="fl" id="fl"></p>
+    <p class="pre" id="pre"></p>
+    <div class="box" id="box">
+      <div class="heads"><svg id="hsv" aria-hidden="true"></svg></div>
+      <svg id="svg" role="img" aria-label="Sequenzdiagramm des gewählten Ablaufs"></svg>
+      <div class="emp" id="emp" hidden></div>
+    </div>
+    <div class="bar">
+      <button class="btn" id="b0" type="button">◀◀ Anfang</button>
+      <button class="btn" id="bp" type="button">◀ Zurück</button>
+      <button class="btn go" id="play" type="button">▶ Abspielen</button>
+      <button class="btn" id="bn" type="button">Weiter ▶</button>
+      <p class="where" id="where" aria-live="polite"></p>
+    </div>
+    <p class="legend">
+      <span><svg viewBox="0 0 38 14"><line x1="2" y1="7" x2="30" y2="7" stroke="currentColor" stroke-width="1.5"/><path d="M30 3L37 7L30 11Z" fill="currentColor"/></svg>Request</span>
+      <span><svg viewBox="0 0 38 14"><line x1="2" y1="7" x2="30" y2="7" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 3"/><path d="M30 3L37 7L30 11Z" fill="currentColor"/></svg>Antwort</span>
+      <span><svg viewBox="0 0 38 14"><line x1="2" y1="7" x2="30" y2="7" stroke="#2f7fb5" stroke-width="3"/><path d="M30 3L37 7L30 11Z" fill="#2f7fb5"/></svg>über ZETA/ASL</span>
+      <span><svg viewBox="0 0 38 14"><path d="M4 2H20V12H8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9L4 12L10 15Z" fill="currentColor"/></svg>Arbeitsschritt</span>
+      <span><svg viewBox="0 0 38 14"><rect x="2" y="1" width="34" height="12" rx="2" fill="#FFE6CC" stroke="#D79B00"/></svg>ZETA-Komponente</span>
+      <span><svg viewBox="0 0 38 14"><rect x="2" y="1" width="34" height="12" rx="2" fill="#D5E8D4" stroke="#82B366"/></svg>Anbieter oder Hersteller</span>
+      <span><svg viewBox="0 0 38 14"><rect x="2" y="1" width="34" height="12" rx="2" fill="none" stroke="#8a8f98" stroke-dasharray="4 2"/></svg>außerhalb des Anbieters</span>
+      <span><svg viewBox="0 0 38 14"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="9" cy="7" r="3.6"/><path d="M12.6 7H24M21 7V10.5M23.5 7V9.5"/></g></svg>Schlüssel signiert, prüft oder entschlüsselt</span>
+    </p>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap"><div class="panel" id="detail"></div></div>
+</section>
+
+<section class="band ref" style="padding-top:0">
+  <div class="wrap">
+    <h2>Schlüssel</h2>
+    <p class="pre">Welcher Schlüssel in welchem Ablauf wirkt, mit und ohne ZETA/ASL; die Nummern führen zum Ablauf. Im Diagramm markiert ein Schlüsselsymbol die Zeilen, in denen ein Schlüssel signiert, prüft oder entschlüsselt; die Transportschlüssel für TLS, ZETA/ASL und das Service Mesh nennt nur die Erklärung. Farben: orange ZETA Guard, lila ZETA Client und Institution, grün Anbieter, blau gematik, gestrichelt außerhalb. Schlüssel-IDs nach gemSpec_ZETA 5.2 (Tab-ZETA-Guard-Keys, Tab-ZETA-Client-Keys, Tab-Gematik-Keys); Einträge ohne ID sind Bezeichnungen dieser Darstellung.</p>
+    <table class="stack" id="keys"><thead><tr><th>Schlüssel</th><th>Zweck</th><th>Inhaber und Speicherort</th><th>Abläufe</th><th>Quelle</th></tr></thead><tbody></tbody></table>
+  </div>
+</section>
+
+<section class="band ref" style="padding-top:0">
+  <div class="wrap">
+    <h2>Header mit ZETA-Bezug</h2>
+    <p class="pre">Orange markiert: von ZETA definierte Header. Blau markiert: Standard-Header, deren Nutzung ZETA vorschreibt.</p>
+    <table class="stack" id="glos"><thead><tr><th>Header</th><th>Bedeutung</th><th>Von → an</th><th>Afo</th></tr></thead><tbody></tbody></table>
+    <div class="facts">
+      <div><h3>Zwei Schlüssel, zwei Beweise</h3><p>PrK.Client.Sig belegt, welcher Client fragt (Client Assertion, Besitznachweis bei der Registrierung). Der DPoP-Schlüssel bindet Access und Refresh Token an die Session: cnf.jkt im Token, ath im Proof.</p></div>
+      <div><h3>aud nennt die Ressource, htu die URL</h3><p>aud ist der Ressourcenbezeichner https://&lt;host&gt;/ für alle Endpunkte des Fachdienstes (A_30705). Welche URL gemeint war, bindet der DPoP-Claim htu; der PEP prüft ihn exakt (A_29676-01).</p></div>
+      <div><h3>Außen 200, innen 401</h3><p>Mit ZETA/ASL sieht der Ingress nur POST an die Verbindungs-ID und Chiffrate. Den echten Status trägt die innere Antwort. zeta-error-origin: pep trennt Fehler des PEP von Fehlern des Fachdienstes (A_29850-01).</p></div>
+      <div><h3>Der Resource Server prüft kein Token</h3><p>Er bekommt die geprüfte Identität als zeta-user-info und ist nur über den PEP erreichbar (A_25445). Vermutet er einen Fehler beim PEP, meldet er das mit zeta-cause: Proxy (A_26974-01).</p></div>
+      <div><h3>Nicht gezeigt</h3><p>Apple-Attestierung (nur als Alternative genannt), Wiederherstellung und Ändern der E-Mail-Adresse, Step-up (nur als alternative Antwort), Abfrage der E-Mail-Adresse durch den Resource Server (5.16). Ab ZETA Stufe 3: TPM und ZAS, Fast-Path, Schlüssel-Rollover, Dienst-zu-Dienst mit Workload Identity und ZETA Guard Client.</p></div>
+    </div>
+    <p class="fine">Quellen: gemSpec_ZETA 2.0.0_CC2 (Revision 1800574), gemSpec_Krypt 2.51.0 Kapitel 7 (ZETA/ASL), gemSpec_PoPP_Service 1.1.0 (PoPP-Token), gemSpec_IDP_Sek (sektoraler IDP), gemF_PushNotification (Push Gateway, verkürzt), gemSpec_Kon (ExternalAuthenticate, vereinfacht), Schemas und Beispiele im Repository zeta (src/schemas, examples, src/gRPC/hsm-proxy.proto). Farben wie in den PlantUML-Abbildungen (src/plantuml/puml-layout.txt). Alle Werte sind Beispielwerte: Hosts, IDs, Signaturen, Hashes und Chiffrate sind erfunden, Tokens werden in der Seite aus den gezeigten JSON-Objekten erzeugt. JSON-Bodys sind formatiert, Formularparameter umbrochen und nicht URL-kodiert dargestellt, lange Tokens gekürzt.</p>
+  </div>
+</section>
+
+<script>
+{
+const C=[
+ {k:'fc',n:'Fach-Client',d:'Primärsystem',s:'FC',t:'p',g:'ps'},
+ {k:'zc',n:'ZETA Client',d:'im Primärsystem',s:'ZC',t:'z',g:'ps'},
+ {k:'am',n:'Authenticator',d:'des sektoralen IDP',s:'AM',t:'x',g:'ps'},
+ {k:'kon',n:'Konnektor',d:'oder TI-Gateway',s:'Kon',t:'x',g:'tz'},
+ {k:'ing',n:'Ingress',d:'des Anbieters',s:'Ing',t:'p',g:'an'},
+ {k:'as',n:'AuthS',d:'PDP Authorization Server',s:'AS',t:'z',g:'zg'},
+ {k:'pe',n:'Policy Engine',d:'PDP (OPA)',s:'PE',t:'z',g:'zg'},
+ {k:'ns',n:'Notification Service',d:'des ZETA Guard',s:'NS',t:'z',g:'zg'},
+ {k:'pep',n:'HTTP Proxy',d:'PEP',s:'PEP',t:'z',g:'zg'},
+ {k:'hsm',n:'HSM Proxy',d:'mit HSM, des Anbieters',s:'HSM',t:'p',g:'an'},
+ {k:'rs',n:'Resource Server',d:'Fachdienst',s:'RS',t:'p',g:'an'},
+ {k:'mail',n:'E-Mail-Versand',d:'des Anbieters',s:'Mail',t:'p',g:'an'},
+ {k:'ocsp',n:'OCSP-Responder',d:'laut TSL',s:'OCSP',t:'x',g:'ti'},
+ {k:'idp',n:'Sektoraler IDP',d:'TI-Föderation',s:'IDP',t:'x',g:'ti'},
+ {k:'fm',n:'Federation Master',d:'gematik',s:'FM',t:'x',g:'ti'},
+ {k:'pgw',n:'Push Gateway',d:'App-Anbieter, APNs/FCM',s:'PGW',t:'p',g:'pu'}];
+const IX={};C.forEach((c,i)=>IX[c.k]=i);
+const GL={ps:['Primärsystem','PS'],tz:['TI-Zugang','TI'],an:['Anbieter TI 2.0 Dienst','Anbieter'],zg:['ZETA Guard','ZG'],ti:['TI und Föderation','TI'],pu:['Push','Push']};
+const GV={ps:'--bps',tz:'--bti',an:'--ban',zg:'--bzg',ti:'--bti',pu:'--bau'};
+const cols=f=>{const u=new Set();f.steps.forEach(p=>{if(p.t==='m'){u.add(p.fr);u.add(p.to)}else u.add(p.at)});if(!u.size)['zc','ing','pep'].forEach(k=>u.add(k));return C.filter(c=>u.has(c.k))};
+const pd=(c,app)=>app&&c.k==='zc'?'in der App':app&&c.k==='fc'?'App des Fachdienstes':c.d;
+const KEYS={
+ 'PrK.Client.Sig':['c','Client Instance Key: signiert Client Assertion, JWT-Bearer Assertion und den Besitznachweis bei der Registrierung; PuK.Client.Sig wird bei der Registrierung gepinnt','ZETA Client; in TEE, Secure Enclave oder TPM, ohne Hardware passwortbasiert verschlüsselt; PuK in der PDP-Datenbank','Tab-ZETA-Client-Keys'],
+ 'PrK.DPoP.Sig':['c','DPoP-Schlüssel der Session: signiert jeden DPoP Proof; sein Thumbprint steht als cnf.jkt in Access und Refresh Token','ZETA Client, für die Dauer der Session; nicht mit PrK.Client.Sig verschlüsselt','Tab-ZETA-Client-Keys'],
+ 'PrK.AK.Sig':['c','Attestation Key: Zertifikatskette bis zur Root CA des Herstellers belegt die Hardware; signiert den Client-Zustand (clientDataHash)','ZETA Client, hardwaregebunden (TEE, Secure Enclave; TPM ab ZETA Stufe 3)','Tab-ZETA-Client-Keys'],
+ 'PrK.SM(C)-B.Sig':['c','Institutionsidentität: signiert das Subject Token beim Token Exchange','SMC-B oder HSM-B, Zugriff über Konnektor oder TI-Gateway','Tab-ZETA-Client-Keys'],
+ 'Push-Schlüssel':['c','Ende-zu-Ende-Verschlüsselung der Push-Payload; Monatsschlüssel per HKDF-SHA256 (yyyy-MM), AES-GCM','ZETA Client Modul im Gerät und Notification Service','A_29970, gemF_PushNotification'],
+ 'PrK.AuthS.Sig':['z','Token-Signaturschlüssel: signiert die Access Tokens aller Arten; PuK im JWKS des AuthS','AuthS; mit VAU durch das HSM geschützt (KEK-gewrappt oder Signatur im HSM)','Tab-ZETA-Guard-Keys'],
+ 'PrK.AuthS.FedSig':['z','signiert die Entity Configuration des Fachdienstes in der TI-Föderation','AuthS; mit VAU im HSM','Tab-ZETA-Guard-Keys'],
+ 'PrK.AuthS.RP-mTLS':['z','mTLS-Authentisierung des AuthS beim sektoralen IDP (self_signed_tls_client_auth)','AuthS; mit VAU im HSM, Nutzung über den HSM Proxy','Tab-ZETA-Guard-Keys'],
+ 'PrK.AuthS.IDT-Enc':['z','entschlüsselt das ID Token des sektoralen IDP','AuthS; mit VAU KEK-gewrappt in der Datenbank des AuthS','Tab-ZETA-Guard-Keys'],
+ 'PrK.PEP.TLS / PrK.AuthS.TLS':['z','Internet-Identität (TLS) des Fachdienst-Hosts; in dieser Darstellung terminiert der Ingress TLS','Software-Keystore; mit VAU im HSM, falls kein ZETA/ASL-Kanal besteht','Tab-ZETA-Guard-Keys'],
+ 'SymK.DB.Enc':['z','verschlüsselt Session-, Nutzer- und Client-Daten des AuthS at rest','mit VAU KEK-gewrappt; Übergabe nur an attestierte AuthS-Instanzen (A_28826)','Tab-ZETA-Guard-Keys'],
+ 'PrK.PEP.Sig':['z','Signatur-Identität des PEP aus der Komponenten-PKI; beglaubigt die ZETA/ASL-Schlüssel','mit VAU im HSM, Nutzung nur durch den PEP (A_28864)','Tab-ZETA-Guard-Keys'],
+ 'PrK.PEP.ASL':['z','semi-statische ZETA/ASL-Schlüssel des PEP (ECDH P-256, ML-KEM-768), höchstens einen Monat gültig','im RAM des PEP','Tab-ZETA-Guard-Keys'],
+ 'SymK.PEP.ASL':['z','abgeleitete Kanalschlüssel K2_c2s_app_data und K2_s2c_app_data für die Anwendungsdaten','im RAM von PEP und ZETA Client','Tab-ZETA-Guard-Keys'],
+ 'PrK.K8s.mTLS':['z','Mesh-Identität für die interne Kommunikation, z. B. AuthS ↔ Policy Engine','Service Mesh; mit VAU innerhalb der VAU','Tab-ZETA-Guard-Keys'],
+ 'DEK (Notification Service)':['z','verschlüsselt Pusher- und Statusdaten at rest; daneben ein Schlüssel für die Pseudonyme von KVNR und Telematik-ID','Notification Service; KEK-gewrappt über den HSM Proxy','A_29958, A_29959, A_29960'],
+ 'KEK':['p','Key Encryption Key: wrappt Schlüssel, die in den RAM der VAU müssen; je Komponente ein eigener, Rollen _Future, _Active, _Deprecated','im HSM des Anbieters; Nutzung über den HSM Proxy','5.2.2, A_30494'],
+ 'mTLS (technischer Nutzer)':['p','Client-Zertifikat für Aufrufe zwischen Diensten: Resource Server → Notification Service, Notification Service → Push Gateway (EV-Zertifikat)','beim jeweiligen Aufrufer','5.12.2, A_29982'],
+ 'PrK.TI-TSLSig':['g','signiert die TSL, aus der der AuthS gültige CAs und OCSP-Responder kennt','gematik','Tab-Gematik-Keys'],
+ 'PrK.TI-SMCB-CA.Sig':['g','SMC-B CA: Kette des SM(C)-B-Zertifikats im Subject Token','Trust Center; Zertifikat über die TSL','Tab-Gematik-Keys'],
+ 'PrK.TI-KompCA.Sig':['g','Komponenten-PKI-CA: stellt C.PEP.Sig aus; der ZETA Client prüft damit den ZETA/ASL-Server','gematik; Zertifikat über die TSL','Tab-Gematik-Keys'],
+ 'PrK.TI-FedMaster.Sig':['g','signiert die Statements des Federation Master in der TI-Föderation','gematik; PuK im ZETA Guard hinterlegt','Tab-Gematik-Keys'],
+ 'PrK.ZETA-PAK.Sig':['g','Policy-Autor: signiert die OPA-Bundles','beim Datenbearbeiter; Zertifikat in der Policy Engine','Tab-Gematik-Keys'],
+ 'PrK.ZETA-PFK.Sig':['g','Policy-Freigeber: Zweitsignatur der OPA-Bundles (4-Augen-Prinzip)','beim Freigeber; Zertifikat in der Policy Engine','Tab-Gematik-Keys'],
+ 'IDP-Schlüssel':['x','Schlüssel des sektoralen IDP: signieren Entity Configuration und ID Token','sektoraler IDP','gemSpec_IDP_Sek'],
+ 'OCSP-Signer':['x','signiert die OCSP-Antwort zum SM(C)-B-Zertifikat','OCSP-Responder des Trust Service Providers; Zertifikat über die TSL','A_29046-01, A_30785'],
+ 'PoPP-Signer':['x','signiert den PoPP-Token','PoPP-Service; JWKS vom PoPP-Service','gemSpec_PoPP_Service']};
+const TKM=[['DPoP Proof','PrK.DPoP.Sig'],['Client Assertion','PrK.Client.Sig'],['JWT-Bearer','PrK.Client.Sig'],['Access Token','PrK.AuthS.Sig'],['E-Mail-Binding','PrK.AuthS.Sig'],['Verwaltungs-Token','PrK.AuthS.Sig'],['Token für den','PrK.AuthS.Sig'],['Subject Token','PrK.SM(C)-B.Sig'],['PoPP-Token','PoPP-Signer']];
+const HDR=[
+ ['Authorization','o','DPoP <Access Token>. Bei ZETA/ASL nur im inneren Request; am PEP geprüft: Signatur, exp, iss, aud, Scope, Bindung.','ZETA Client → PEP','A_25668-02, A_25667-01, A_26681-03'],
+ ['DPoP','o','DPoP Proof (JWT, typ dpop+jwt), je Request neu: htm, htu, iat, jti; ath beim Ressourcenzugriff, nonce beim Token Exchange.','ZETA Client → AuthS, PEP','A_25767, A_28963, A_29676-01, A_30003-01'],
+ ['PoPP','z','PoPP-Token als Nachweis des Versorgungskontexts. Fehlt er an einem Endpunkt, der ihn verlangt: 400; ungültig: 403 ohne zeta-error-origin.','Fach-Client → PEP','A_26477-01, A_29850-01'],
+ ['zeta-user-info','z','Base64url-JSON der Nutzerdaten aus dem Access Token. Nur mit Nutzerdaten im Token; einen vom Client gesendeten Wert verwirft der PEP.','PEP → Resource Server','A_25669-01, A_26589-02'],
+ ['zeta-client-data','z','Base64url-JSON mit client_id, product_id, product_version. Nur wenn für den Endpunkt eingeschaltet (Standard: aus).','PEP → Resource Server','A_26590-02, A_26492-02'],
+ ['zeta-popp-token-content','z','Base64url-JSON des geprüften PoPP-Token-Payloads. Nur mit PoPP-Header im Request.','PEP → Resource Server','A_25669-01'],
+ ['Forwarded','o','RFC 7239: Der Ingress setzt die Client-IP, der PEP hängt ein eigenes Element an (for, host, proto). Der AuthS ermittelt daraus die Client-IP.','Ingress, PEP → AuthS, RS','A_30277, A_28439-01, A_28440'],
+ ['zeta-error-origin','z','Wert pep: Der PEP selbst lehnt mit 401 oder 403 ab. Nicht bei PoPP-Fehlern und nicht bei durchgereichten Fehlern des Resource Servers. Mit Header behandelt der Client den Fehler selbst, ohne reicht er ihn an den Fach-Client.','PEP → ZETA Client','A_29850-01, A_29851, A_29852, A_29853'],
+ ['WWW-Authenticate','o','Bei 401 vom PEP: error="invalid_token", für Step-up error="insufficient_user_authentication" mit acr_values und max_age (RFC 9470) oder insufficient_scope.','PEP → ZETA Client','A_25668-02, A_28525-03, A_29860, A_29859-01'],
+ ['zeta-cause','z','Wert Proxy: Der Resource Server vermutet die Ursache eines Fehlers beim PEP. Der PEP leitet diese Antwort nicht weiter und antwortet mit 500.','Resource Server → PEP','A_26974-01'],
+ ['ZETA-ASL-CID','z','Verbindungs-ID des ZETA/ASL-Kanals in der Antwort auf Nachricht 1 (und 4). Beginnt mit /ASL/; alle weiteren Requests gehen per POST an diesen Pfad.','PEP → ZETA Client','gemSpec_Krypt A_26935, A_26936; A_26681-03 Nr. 3'],
+ ['ZETA-ASL-nonPU-Tracing','z','Nur außerhalb der Produktivumgebung: Der Client legt die Kanalschlüssel für Mitschnitte offen. In der PU lehnt der Server mit 403 ab.','ZETA Client → PEP','gemSpec_Krypt A_26942, A_26943'],
+ ['ETag','o','Kennung des Well-known-Dokuments, ändert sich mit jedem Inhalt. Mit If-None-Match antwortet der Guard bei unverändertem Dokument 304 ohne Body.','AuthS, PEP → ZETA Client','A_30251, A_28426-02'],
+ ['If-None-Match','o','Bedingter Abruf der Well-known-Dokumente mit dem gespeicherten ETag.','ZETA Client → AuthS, PEP','A_28426-02'],
+ ['Cache-Control','o','Well-known: max-age höchstens 86400 s; der Client nutzt frische Dokumente aus dem Cache und validiert spätestens nach 24 h. Nonce: no-store. Der Ingress reicht den Header unverändert durch.','AuthS, PEP → ZETA Client','A_30251, A_28426-02, A_28144-01, A_30277'],
+ ['Date','o','Zeitbasis des Clients für iat in DPoP Proof, Client Assertion und Subject Token.','ZETA Guard → ZETA Client','A_30230'],
+ ['Retry-After','o','Bei 429 und 503: frühestens danach wiederholen, höchstens einmal je Ausgangsrequest.','ZETA Guard → ZETA Client','A_26668-03, A_30224, A_30510'],
+ ['Allow','o','Bei 405: erlaubte Methoden einer Route, vor der Tokenprüfung.','PEP → ZETA Client','A_26560-02 Nr. 1'],
+ ['Cookie','o','Der PEP reicht Cookie und Set-Cookie unverändert durch und entfernt nur eigene Cookies (z. B. Session Affinity). Keine Zugriffsentscheidung anhand von Cookies; der Client verhält sich wie ein User Agent.','beide Richtungen','A_30131, A_30132, A_30133'],
+ ['Content-Type','n','application/cbor für die Handshake-Nachrichten, application/octet-stream für Chiffrate, text/plain für die Nonce.','beide Richtungen','gemSpec_Krypt A_26932, A_26927'],
+ ['Host','n','Bleibt auf dem ganzen Weg die externe Authority; Ingress und PEP schreiben Host und Pfad nicht um.','–','A_29675-01, A_28439-01'],
+ ['Idempotency-Key','o','Kennung des Versandauftrags. Eine Wiederholung mit demselben Wert verschickt der Notification Service nicht erneut.','Resource Server → Notification Service','A_29992']];
+const HI={};HDR.forEach(e=>{HI[e[0].toLowerCase()]=e});HI['set-cookie']=HI.cookie;
+
+const enc=new TextEncoder(),bytes=s=>enc.encode(s).length;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64u=s=>{let r='';for(const x of enc.encode(s))r+=String.fromCharCode(x);return btoa(r).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const J=o=>JSON.stringify(o),JP=o=>JSON.stringify(o,null,2);
+const AL='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const xs=seed=>{let x=(Math.imul(seed+11,2654435761)>>>0)||7;return()=>{x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;return x>>>3}};
+const rnd=(seed,n)=>{const r=xs(seed);let s='';for(let i=0;i<n;i++)s+=AL[r()&63];return s};
+const hexs=(seed,n)=>{const r=xs(seed+997);let s='';for(let i=0;i<n;i++)s+='0123456789abcdef'[r()&15];return s};
+const uuid=sd=>{const h=hexs(sd,32);return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-a${h.slice(17,20)}-${h.slice(20)}`};
+const TOK={},B64={};
+const jwt=(name,h,p,sd,k)=>{const t=b64u(J(h))+'.'+b64u(J(p))+'.'+rnd(sd,86);TOK[t]={name,h,p,k:k||(TKM.find(x=>name.startsWith(x[0]))||[])[1]};return t};
+const b64j=(name,o)=>{const v=b64u(J(o));B64[v]={name,o};return v};
+const TOKRE=/[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/g;
+const JWERE=/[A-Za-z0-9_-]{16,}\.\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{8,}/g;
+const trv=v=>{v=String(v).replace(JWERE,t=>t.slice(0,30)+'…').replace(TOKRE,t=>t.slice(0,30)+'…');return /^[A-Za-z0-9_-]{61,}$/.test(v)?v.slice(0,44)+'…':v};
+
+// Beispielumgebung
+const HOST='fachdienst.example.de',R='https://'+HOST+'/',ISS=R+'auth',TEP=ISS+'/token',PATH='/api/v1/dokumente/4711';
+const IP='203.0.113.24',ING='10.20.0.7',CID='/ASL/7f3a9c2e41b04d6e8a15c0d9b2e6f413';
+const CLID='cid-win-sw-7hq2xk',PID='pvs-beispiel-win',PV='4.2.0',TID='1-20014060625',ORG='Arztpraxis Walter',POID='1.2.276.0.76.4.50';
+const N1='Xq3vM8pT0bWz5RkL2hYdNg',N2='b7KfR2mQx9LtV4cZp1sWeA',T=1796720400,SID='5f2b7c1e-8a44-4f0b-9d3e-2c6a1b7e9f10';
+const JWKC={kty:'EC',crv:'P-256',x:'MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4',y:'4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM'};
+const JWKD={kty:'EC',crv:'P-256',x:'l8tFrhx-34tV3hRICRDY9zCkDlpBhF42UQUfWVAWBFs',y:'9VE4jf_Ok_o64zbTTlcuNJajHmt6v9TDVrU0CdvGRDA'};
+const JKTC='r3Ub0dq8pZ1cG7tY5wJxH2nK9mLs4vEa6fQiBoTgXyU',JKTD='0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I';
+const fw1=`for=${IP};host=${HOST};proto=https`,fw2=fw1+`, for=${ING};host=${HOST};proto=https`;
+const date=s=>`Tue, 08 Dec 2026 09:${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')} GMT`;
+
+function msg(start,h,ty,b,len){
+  const m={start,h:h.filter(Boolean).map(x=>[...x]),ty:ty||'',b};
+  let raw='';
+  if(ty==='json')raw=J(b);else if(ty==='form')raw=b.map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');else if(ty==='text'||ty==='xml')raw=b;
+  const n=len!=null?len:bytes(raw);
+  if(ty&&ty!=='grpc')m.h.push(['Content-Length',String(n)]);
+  m.size=bytes(start+'\r\n'+m.h.map(x=>x[0]+': '+x[1]+'\r\n').join('')+'\r\n')+n;
+  return m;
+}
+const plus=(m,k,v)=>{const c={...m,h:m.h.map(x=>[...x])};const i=c.h.findIndex(x=>x[0].toLowerCase()===k.toLowerCase());if(i>=0)c.h[i]=[k,v];else c.h.push([k,v]);return c};
+const hop=(fr,to,m,o)=>({t:'m',fr,to,m,...o});
+const note=(at,lb,o)=>({t:'n',at,lb,...o});
+const full=m=>m.start+'\n'+m.h.map(([k,v])=>k+': '+v).join('\n')+'\n\n'+(m.ty==='json'?JP(m.b):m.ty==='form'?m.b.map(([k,v],i)=>(i?'&':'')+k+'='+v).join('\n'):m.ty?m.b:'');
+const ctr=n=>'00 00 00 00 00 00 00 '+String(n).padStart(2,'0');
+const binBody=(rq,n,L)=>[
+ `02 01 ${rq?'01':'02'} ${ctr(n)}       Version 2 · PU · ${rq?'Request':'Response'} · Request-Counter ${n}`,
+ `4b 9e 0d 7a c1 58 … (32 Byte)                 KeyID aus dem Handshake`,
+ `${rq?'c4 1a 77 e0':'93 2b 0f 6d'} ${ctr(n)}       IV: 32 Bit Zufall ‖ Verschlüsselungszähler`,
+ `… (${L} Byte)${' '.repeat(Math.max(1,33-String(L).length))}Chiffrat: innerer HTTP-${rq?'Request':'Response'} (AES-256-GCM, ${rq?'K2_c2s_app_data':'K2_s2c_app_data'})`,
+ `… (16 Byte)                                   Authentication-Tag; der Header ist Associated Data`].join('\n');
+const aslReq=(inner,n)=>msg(`POST ${CID} HTTP/1.1`,[['Host',HOST],['Content-Type','application/octet-stream']],'bin',binBody(1,n,inner.size),43+12+inner.size+16);
+const aslRes=(inner,n,s)=>msg('HTTP/1.1 200 OK',[['Content-Type','application/octet-stream'],['Date',date(s)]],'bin',binBody(0,n,inner.size),43+12+inner.size+16);
+
+const X={
+ ingAS:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet den Pfad unverändert an den PDP Authorization Server (A_28433-01, A_29675-01 Nr. 1). Daraus ermittelt der AuthS die Client-IP (A_28440).',
+ ingPep:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet den Pfad unverändert an den PEP HTTP Proxy (A_29675-01 Nr. 1). Host, Authorization und DPoP reicht er unverändert durch.',
+ ingPepASL:'Nach der TLS-Terminierung sieht der Ingress nur den äußeren Request: POST an die Verbindungs-ID und ein Chiffrat. Er setzt Forwarded und leitet die Route /ASL/ an den PEP (A_26560-02 Nr. 1).',
+ ingPepASLas:'Nach der TLS-Terminierung sieht der Ingress nur den äußeren Request: POST an die Verbindungs-ID und ein Chiffrat. Auch Requests an den AuthS laufen bei required durch den Kanal am PEP (Tab-ZETA-ASL-Nutzung), weil issuer die Origin des Fachdienstes hat.',
+ pepAS:'Der PEP terminiert ZETA/ASL: Er prüft Länge, PU-Byte, Request-Byte und KeyID, entschlüsselt mit K2_c2s_app_data (A_26480) und leitet den inneren Request an den Authorization Server weiter (A_30707 Nr. 2). Ein Token prüft er an diesen Routen nicht; das gilt nur für das Client Management (Nr. 3).',
+ pepEnc:'Der PEP verschlüsselt die innere Antwort mit K2_s2c_app_data; im Header stehen Byte 3 = 2 (Response) und der Request-Counter des Requests. Der äußere Status ist immer 200, auch wenn innen ein Fehler steht.',
+ ingBack:'Der Ingress reicht die Antwort unverändert durch und speichert sie nicht zwischen; Cache-Control und ETag bleiben erhalten (A_30277).',
+ ingBackASL:'Der Ingress reicht das Chiffrat durch. Der ZETA Client prüft Response-Byte, Request-Counter und KeyID, entschlüsselt mit K2_s2c_app_data und liest die innere Antwort.',
+ pepBack:'Der PEP reicht die Antwort des Resource Servers transparent zurück. Durchgereichte Fehler des Resource Servers tragen keinen Header zeta-error-origin (A_29851).',
+ opFwd:'Annahme dieser Darstellung: Der PEP übernimmt die Forwarded-Elemente des äußeren Requests in den inneren und hängt sein eigenes an, damit der Empfänger die Client-IP kennt.',
+ pepCM:'Nach der Prüfung leitet der PEP an den Authorization Server weiter. Die Routen der Client-Management-API unter <issuer>/zeta/ gibt es nur über den PEP (A_30721-01, A_30707 Nr. 3).',
+ pepNS:'Nach der Prüfung leitet der PEP an den Notification Service weiter. Dessen Pfade liegen unter dem Ressourcenbezeichner des Notification Service (A_29979-01).'
+};
+
+function build(o){
+  for(const k in TOK)delete TOK[k];for(const k in B64)delete B64[k];
+  const asl=o.asl,popp=o.popp;let n=0,cur=0;
+  const up=(r,ri,dest)=>{
+    if(asl){cur=++n;const ou=aslReq(r,cur);
+      return[hop('zc','ing',ou,{...ri,asl:1,inner:r,net:'pub'}),hop('ing','pep',plus(ou,'Forwarded',fw1),{lb:ri.lb,x:dest==='as'?X.ingPepASLas:X.ingPepASL,asl:1,inner:r,net:'int',mk:{Forwarded:'+'}})]}
+    return[hop('zc','ing',r,{...ri,net:'pub'}),hop('ing',dest,plus(r,'Forwarded',fw1),{lb:ri.lb,x:dest==='as'?X.ingAS:X.ingPep,net:'int',mk:{Forwarded:'+'}})];
+  };
+  const down=(s,si,src,t)=>{
+    if(asl){const os=aslRes(s,cur,t);return[hop('pep','ing',os,{lb:si.lb,sp:si.sp,x:(si.x?si.x+' ':'')+X.pepEnc,alt:si.alt,asl:1,inner:s,net:'int',resp:1}),hop('ing','zc',os,{lb:si.lb,x:X.ingBackASL,asl:1,inner:s,net:'pub',resp:1})]}
+    return[hop(src,'ing',s,{...si,net:'int',resp:1}),hop('ing','zc',s,{lb:si.lb,x:X.ingBack,net:'pub',resp:1})];
+  };
+  const viaAS=(r,ri,mid,s,si,t)=>{
+    const a=up(r,ri,'as');
+    if(asl)a.push(hop('pep','as',plus(r,'Forwarded',fw2),{lb:ri.lb,x:X.pepAS,net:'int',mk:{Forwarded:'+'},op:X.opFwd}));
+    a.push(...mid);
+    if(asl)a.push(hop('as','pep',s,{...si,net:'int',resp:1}));
+    return a.concat(down(s,asl?{lb:si.lb}:si,'as',t));
+  };
+  const zfwd=r=>{let m=plus(asl?r:plus(r,'Forwarded',fw1),'Forwarded',fw2);const mk={Forwarded:asl?'+':'~'};
+    m=plus(m,'zeta-user-info',UI);mk['zeta-user-info']='+';m=plus(m,'zeta-client-data',CD);mk['zeta-client-data']='+';
+    if(popp){m=plus(m,'zeta-popp-token-content',PC);mk['zeta-popp-token-content']='+'}return{m,mk}};
+  const rsTrip=(r,ri,pn,res,si,t)=>{
+    const a=up(r,ri,'pep');a.push(pn);
+    const f=zfwd(r);
+    a.push(hop('pep','rs',f.m,{sp:si.spF,lb:'GET '+PATH,net:'int',mk:f.mk,op:asl?X.opFwd:'',
+      x:'Der PEP leitet mit allen Headern weiter (A_25669-01) und setzt die geprüften Kontextdaten als Base64url-JSON; gleichnamige Header vom Client entfernt er. zeta-client-data nur, wenn für den Endpunkt eingeschaltet (A_26492-02, Standard aus)'+(popp?'; zeta-popp-token-content, weil der Request einen PoPP-Header hat':'')+'. Pfad, Query und Host bleiben unverändert (A_26560-02 Nr. 2, A_28439-01).'+(asl?' ZETA/ASL endet am PEP: Im Anbieternetz läuft der Request nur noch unter TLS.':'')}));
+    a.push(hop('rs','pep',res,{sp:si.spR,lb:si.lb,net:'int',resp:1,x:'Der Resource Server verarbeitet die autorisierte Anfrage. Er prüft kein Token, sondern nutzt zeta-user-info; vermutet er einen Fehler beim PEP, setzt er zeta-cause: Proxy und der PEP antwortet 500 (A_26974-01).'}));
+    if(asl)return a.concat(down(res,{lb:si.lb},'pep',t));
+    return a.concat([hop('pep','ing',res,{sp:si.spB,lb:si.lb,x:X.pepBack,net:'int',resp:1}),hop('ing','zc',res,{lb:si.lb,x:X.ingBack,net:'pub',resp:1})]);
+  };
+
+  // Tokens und Werte
+  const dp=(htm,htu,iat,x,sd)=>jwt('DPoP Proof (Header DPoP)',{typ:'dpop+jwt',alg:'ES256',jwk:JWKD},{jti:uuid(sd),htm,htu,iat,...x},sd);
+  const ATH={typ:'at+jwt',alg:'ES256',kid:'zg-sig-2026-11'};
+  const atp=(iat,sd)=>({iss:ISS,exp:iat+300,aud:[R],sub:TID,profession_oid:POID,common_name:ORG,organization_name:ORG,client_id:CLID,ip_address:IP,product_id:PID,product_version:PV,platform:'windows',acr:'gematik-ehealth-loa-substantial',iat,jti:uuid(sd),sid:SID,scope:'fachdienst',ver:2,cnf:{jkt:JKTD}});
+  const AT0=jwt('Access Token (abgelaufen)',ATH,atp(T-420,70),70),AT1=jwt('Access Token',ATH,atp(T+11,71),71),AT2=jwt('Access Token (neu)',ATH,atp(T+35,72),72);
+  const RT1=rnd(81,64),RT2=rnd(82,64);
+  const ca=(iat,cs,sd)=>jwt('Client Assertion',{typ:'JWT',alg:'ES256',jwk:JWKC},{iss:CLID,sub:CLID,aud:[TEP],exp:iat+60,iat,jti:uuid(sd),...(cs?{client_statement:cs}:{})},sd);
+  const CS={sub:CLID,platform:'windows',posture_type:'software',posture:{product_id:PID,product_version:PV,os:'Windows 11 Pro',os_version:'10.0.26100',arch:'amd64',public_key:'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEMKBC…',nonce:N2},attestation_timestamp:T+8};
+  const STP={jti:uuid(41),nonce:N2,iss:CLID,sub:TID,aud:[TEP],exp:T+129,iat:T+9,client_key:{jkt:JKTC},dpop_key:{jkt:JKTD}};
+  const ST=jwt('Subject Token (SM(C)-B)',{alg:'ES256',typ:'JWT',x5c:['MIIFDzCCBHagAwIBAgIHA0xR…']},STP,42);
+  const PP={version:'1.0.0',patientProofTime:T-1800,actorId:TID,actorProfessionOid:POID,proofMethod:'ehc-practitioner-trustedchannel',patientId:'X110627484',insurerId:'109500969',iat:T-1799,iss:'https://popp.example.de'};
+  const POPP=jwt('PoPP-Token (Header PoPP)',{typ:'vnd.telematik.popp+jwt',alg:'ES256',kid:'0012005900010001'},PP,95);
+  const UI=b64j('zeta-user-info',{identifier:TID,professionOID:POID,commonName:ORG,organizationName:ORG});
+  const CD=b64j('zeta-client-data',{client_id:CLID,product_id:PID,product_version:PV});
+  const PC=b64j('zeta-popp-token-content',PP);
+  const PEI=(gt,ip)=>({input:{version:'1.1',client_registration_data:{client_id:CLID,product_id:PID,product_version:PV,platform:'windows',posture_type:'software',registration_timestamp:T-900,attestation_timestamp:T+8,device_info:{os:'Windows 11 Pro',os_version:'10.0.26100'},attestation_result:{software:{arch:'amd64',binding_verified:true}}},user_info:{identifier:TID,professionOID:POID,commonName:ORG,organizationName:ORG},delegation_context:null,authorization_request:{scopes:['fachdienst'],resource:R,ip_address:IP,previous_ip_address:ip,grant_type:gt,amr:['urn:telematik:auth:sc'],acr:'gematik-ehealth-loa-substantial'}}});
+  const DEC=sd=>({decision_id:uuid(sd),result:{allow:true,ttl:{access_token:300,refresh_token:86400},scope:['fachdienst']}});
+  const peReq=gt=>msg('POST /v1/data/authz HTTP/1.1',[['Host','policy-engine:8181'],['Content-Type','application/json']],'json',PEI(gt,IP));
+  const peRes=sd=>msg('HTTP/1.1 200 OK',[['Content-Type','application/json']],'json',DEC(sd));
+  const nonceReq=msg(`GET /auth/nonce HTTP/1.1`,[['Host',HOST],['Accept','text/plain']]);
+  const nonceRes=(v,s)=>msg('HTTP/1.1 200 OK',[['Content-Type','text/plain'],['Cache-Control','no-store'],['Date',date(s)]],'text',v);
+  const NOP='Die Nonce kommt als Klartext (text/plain), so wie im ZETA SDK umgesetzt.';
+  const kyD=[['PrK.DPoP.Sig','signiert den DPoP Proof'],['PrK.Client.Sig','signiert die Client Assertion']];
+  const as_=asl?', der ZETA/ASL-Kanal steht (Ablauf 2)':'';
+  const F=[];
+
+  // 1 Service Discovery
+  const OPR={resource:R,authorization_servers:[ISS],scopes_supported:['fachdienst'],bearer_methods_supported:['header'],dpop_signing_alg_values_supported:['ES256'],dpop_bound_access_tokens_required:true,zeta_asl_use:asl?'required':'not_supported'};
+  const ASM={issuer:ISS,authorization_endpoint:ISS+'/authorize',token_endpoint:TEP,pushed_authorization_request_endpoint:ISS+'/par',require_pushed_authorization_requests:true,redirection_endpoint:ISS+'/oidc/redirect',nonce_endpoint:ISS+'/nonce',registration_endpoint:ISS+'/register',revocation_endpoint:ISS+'/revoke',jwks_uri:ISS+'/jwks',scopes_supported:['fachdienst'],response_types_supported:['code'],grant_types_supported:['authorization_code','urn:ietf:params:oauth:grant-type:token-exchange','urn:ietf:params:oauth:grant-type:jwt-bearer','refresh_token'],code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:['private_key_jwt'],token_endpoint_auth_signing_alg_values_supported:['ES256'],revocation_endpoint_auth_methods_supported:['private_key_jwt'],dpop_signing_alg_values_supported:['ES256'],...(asl?{zeta_asl_use:'required'}:{}),api_versions_supported:[{major_version:1,version:'1.0.0',status:'deprecated'},{major_version:2,version:'2.0.0',status:'stable'}]};
+  const g1=msg('GET /.well-known/oauth-protected-resource HTTP/1.1',[['Host',HOST],['Accept','application/json']]);
+  const r1=msg('HTTP/1.1 200 OK',[['Content-Type','application/json'],['Cache-Control','max-age=3600'],['ETag','"opr-7c41e9"'],['Date',date(1)]],'json',OPR);
+  const g2=msg('GET /.well-known/oauth-authorization-server/auth HTTP/1.1',[['Host',HOST],['Accept','application/json']]);
+  const r2=msg('HTTP/1.1 200 OK',[['Content-Type','application/json'],['Cache-Control','max-age=3600'],['ETag','"as-19b2d0"'],['Date',date(2)]],'json',ASM);
+  F.push({id:'discovery',name:'Service Discovery',kap:'5.3.1.3',abb:'Abb-ZETA-Service-Discovery',afo:'A_29374-01',pre:'Voraussetzung: keine. Der ZETA Client kennt nur die URL des Fachdienstes.',steps:[
+    note('zc','Session beginnt: Discovery',{x:'Zu Beginn jeder Session führt der ZETA Client die Service Discovery durch. Frische Dokumente nimmt er aus dem Cache, sonst ruft er mit If-None-Match ab; spätestens nach 24 Stunden validiert er neu (A_28426-02). Hier ist der Cache leer.'}),
+    hop('zc','ing',g1,{sp:'(01)',lb:'GET /.well-known/oauth-protected-resource',net:'pub',x:'Abruf unter https://<host>/.well-known/oauth-protected-resource ohne Pfad-Suffix: ein Dokument je Host (A_27266-01 Nr. 1, RFC 9728). Well-known-Dokumente gehen nie über ZETA/ASL (Tab-ZETA-ASL-Nutzung); erst sie sagen ja, ob ZETA/ASL nötig ist.'}),
+    hop('ing','pep',plus(g1,'Forwarded',fw1),{lb:'GET /.well-known/oauth-protected-resource',net:'int',mk:{Forwarded:'+'},x:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet an den PEP. Das Dokument liefert der PEP selbst (A_27266-01); die Route ist exakt, nur GET und HEAD, ohne Tokenprüfung (A_26560-02 Nr. 1).'}),
+    hop('pep','ing',r1,{sp:'(02)',lb:'200 · Protected Resource Metadata',net:'int',resp:1,x:'resource ist der Ressourcenbezeichner der Hauptressource: Origin mit / am Ende (A_30697). authorization_servers enthält den issuer zeichengenau (A_27266-01 Nr. 4). zeta_asl_use sagt, ob ZETA/ASL Pflicht ist. ETag und Cache-Control mit max-age ≤ 86400 s nach A_30251.',alt:['304 Not Modified ohne Body, wenn der Client If-None-Match mit dem aktuellen ETag sendet (A_30251).']}),
+    hop('ing','zc',r1,{lb:'200 · Protected Resource Metadata',net:'pub',resp:1,x:X.ingBack}),
+    note('zc','issuer → Metadaten-URL',{x:'Der ZETA Client prüft resource gegen die Origin des Fachdienstes (A_30701) und bildet die URL der AS-Metadaten nach RFC 8414 Abschnitt 3.1: /.well-known/oauth-authorization-server, gefolgt vom Pfad des issuer.',ct:'Abgeleitet',code:`resource  ${R}\nissuer    ${ISS}\nMetadaten https://${HOST}/.well-known/oauth-authorization-server/auth`}),
+    hop('zc','ing',g2,{sp:'(03)',lb:'GET /.well-known/oauth-authorization-server/auth',net:'pub',x:'Antwortet der AuthS mit 404, fragt der Client bis zum Stichtag nach A_30193 einmal die Host-Wurzel ab (A_30626).'}),
+    hop('ing','as',plus(g2,'Forwarded',fw1),{lb:'GET /.well-known/oauth-authorization-server/auth',net:'int',mk:{Forwarded:'+'},x:'Der Ingress leitet die Well-known-Route an den PDP Authorization Server (A_28433-01).'}),
+    hop('as','ing',r2,{sp:'(04)',lb:'200 · Authorization Server Metadata',net:'int',resp:1,x:'Konfiguration des AuthS nach as-well-known.yaml: Endpunkte für Nonce, Registrierung, Token und Widerruf, unterstützte Verfahren, zeta_asl_use (fehlt das Feld, gilt not_supported) und api_versions_supported. Contract v2 heißt: Der Client sendet resource statt audience (5.4.2.5).'}),
+    hop('ing','zc',r2,{lb:'200 · Authorization Server Metadata',net:'pub',resp:1,x:X.ingBack}),
+    note('zc','Konfiguration übernehmen',{sp:'(05)',x:'Konsistenzprüfung (A_30626): issuer stimmt zeichengenau mit authorization_servers überein. zeta_asl_use beider Dokumente bestimmt, welche Requests über ZETA/ASL gehen (A_26681-03 Nr. 1); widersprüchliche Angaben verwirft der Client und meldet einen Fehler an den Fach-Client (Nr. 2).',ct:'Ergebnis',code:`Hauptressource  ${R}\nToken-Endpunkt  ${TEP}\nContract        v2 (resource statt audience)\nZETA/ASL        ${asl?'required: Kanal zum PEP, auch für die Endpunkte des AuthS':'not_supported: alle Requests direkt über TLS'}`})]});
+
+  // 2 ZETA/ASL-Kanal
+  const CDP='/CertData.'+hexs(5,64)+'-1';
+  const m1=msg('POST /ASL HTTP/1.1',[['Host',HOST],['Content-Type','application/cbor']],'cbor','{\n  "MessageType": "M1",\n  "ECDH_PK": {\n    "crv": "P-256",\n    "x": h\'8a3f0c…\' (32 Byte),\n    "y": h\'51c09e…\' (32 Byte)\n  },\n  "ML-KEM-768_PK": h\'7b21d4…\' (1184 Byte)\n}\n// CBOR, hier in Diagnose-Notation',1311);
+  const m2=msg('HTTP/1.1 200 OK',[['Content-Type','application/cbor'],['ZETA-ASL-CID',CID],['Date',date(3)]],'cbor','{\n  "MessageType": "M2",\n  "ECDH_ct": {"crv": "P-256", "x": h\'e2…\' (32 Byte), "y": h\'1f…\' (32 Byte)},\n  "ML-KEM-768_ct": h\'9c47…\' (1088 Byte),\n  "AEAD_ct": h\'…\' (IV ‖ Chiffrat ‖ Tag, mit K1_s2c verschlüsselt)\n}',4290);
+  const c1=msg(`GET ${CDP} HTTP/1.1`,[['Host',HOST],['Accept','application/cbor']]);
+  const c2=msg('HTTP/1.1 200 OK',[['Content-Type','application/cbor'],['Date',date(4)]],'cbor','{\n  "cert": h\'3082…\' (DER, AUT-Zertifikat des ZETA/ASL-Servers),\n  "ca": h\'3082…\' (DER, CA der Komponenten-PKI),\n  "rca_chain": [h\'3082…\' (Cross-Zertifikat)]\n}',3194);
+  const m3=msg(`POST ${CID} HTTP/1.1`,[['Host',HOST],['Content-Type','application/cbor']],'cbor','{\n  "MessageType": "M3",\n  "AEAD_ct": h\'…\' (mit K1_c2s verschlüsselt: {"ERP": …, "ESO": …}),\n  "AEAD_ct_key_confirmation": h\'…\' (SHA-256(M1 ‖ M2 ‖ AEAD_ct), mit K2_c2s_key_confirmation verschlüsselt)\n}',186);
+  const m4=msg('HTTP/1.1 200 OK',[['Content-Type','application/cbor'],['ZETA-ASL-CID',CID],['Date',date(5)]],'cbor','{\n  "MessageType": "M4",\n  "AEAD_ct_key_confirmation": h\'…\' (SHA-256(M1 ‖ M2 ‖ M3), mit K2_s2c_key_confirmation verschlüsselt)\n}',98);
+  F.push({id:'asl-kanal',name:'ZETA/ASL-Kanal',kap:'5.4.2 (A_26681-03), gemSpec_Krypt Kapitel 7',abb:'Tab-ZETA-ASL-Nutzung',afo:'A_26681-03, A_26480',pre:'Voraussetzung: Die Discovery ergab zeta_asl_use: required.',off:!asl,steps:!asl?[]:[
+    note('zc','Ephemere Schlüssel erzeugen',{x:'Je Kanal erzeugt der ZETA Client ein ECDH-Schlüsselpaar auf P-256 und ein ML-KEM-768-Schlüsselpaar (gemSpec_Krypt A_26932). Der Endpunkt ist https://<Authority von R>/ASL; ein Pfad des issuer entfällt (A_26681-03 Nr. 3).'}),
+    hop('zc','ing',m1,{lb:'POST /ASL · Nachricht 1',net:'pub',x:'Nachricht 1 trägt die beiden öffentlichen Schlüssel als CBOR. Der äußere Request hat weder Authorization noch DPoP, weil ZETA/ASL am PEP terminiert (A_26681-03 Nr. 5).'}),
+    hop('ing','pep',plus(m1,'Forwarded',fw1),{lb:'POST /ASL · Nachricht 1',net:'int',mk:{Forwarded:'+'},x:'/ASL und alle Pfade unter /ASL/ bilden eine Route am PEP; bei required ohne Tokenprüfung im äußeren Request (A_26560-02 Nr. 1).'}),
+    note('pep','Kapseln, Verbindungs-ID vergeben',{x:'Der PEP prüft die Schlüssel, kapselt für ECDH und ML-KEM-768 je ein Geheimnis und leitet per HKDF K1_c2s und K1_s2c ab. Mit K1_s2c verschlüsselt er seine signierten semi-statischen Schlüssel. Die Verbindungs-ID beginnt mit /ASL/ (gemSpec_Krypt A_26935).',ky:[['PrK.PEP.ASL','semi-statische Schlüssel; öffentliche Teile mit K1_s2c verschlüsselt übertragen'],['PrK.PEP.Sig','Signatur über signed_pub_keys, beim Start im HSM erzeugt (Ablauf 14)']]}),
+    hop('pep','ing',m2,{lb:'200 · Nachricht 2 + ZETA-ASL-CID',net:'int',resp:1,x:'Nachricht 2 mit den beiden Ciphertexten und AEAD_ct; die Verbindungs-ID steht im Header ZETA-ASL-CID.'}),
+    hop('ing','zc',m2,{lb:'200 · Nachricht 2 + ZETA-ASL-CID',net:'pub',resp:1,x:X.ingBack}),
+    note('zc','CID prüfen, AEAD_ct entschlüsseln',{x:'Die Verbindungs-ID muss vorhanden sein, höchstens 200 Zeichen lang und mit /ASL/ beginnen, sonst Abbruch (gemSpec_Krypt A_26936, A_26681-03 Nr. 3). AEAD_ct enthält signed_pub_keys, die Signatur, cert_hash und eine OCSP-Antwort. Kennt der Client das Zertifikat zu cert_hash noch nicht, lädt er es.'}),
+    hop('zc','ing',c1,{lb:'GET /CertData.<Hash>-1',net:'pub',x:'Zertifikat mit Prüfkette unter /CertData.<SHA-256-Hex>-<Version> (gemSpec_Krypt A_26922). Nur nötig, wenn das Zertifikat nicht im Cache liegt.',op:'Diese Darstellung nimmt an, dass der PEP /CertData.… außerhalb des Kanals und ohne Tokenprüfung bereitstellt.'}),
+    hop('ing','pep',plus(c1,'Forwarded',fw1),{lb:'GET /CertData.<Hash>-1',net:'int',mk:{Forwarded:'+'},x:'Der Ingress leitet an den PEP, der als ZETA/ASL-Server das Zertifikat bereitstellt.'}),
+    hop('pep','ing',c2,{lb:'200 · Zertifikat + Kette',net:'int',resp:1,x:'Zertifikat des ZETA/ASL-Servers aus der Komponenten-PKI der TI, CA und Cross-Zertifikate als CBOR.'}),
+    hop('ing','zc',c2,{lb:'200 · Zertifikat + Kette',net:'pub',resp:1,x:X.ingBack}),
+    note('zc','Server-Identität prüfen',{x:'Erst nach diesen Prüfungen leitet der Client K2_c2s und K2_s2c (Key Confirmation und Anwendungsdaten) sowie die KeyID ab (gemSpec_Krypt A_26937).',chk:['Zertifikat aus der Komponenten-PKI der TI, zeitlich gültig, Kette bis zur TI-Root (gemSpec_Krypt A_26938 Nr. 2–3)','OCSP-Antwort good und höchstens 24 Stunden alt (A_26938 Nr. 1)','Rollen-OID oid_zeta-guard bei Terminierung am PEP; SAN enthält '+HOST+' wie beim TLS-Zertifikat (A_26681-03 Nr. 9)','Signatur über signed_pub_keys gültig, exp liegt in der Zukunft (A_26938 Nr. 4–6)'],ky:[['PrK.TI-KompCA.Sig','Kette des Zertifikats C.PEP.Sig geprüft'],['PrK.PEP.Sig','Signatur über signed_pub_keys geprüft']]}),
+    hop('zc','ing',m3,{lb:'POST /ASL/… · Nachricht 3',net:'pub',x:'Nachricht 3 geht an die Verbindungs-ID. AEAD_ct trägt die Flags ERP und ESO, die Key Confirmation den Hash des Transkripts (gemSpec_Krypt A_26937).'}),
+    hop('ing','pep',plus(m3,'Forwarded',fw1),{lb:'POST /ASL/… · Nachricht 3',net:'int',mk:{Forwarded:'+'},x:'Der Ingress leitet die Route /ASL/ an den PEP.'}),
+    note('pep','Key Confirmation prüfen',{x:'Der PEP entschlüsselt AEAD_ct, leitet dieselben K2-Schlüssel ab und vergleicht den Transkript-Hash (gemSpec_Krypt A_26940). Bei Abweichung: ErrorCode 5 „Transscript Error“ (A_26924).'}),
+    hop('pep','ing',m4,{lb:'200 · Nachricht 4',net:'int',resp:1,x:'Nachricht 4 bestätigt den Schlüssel aus Sicht des Servers.'}),
+    hop('ing','zc',m4,{lb:'200 · Nachricht 4',net:'pub',resp:1,x:X.ingBack}),
+    note('zc','Kanal steht',{x:'Der Client prüft die Key Confirmation des Servers. Ab jetzt gehen innere Requests verschlüsselt per POST an die Verbindungs-ID (application/octet-stream); Request-Counter und Verschlüsselungszähler beginnen bei 0 (gemSpec_Krypt A_26926). Ein Kanal am PEP trägt Requests an Hauptressource, Notification Service, AuthS und Client Management derselben Authority (A_26681-03 Nr. 4). ErrorCode 3, 8 oder 9: Kanal neu aufbauen und den inneren Request höchstens einmal wiederholen (Nr. 8).',ky:[['SymK.PEP.ASL','K2_c2s_app_data und K2_s2c_app_data für alle weiteren Nachrichten']],ct:'Aufbau jedes Chiffrats (gemSpec_Krypt A_26927)',code:binBody(1,1,612)})]});
+
+  // 3 Registrierung
+  const DCR={attestation_type:'software',client_name:'Praxisverwaltung Beispiel (Empfang)',token_endpoint_auth_method:'private_key_jwt',grant_types:['urn:ietf:params:oauth:grant-type:token-exchange','refresh_token'],jwks:{keys:[JWKC]},platform:'windows',product_id:PID,product_version:PV,nonce:N1,signed_hash_puk_client_sig:rnd(31,86)};
+  const DCRR={client_id:CLID,client_id_issued_at:T+6,status:'registered',client_name:DCR.client_name,token_endpoint_auth_method:'private_key_jwt',grant_types:DCR.grant_types,attestation_type:'software',platform:'windows',binding_status:'pinned'};
+  const reg=msg('POST /auth/register HTTP/1.1',[['Host',HOST],['Content-Type','application/json'],['Accept','application/json']],'json',DCR);
+  const regr=msg('HTTP/1.1 201 Created',[['Content-Type','application/json'],['Cache-Control','no-store'],['Date',date(6)]],'json',DCRR);
+  n=0;
+  F.push({id:'registrierung',name:'Registrierung',kap:'5.3.1.5',abb:'Abb-ZETA-DCR-für-stationäre-Clients',afo:'A_29375-01',pre:'Voraussetzung: Die Discovery ist erledigt'+as_+'. Ohne TPM gilt die Software-Attestierung (TPM ab ZETA Stufe 3).',steps:[
+    note('zc','Client Instance Key liegt vor',{x:'Bei der Installation hat der ZETA Client den Client Instance Key erzeugt: ECDSA P-256, PrK.Client.Sig und PuK.Client.Sig. Software-Attestierung ist nur der Rückfall, wenn keine Hardware-Attestierung möglich ist (A_30480-01); der private Schlüssel liegt dann nur verschlüsselt vor (Tab-ZETA-Client-Keys).',ky:[['PrK.Client.Sig','bei der Installation erzeugt; ohne Hardware passwortbasiert verschlüsselt']],ct:'PuK.Client.Sig als JWK',code:JP(JWKC)}),
+    ...viaAS(nonceReq,{lb:'GET /auth/nonce',net:'pub',x:'Die Nonce bindet den Besitznachweis an genau diese Registrierung (A_30191). Den Endpunkt nennt nonce_endpoint im AS-Dokument.'},[],nonceRes(N1,4),{lb:'200 · Nonce (text/plain)',x:'128 Bit, base64url ohne Padding, 22 Zeichen; Cache-Control: no-store; der AuthS nimmt sie höchstens 300 Sekunden an (A_28144-01). Der Body ist nur die Nonce als Klartext.',op:NOP,alt:['429 mit Retry-After bei Überschreitung des Rate Limits (A_28144-01, A_26668-03).']},4),
+    note('zc','Besitznachweis signieren',{x:'signed_hash_puk_client_sig ist die Signatur mit PrK.Client.Sig über SHA-256(PuK.Client.Sig ‖ nonce), im Format definitions/hash_signature aus dcr-request.yaml. So kann niemand einen fremden öffentlichen Schlüssel registrieren (A_30191).',ky:[['PrK.Client.Sig','signiert SHA-256(PuK.Client.Sig ‖ nonce)']],ct:'Berechnung',code:'h   = SHA-256(PuK.Client.Sig ‖ nonce)\nsig = ECDSA-P256-Sign(PrK.Client.Sig, h)   // hash-then-sign, also über SHA-256(h)'}),
+    ...viaAS(reg,{sp:'(13)',lb:'POST /auth/register',net:'pub',x:'Software-Zweig des DCR-Requests (dcr-request.yaml): attestation_type software, Plattform und Produkt (A_30478), Nonce und Besitznachweis. Der Registrierungsendpunkt verlangt kein Token.'},[
+      note('as','Nonce, Besitznachweis, Pinning',{sp:'(13), (25)–(26)',x:'Die Policy Engine fragt der AuthS hier noch nicht: Als unterstützt gilt der Client erst, wenn sie beim Token Request allow liefert.',chk:['Nonce prüfen und verbrauchen, vor allen weiteren Prüfungen (A_30515)','signed_hash_puk_client_sig gegen den Schlüssel aus jwks prüfen; fehlt er, protokollieren (A_30192)','attestation_type, platform und product_id pinnen, binding_status pinned; unveränderlich für die Lebensdauer der client_id (A_30186)','Client in der PDP-Datenbank anlegen'],ky:[['PrK.Client.Sig','Besitznachweis mit PuK.Client.Sig aus jwks geprüft'],['SymK.DB.Enc','die Registrierung liegt verschlüsselt in der PDP-Datenbank']]})],
+      regr,{sp:'(27)',lb:'201 · client_id',x:'Die client_id ist ab jetzt iss und sub jeder Client Assertion. status registered ist informativ und steuert keine Ablauflogik (dcr-response.yaml).',alt:['400 bei ungültigen oder unvollständigen Daten, z. B. abgelaufener Nonce.','409: Konflikt, z. B. Schlüssel schon registriert. Nicht wiederholen, Nutzer informieren (5.4.6).','429 mit Retry-After (A_26668-03).']},6)]});
+
+  // 4 Token Exchange
+  n=0;
+  const DP1=dp('POST',TEP,T+10,{nonce:N2},51);
+  const KQ=msg('POST /service/authsignatureservice HTTP/1.1',[['Host','konnektor.praxis.local'],['Content-Type','text/xml; charset=UTF-8'],['SOAPAction','"…#ExternalAuthenticate"']],'xml','<soap:Envelope>\n  <soap:Body>\n    <SIG:ExternalAuthenticate>\n      <CCTX:Context>\n        <CONN:MandantId>m1</CONN:MandantId>\n        <CONN:ClientSystemId>pvs-beispiel</CONN:ClientSystemId>\n        <CONN:WorkplaceId>empfang-1</CONN:WorkplaceId>\n      </CCTX:Context>\n      <CONN:CardHandle>SMC-B-01</CONN:CardHandle>\n      <SIG:OptionalInputs>\n        <dss:SignatureType>urn:bsi:tr:03111:ecdsa</dss:SignatureType>\n      </SIG:OptionalInputs>\n      <SIG:BinaryString>\n        <dss:Base64Data MimeType="application/octet-stream">'+rnd(63,43)+'=</dss:Base64Data>\n      </SIG:BinaryString>\n    </SIG:ExternalAuthenticate>\n  </soap:Body>\n</soap:Envelope>\n<!-- vereinfacht: Namensräume weggelassen; Base64Data = SHA-256(Header.Payload) -->');
+  const KR=msg('HTTP/1.1 200 OK',[['Content-Type','text/xml; charset=UTF-8'],['Date',date(9)]],'xml','<soap:Envelope>\n  <soap:Body>\n    <SIG:ExternalAuthenticateResponse>\n      <CONN:Status><CONN:Result>OK</CONN:Result></CONN:Status>\n      <dss:SignatureObject>\n        <dss:Base64Signature Type="urn:bsi:tr:03111:ecdsa">'+rnd(64,86)+'</dss:Base64Signature>\n      </dss:SignatureObject>\n    </SIG:ExternalAuthenticateResponse>\n  </soap:Body>\n</soap:Envelope>');
+  const OQ=msg('POST / HTTP/1.1',[['Host','ocsp.smcb-ca.example.de'],['Content-Type','application/ocsp-request'],['Accept','application/ocsp-response']],'der','OCSPRequest\n  tbsRequest\n    requestList\n      reqCert\n        hashAlgorithm   sha256\n        issuerNameHash  '+hexs(65,16)+'…\n        issuerKeyHash   '+hexs(66,16)+'…\n        serialNumber    0x034c51\n    requestExtensions\n      nonce             '+hexs(67,32)+'\n// DER, hier dekodiert',121);
+  const OR=msg('HTTP/1.1 200 OK',[['Content-Type','application/ocsp-response'],['Date',date(10)]],'der','OCSPResponse\n  responseStatus    successful\n  BasicOCSPResponse\n    responderID     byKey '+hexs(68,16)+'…\n    producedAt      2026-12-08T09:00:10Z\n    certStatus      good\n    thisUpdate      2026-12-08T09:00:00Z\n    nonce           '+hexs(67,32)+'\n    signature       ecdsa-with-SHA256 (OCSP-Signer)\n    certs           [Zertifikat des OCSP-Signers]\n// DER, hier dekodiert',1530);
+  const CA1=ca(T+10,CS,52);
+  const tok=msg('POST /auth/token HTTP/1.1',[['Host',HOST],['Content-Type','application/x-www-form-urlencoded'],['Accept','application/json'],['DPoP',DP1]],'form',[
+    ['grant_type','urn:ietf:params:oauth:grant-type:token-exchange'],['client_assertion_type','urn:ietf:params:oauth:client-assertion-type:jwt-bearer'],['client_assertion',CA1],['subject_token',ST],['subject_token_type','urn:ietf:params:oauth:token-type:jwt'],['requested_token_type','urn:ietf:params:oauth:token-type:access_token'],['resource',R],['scope','fachdienst']]);
+  const TR={access_token:AT1,token_type:'DPoP',expires_in:300,refresh_token:RT1,refresh_expires_in:86400,scope:'fachdienst',issued_token_type:'urn:ietf:params:oauth:token-type:access_token'};
+  const tokr=msg('HTTP/1.1 200 OK',[['Content-Type','application/json'],['Cache-Control','no-store'],['Date',date(11)]],'json',TR);
+  F.push({id:'token-exchange',name:'Token Exchange',kap:'5.3.1.6.2 und 5.3.1.6.3',abb:'Abb-ZETA-Token-Exchange-mit-Attestation',afo:'A_29376-01',pre:'Voraussetzung: Der Client ist registriert (client_id), die SM(C)-B ist über Konnektor oder TI-Gateway erreichbar'+as_+'.',steps:[
+    note('zc','DPoP-Schlüsselpaar erzeugen',{sp:'(01)',x:'Für die Session erzeugt der Client ein DPoP-Schlüsselpaar (PrK.DPoP.Sig, PuK.DPoP.Sig). Sein Thumbprint geht in das Subject Token ein, deshalb kommt dieser Schritt zuerst (A_25782-01).',ky:[['PrK.DPoP.Sig','neu erzeugt für die Session']],ct:'PuK.DPoP.Sig als JWK',code:JP(JWKD)}),
+    ...viaAS(nonceReq,{lb:'GET /auth/nonce',net:'pub',x:'Abb-ZETA-Client-Statement, Schritte (01)–(02): genau eine Nonce für den ganzen Token Exchange. Sie steht im Subject Token, im client_statement und im DPoP Proof.'},[],nonceRes(N2,8),{lb:'200 · Nonce (text/plain)',x:'Klartext, no-store, höchstens 300 Sekunden gültig (A_28144-01).',op:NOP},8),
+    note('zc','client_statement erheben',{x:'Software-Attestierung zur Laufzeit (A_30479): Posture-Daten im Klartext plus Nonce. Die Integrität sichert die Signatur der Client Assertion. Die Policy Engine bewertet Software-Attestierung mit geringerem Vertrauensniveau.',ct:'client_statement (client-statement.yaml, posture-software.yaml)',code:JP(CS)}),
+    note('zc','Subject Token bilden',{sp:'(02)',x:'Das Subject Token (subject-token-smb.yaml) enthält die Nonce sowie die Thumbprints von PuK.Client.Sig und PuK.DPoP.Sig. aud ist exakt die URL des Token-Endpunkts. Das Zertifikat der SM(C)-B für x5c hat der Client vorher über den Konnektor gelesen.',ct:'Payload des Subject Token',code:JP(STP)}),
+    hop('zc','kon',KQ,{sp:'(03)',lb:'ExternalAuthenticate',net:'lan',x:'Der ZETA Client lässt den SHA-256-Hash der Signatureingabe (Header.Payload) von der SM(C)-B signieren: über den Konnektor (AuthSignatureService) oder das TI-Gateway. Die Nachricht ist vereinfacht; Endpunkt und Kontext ergeben sich aus dem Dienstverzeichnis des Konnektors (gemSpec_Kon).',ky:[['PrK.SM(C)-B.Sig','signiert auf der Karte bzw. im HSM-B']]}),
+    hop('kon','zc',KR,{sp:'(04)',lb:'200 · Signatur',net:'lan',resp:1,x:'Die ECDSA-Signatur wird zum dritten Teil des Subject Token; x5c trägt das Zertifikat der SM(C)-B.'}),
+    note('zc','DPoP Proof und Client Assertion',{sp:'(05)',ky:kyD,x:'DPoP Proof für POST '+TEP+' mit derselben Nonce. Die Client Assertion (client-assertion-jwt.yaml) ist mit PrK.Client.Sig signiert und trägt das client_statement, beim Token Exchange Pflicht (A_30508). iat bildet der Client nach der Serverzeit aus dem Date-Header (A_30230).'}),
+    ...viaAS(tok,{sp:'(06)',lb:'POST /auth/token',net:'pub',x:'resource (RFC 8707, Contract v2) ist der Ressourcenbezeichner aus dem Well-known-Dokument, unverändert; er wird zu aud. Es gibt noch kein Access Token: Client Assertion und DPoP Proof authentisieren den Client.'+(asl?' Über ZETA/ASL ist das der innere Request (A_26681-03 Nr. 6).':'')},[
+      note('as','Assertion, DPoP, Subject Token, OCSP',{sp:'(07)–(16)',x:'Die Reihenfolge interner Prüfungen ist dem Hersteller freigestellt; Vorrang bei mehreren Fehlern regelt A_30509.',chk:['Client Assertion: Signatur mit dem registrierten Schlüssel, iss = sub = client_id, aud, exp (A_25659-02, A_27802-03)','client_statement gegen gepinnte platform und posture_type (A_30187, A_30508)','DPoP Proof: typ, Signatur, htm POST, htu Token-Endpunkt, iat-Fenster (A_28963)','Nonce in Subject Token, client_statement und DPoP Proof gleich, vom nonce_endpoint, unverbraucht; danach verbraucht (A_30515)','Subject Token: Signatur und x5c gegen die TSL, aud, exp − iat ≤ 300 s, client_key und dpop_key passen (A_25645-02)','Sperrstatus des SM(C)-B-Zertifikats per OCSP; ohne Antwort fail_closed (Standard) oder fail_open (A_29046-01, A_30785)'],ky:[['PrK.Client.Sig','Client Assertion geprüft'],['PrK.DPoP.Sig','DPoP Proof geprüft'],['PrK.SM(C)-B.Sig','Subject Token geprüft'],['PrK.TI-SMCB-CA.Sig','Kette des Zertifikats aus x5c'],['PrK.TI-TSLSig','TSL nennt CA und OCSP-Responder']]}),
+      hop('as','ocsp',OQ,{lb:'OCSP-Request',net:'ti',x:'Der AuthS fragt den Sperrstatus des SM(C)-B-Zertifikats beim OCSP-Responder, den die TSL für die ausstellende CA nennt (A_29046-01). Body als DER, hier dekodiert.'}),
+      hop('ocsp','as',OR,{lb:'200 · good',net:'ti',resp:1,ky:[['OCSP-Signer','signiert die OCSP-Antwort']],x:'certStatus good: Das Zertifikat ist nicht gesperrt.',alt:['Keine Antwort: bei fail_closed (Standard) 400 invalid_grant; bei fail_open geht es weiter. In beiden Fällen meldet der ZETA Guard das Event zeta.ocsp.responder_unavailable (A_30785, A_30650).','certStatus revoked: 400 invalid_grant.']}),
+      hop('as','pe',peReq('urn:ietf:params:oauth:grant-type:token-exchange'),{sp:'(17)–(18)',lb:'POST /v1/data/authz',net:'pod',x:'Der AuthS übergibt den Policy Engine Input (policy-engine-input.yaml): Registrierungsdaten, Nutzer aus dem Subject Token, Ressource, Scopes, Client-IP aus Forwarded (A_28440) sowie amr urn:telematik:auth:sc und acr gematik-ehealth-loa-substantial (A_29820). Host und Port der Policy Engine sind Beispielwerte.'}),
+      hop('pe','as',peRes(91),{sp:'(19)',lb:'200 · allow',net:'pod',resp:1,x:'Die Policy Engine (OPA) entscheidet mit Policies und Daten aus der ZETA Artifact Registry (5.8.1): allow true mit Gültigkeitsdauern und Scope (pdp-decision.yaml).',alt:['allow false: Der AuthS antwortet 403 access_denied mit den Ablehnungsgründen (Schritt (24)).']}),
+      note('as','Token ausstellen',{sp:'(20)',x:'Access Token (at+jwt, 300 s) und Refresh Token, beide an den DPoP-Schlüssel gebunden (cnf.jkt); aud = resource, ver 2 (A_26944, A_28527-01, A_30705). Die Session bekommt eine sid.',ky:[['PrK.AuthS.Sig','signiert das Access Token']]})],
+      tokr,{sp:'(23)',lb:'200 · Token Response',x:'Software-Attestierung: Access Token und Refresh Token, token_type DPoP. Ein zeta_attestation_token gibt es nur bei Hardware-Attestierung (ab ZETA Stufe 3).',alt:['401 invalid_client (Schritt (25), 400 zulässig): Client-Authentisierung oder Evidence fehlerhaft.','400 invalid_dpop_proof (26).','400 invalid_grant (27): Subject Token ungültig oder gesperrt, OCSP fehlt bei fail_closed, Nonce abweichend. Der Client wiederholt nach W1 mit neuer Nonce (A_30230).','403 access_denied mit reasons (24): Die Policy lehnt ab.','503 temporarily_unavailable, ggf. mit Retry-After: Policy Engine ohne Entscheidung.']},11)]});
+
+  // 5 Ressourcenzugriff
+  n=0;
+  const DPR=dp('GET',R+PATH.slice(1),T+20,{ath:rnd(53,43)},54);
+  const fcReq=msg(`GET ${PATH} HTTP/1.1`,[['Host',HOST],['Accept','application/json'],popp&&['PoPP',POPP]]);
+  const zcReq=(at,dpf)=>msg(`GET ${PATH} HTTP/1.1`,[['Host',HOST],['Authorization','DPoP '+at],['DPoP',dpf],['Accept','application/json'],popp&&['PoPP',POPP]]);
+  const DOC={id:'4711',art:'Befundbericht',status:'final',erstellt:'2026-12-07T15:20:00+01:00'};
+  const rsRes=s=>msg('HTTP/1.1 200 OK',[['Content-Type','application/json'],['Date',date(s)]],'json',DOC);
+  const pepChk=(sp)=>note('pep','Token, DPoP'+(popp?', PoPP':'')+' prüfen',{sp,x:'Nur wenn alles passt, geht der Request weiter (A_25445).',ky:[['PrK.AuthS.Sig','Access Token mit PuK.AuthS.Sig aus dem JWKS geprüft'],['PrK.DPoP.Sig','DPoP Proof mit dem Schlüssel aus cnf.jkt geprüft'],asl&&['SymK.PEP.ASL','innerer Request entschlüsselt'],popp&&['PoPP-Signer','PoPP-Token geprüft']].filter(Boolean),chk:[asl&&'ZETA/ASL terminieren: Header als Associated Data, mit K2_c2s_app_data entschlüsseln (A_26480)','Route zum Pfad: '+PATH+' gehört zur Hauptressource; nicht kanonischer Pfad 400, keine Route 404, Methode ohne Route 405 (A_29676-01, A_26560-02)','Access Token: Signatur vom AuthS dieses ZETA Guard, exp, iss, aud = '+R+' zeichengenau, Pflicht-Scope der Route (A_25668-02)','Bindung: cnf.jkt = Thumbprint des Proof-Schlüssels, ath passt zum Token (A_25667-01)','htu = externe Authority + Pfad, exakt; sonst 403 access_denied (A_29676-01, A_30809)','jti des Proofs noch nicht verwendet (A_30003-01)','Session nicht widerrufen (A_30734)',popp&&'PoPP: Signatur gegen das JWKS des PoPP-Service, actorId = sub, Alter nach Konfiguration; fehlt der Header 400, ungültig 403 ohne zeta-error-origin (A_26477-01)'].filter(Boolean)});
+  F.push({id:'ressource',name:'Ressourcenzugriff',kap:'5.3.1.7',abb:asl?'Abb-ZETA-Zugriff-auf-RS-mit-ASL, Fall A':'Abb-ZETA-Zugriff-auf-RS-ohne-ASL',afo:asl?'A_29380-01':'A_29381-01',pre:'Voraussetzung: gültiges Access Token aus dem Token Exchange'+as_+(popp?'; das Primärsystem hat beim PoPP-Service einen PoPP-Token geholt':'')+'.',steps:[
+    hop('fc','zc',fcReq,{sp:'(01)–(02)',lb:'GET '+PATH,net:'loc',x:'Der Fach-Client übergibt den Request mit vollständiger URL oder mit dem Endpunktpfad aus der Fachdienst-Spezifikation. Die Schnittstelle legt der Hersteller fest (SDK oder lokaler Proxy).'+(popp?' Den PoPP-Token setzt das Primärsystem selbst.':'')}),
+    note('zc','DPoP Proof für die URL',{sp:'(03)',x:'htu = '+R+PATH.slice(1)+' ohne Query und Fragment, htm = GET, ath = SHA-256 des Access Token, keine Nonce (A_25767, A_30230).'}),
+    ...rsTrip(zcReq(AT1,DPR),{sp:asl?'(06)':'(04)',lb:'GET '+PATH,x:asl?'Der äußere Request geht an die Verbindungs-ID und trägt weder Authorization noch DPoP (A_26681-03 Nr. 5). Der innere Request mit Access Token und DPoP Proof steckt verschlüsselt im Body.':'Zwei Sicherheits-Header: Authorization: DPoP mit dem Access Token und DPoP mit dem Proof (RFC 9449).'},pepChk(asl?'(07)–(08)':'(05)'),rsRes(21),{spF:asl?'(09)':'(06)',spR:asl?'(10)–(11)':'(07)–(08)',spB:'(09)',lb:'200 OK'},21),
+    hop('zc','fc',rsRes(21),{sp:asl?'(24)–(25)':'(10)',lb:'200 OK',net:'loc',resp:1,x:(asl?'Der ZETA Client hat die Antwort lokal entschlüsselt und reicht sie im Klartext weiter. ':'Der ZETA Client reicht die Antwort durch. ')+'Fehler ohne zeta-error-origin reicht er unverändert an den Fach-Client (A_29853).'})]});
+
+  // 6 Token abgelaufen und Refresh
+  n=0;
+  const DPX=dp('GET',R+PATH.slice(1),T+30,{ath:rnd(55,43)},56);
+  const e401=msg('HTTP/1.1 401 Unauthorized',[['WWW-Authenticate','DPoP error="invalid_token", error_description="access token expired", algs="ES256"'],['zeta-error-origin','pep'],['Content-Type','application/json'],['Date',date(30)]],'json',{error:'invalid_token',error_description:'access token expired'});
+  const DP2=dp('POST',TEP,T+31,{},57),CA2=ca(T+31,null,58);
+  const ref=msg('POST /auth/token HTTP/1.1',[['Host',HOST],['Content-Type','application/x-www-form-urlencoded'],['Accept','application/json'],['DPoP',DP2]],'form',[['grant_type','refresh_token'],['refresh_token',RT1],['client_assertion_type','urn:ietf:params:oauth:client-assertion-type:jwt-bearer'],['client_assertion',CA2]]);
+  const refr=msg('HTTP/1.1 200 OK',[['Content-Type','application/json'],['Cache-Control','no-store'],['Date',date(35)]],'json',{access_token:AT2,token_type:'DPoP',expires_in:300,refresh_token:RT2,refresh_expires_in:86400,scope:'fachdienst'});
+  const DPY=dp('GET',R+PATH.slice(1),T+36,{ath:rnd(59,43)},60);
+  const peRef=msg('POST /v1/data/authz HTTP/1.1',[['Host','policy-engine:8181'],['Content-Type','application/json']],'json',PEI('refresh_token',IP));
+  const s6=[hop('fc','zc',fcReq,{lb:'GET '+PATH,net:'loc',x:'Der Fach-Client fordert dieselbe Ressource an.'}),
+    note('zc','DPoP Proof, altes Access Token',{x:'Der Client nutzt das gespeicherte Access Token. Es ist abgelaufen, etwa weil die lokale Uhr nachgeht; die Zeitbasis ist der Date-Header des Servers (A_30230).'})];
+  s6.push(...up(zcReq(AT0,DPX),{lb:'GET '+PATH,x:'Request wie im Ablauf Ressourcenzugriff, aber mit abgelaufenem Access Token.'},'pep'));
+  s6.push(note('pep','exp überschritten → 401',{chk:['Signatur gültig, aber exp liegt in der Vergangenheit: ungültiges Token, 401 (A_25668-02)','eigene 401 oder 403 des PEP bekommen zeta-error-origin: pep (A_29850-01)','keine Weiterleitung an den Resource Server (A_25445)']}));
+  s6.push(...down(e401,{lb:'401 · invalid_token',x:'401 mit WWW-Authenticate nach RFC 9449, Body nach zeta-error.yaml und zeta-error-origin: pep.',alt:['403 access_denied mit zeta-error-origin: pep: endgültige Ablehnung, z. B. htu falsch (A_29676-01, A_30809).','401 insufficient_user_authentication mit acr_values: Step-up (A_28525-03, A_29860).','400 ohne zeta-error-origin: PoPP-Header fehlt (A_26477-01).']},'pep',30));
+  s6.push(note('zc','zeta-error-origin: pep → Refresh',{x:'Mit zeta-error-origin: pep behandelt der Client den Fehler selbst (A_29852): bei invalid_token einmal Token-Refresh, dann Wiederholung; scheitert sie erneut, Abbruch (5.4.6.1). Ohne den Header ginge die 401 unverändert an den Fach-Client (A_29853).'}));
+  s6.push(note('zc','DPoP Proof und Assertion ohne Nonce',{sp:'(01)–(02)',ky:kyD,x:'Beim Refresh gibt es keine Nonce: Replay-Schutz über die Einmalverwendung des Refresh Token und das iat-Fenster. Die Client Assertion trägt kein client_statement.'}));
+  s6.push(...viaAS(ref,{sp:'(03)',lb:'POST /auth/token (refresh)',net:'pub',x:'grant_type refresh_token mit dem bisherigen Refresh Token, Client Assertion und DPoP Proof desselben DPoP-Schlüssels.'},[
+    note('as','Assertion, DPoP, Refresh Token',{sp:'(04)',chk:['Client Assertion und DPoP Proof wie beim Token Exchange (A_25659-02, A_28963)','Refresh Token gültig, gehört zu client_id und DPoP-Schlüssel, Session aktiv (A_29848)','die Policy Engine erst nach dieser Prüfung fragen (A_29844)']}),
+    hop('as','pe',peRef,{sp:'(05)–(06)',lb:'POST /v1/data/authz',net:'pod',x:'Erneute Policy-Prüfung mit grant_type refresh_token und previous_ip_address; so wirken z. B. Netzwechsel oder neue Sperrlisten auch ohne neue Anmeldung.'}),
+    hop('pe','as',peRes(92),{sp:'(07)',lb:'200 · allow',net:'pod',resp:1,x:'allow true.',alt:['allow false allein wegen acr oder Alter der Authentisierung: 403 insufficient_acr (T15), sonst 403 access_denied (T16).']}),
+    note('as','Refresh Token Rotation',{sp:'(08)',x:'Das alte Refresh Token gilt als verwendet, sobald das neue Token-Set ausgestellt ist (A_25662-01). Kommt es später noch einmal, ist das ein Diebstahl-Indikator: Session terminieren und ihre Access Tokens widerrufen (T10, A_30734).'})],
+    refr,{sp:'(09)',lb:'200 · neue Tokens',x:'Neues Access Token und neues Refresh Token; dieselbe sid.',alt:['400 invalid_grant (T09–T12): Refresh Token nicht nutzbar, neu authentisieren per Token Exchange.','401 invalid_client oder 400 invalid_dpop_proof.']},35));
+  s6.push(...rsTrip(zcReq(AT2,DPY),{lb:'GET '+PATH,x:'Wiederholung mit dem neuen Access Token und einem neuen DPoP Proof (neue jti, ath passend zum neuen Token).'},pepChk(''),rsRes(36),{lb:'200 OK'},36));
+  s6.push(hop('zc','fc',rsRes(36),{lb:'200 OK',net:'loc',resp:1,x:'Der Fach-Client bekommt die Ressource; vom Refresh merkt er nichts.'}));
+  F.push({id:'refresh',name:'Token abgelaufen',kap:'5.4.6.2 und 5.3.1.6.4',abb:'Abb-ZETA-Token-Request-mit-Refresh-Token',afo:'A_29852, A_29377-01',pre:'Voraussetzung: Das Refresh Token der Session ist noch gültig'+as_+'.',steps:s6});
+
+  // 7 Abmelden
+  n=0;
+  const DP3=dp('POST',ISS+'/revoke',T+50,{},61),CA3=ca(T+50,null,62);
+  const rev=msg('POST /auth/revoke HTTP/1.1',[['Host',HOST],['Content-Type','application/x-www-form-urlencoded'],['DPoP',DP3]],'form',[['token',RT2],['token_type_hint','refresh_token'],['client_assertion_type','urn:ietf:params:oauth:client-assertion-type:jwt-bearer'],['client_assertion',CA3]]);
+  const revr=msg('HTTP/1.1 200 OK',[['Cache-Control','no-store'],['Date',date(50)],['Content-Length','0']]);
+  F.push({id:'abmelden',name:'Abmelden',kap:'5.3.5',abb:'Abb-ZETA-Token-Revocation',afo:'A_30001-01',pre:'Voraussetzung: angemeldete Session mit Refresh Token und DPoP-Schlüssel'+as_+'.',steps:[
+    note('zc','Nutzer meldet sich ab',{sp:'(01)',x:'Der Nutzer meldet sich im Primärsystem ab. Der ZETA Client muss das Refresh Token serverseitig widerrufen (A_30002).'}),
+    note('zc','DPoP Proof und Assertion',{sp:'(02)–(03)',ky:kyD,x:'DPoP Proof für POST '+ISS+'/revoke ohne Nonce; Client Assertion ohne Evidence (A_25767, A_30230).'}),
+    ...viaAS(rev,{sp:'(04)',lb:'POST /auth/revoke',net:'pub',x:'Widerruf nach RFC 7009: das Refresh Token mit token_type_hint, dazu Client Assertion und DPoP Proof.'},[
+      note('as','Client prüfen, Session beenden',{sp:'(05)–(08)',chk:['Client Assertion und DPoP Proof prüfen (A_29997-01)','eigenes Refresh Token: alle Refresh Token der Session widerrufen und die Session terminieren (A_29998-01)','Widerruf der Access Tokens der Session auslösen (A_30734)','revisionssicher protokollieren (A_29857)']}),
+      hop('as','pep',null,{lb:'Sperre sid (intern)',sig:1,net:'pod',x:'Jede Instanz des PEP lehnt Access Tokens dieser sid spätestens nach 60 Sekunden mit 401 invalid_token und zeta-error-origin: pep ab, auch neu gestartete Instanzen (A_30734). Den Weg dorthin legt der Hersteller fest.',ct:'Wirkung',code:`sid ${SID}\n→ jedes Access Token mit dieser sid: 401 invalid_token\n   bis zum Ablauf der längsten zulässigen Gültigkeit`})],
+      revr,{sp:'(09)',lb:'200 OK',x:'200, gleich ob das Token gültig war; so lassen sich keine Tokens ausprobieren (A_29999-01).',alt:['400 invalid_dpop_proof (11).','401 invalid_client (12), 400 zulässig.']},50),
+    note('zc','Lokal aufräumen',{sp:'(13)–(14)',ky:[['PrK.DPoP.Sig','gelöscht'],['PrK.Client.Sig','bleibt; die Registrierung besteht weiter']],x:'Refresh Token, Access Token und DPoP-Schlüssel löschen (A_30002), dann die Abmeldung melden. Bei 429 oder 5xx höchstens eine Wiederholung (A_30510).'})]});
+
+
+  // Gemeinsame Werte der App-Abläufe (Versicherte, Android)
+  const KV='X110411675',IKK='109500969',VOID='1.2.276.0.76.4.49',VN='Erika Mustermann';
+  const APH='app.beispiel-software.de',RUO='https://'+APH+'/cb/epa/oidc',RUA='https://'+APH+'/cb/epa/app';
+  const PIDA='beispiel-epa-app-android',PVA='3.1.0',CLA='zeta-client-android-7k2m9q',CLN='zeta-client-android-anon-3hx5vd';
+  const JWKA={kty:'EC',crv:'P-256',x:rnd(201,43),y:rnd(202,43)},JWKDA={kty:'EC',crv:'P-256',x:rnd(203,43),y:rnd(204,43)};
+  const JWKN={kty:'EC',crv:'P-256',x:rnd(270,43),y:rnd(271,43)},JWKDN={kty:'EC',crv:'P-256',x:rnd(268,43),y:rnd(269,43)};
+  const JKTDA=rnd(206,43),AKJ=rnd(207,43),SIDA='8c1d2e3f-4a5b-4c6d-9e7f-0a1b2c3d4e5f';
+  const N3='Qm7cV2xK9pLr4TfZ8yHs1w',N4='Lp3nW8qR2vXk6TbY0mHc5A',N5='Ht6vB1nM4qZx8RcK2pWs7d';
+  const IDPI='https://idp.beispiel-kasse.de',IDPH='idp.beispiel-kasse.de',FMI='https://fedmaster.example.de';
+  const CMR=ISS+'/zeta/',NSR=R+'notification-service/',EMAIL='e.mustermann@example.org';
+  const AID={manufacturer:'Google',model:'Pixel 8 Pro',sdk_int:35,security_patch:'2026-11-05',key_attestation_verified:true,app_package_names:['de.beispiel.epa'],app_signing_cert_digests:[hexs(209,64)],attested_os_version:150000,attested_os_patch_level:202611,verified_boot_state:'Verified',device_locked:true};
+  const dpA=(htm,htu,iat,x,sd,jwk)=>jwt('DPoP Proof (Header DPoP)',{typ:'dpop+jwt',alg:'ES256',jwk:jwk||JWKDA},{jti:uuid(sd),htm,htu,iat,...x},sd);
+  const caA=(iat,cs,sd)=>jwt('Client Assertion',{typ:'JWT',alg:'ES256',jwk:JWKA},{iss:CLA,sub:CLA,aud:[TEP],exp:iat+60,iat,jti:uuid(sd),...(cs?{client_statement:cs}:{})},sd);
+  const atA=(aud,sc,iat,sd,name,life)=>jwt(name,ATH,{iss:ISS,exp:iat+(life||300),aud:[aud],sub:KV,profession_oid:VOID,common_name:VN,organization_name:IKK,client_id:CLA,ip_address:IP,product_id:PIDA,product_version:PVA,platform:'android',acr:'gematik-ehealth-loa-high',iat,jti:uuid(sd),sid:SIDA,scope:sc,ver:2,cnf:{jkt:JKTDA}},sd);
+  const form=(path,dpf,b)=>msg(`POST ${path} HTTP/1.1`,[['Host',HOST],['Content-Type','application/x-www-form-urlencoded'],['Accept','application/json'],dpf&&['DPoP',dpf]],'form',b);
+  const ok=(s,b,st)=>msg(st||'HTTP/1.1 200 OK',[['Content-Type','application/json'],['Cache-Control','no-store'],['Date',date(s)]],'json',b);
+  const CAT=['client_assertion_type','urn:ietf:params:oauth:client-assertion-type:jwt-bearer'];
+  const PEIX=(cid,crd,ui,gt,amr,acr,sc,res)=>msg('POST /v1/data/authz HTTP/1.1',[['Host','policy-engine:8181'],['Content-Type','application/json']],'json',{input:{version:'1.1',client_registration_data:crd,user_info:ui,delegation_context:null,authorization_request:{scopes:[sc||'fachdienst'],resource:res||R,ip_address:IP,previous_ip_address:null,grant_type:gt,...(amr?{amr}:{}),acr}}});
+  const CRDA=(cid,ts)=>({client_id:cid,product_id:PIDA,product_version:PVA,platform:'android',posture_type:'android',registration_timestamp:ts,attestation_timestamp:T+122,device_info:{os:'Android',os_version:'15'},attestation_result:{android:AID}});
+  const viaPEP=(r,ri,chk,to,fx,mid,s,si,t)=>{
+    const a=up(r,ri,'pep');a.push(chk);
+    a.push(hop('pep',to,asl?plus(r,'Forwarded',fw2):plus(plus(r,'Forwarded',fw1),'Forwarded',fw2),{lb:ri.lb,x:fx,net:'pod',mk:{Forwarded:asl?'+':'~'},op:asl?X.opFwd:''}));
+    a.push(...mid);
+    a.push(hop(to,'pep',s,{...si,net:'pod',resp:1}));
+    return a.concat(down(s,{lb:si.lb,x:'Der PEP reicht die Antwort zurück.'},'pep',t));
+  };
+  const pepCM=sc=>note('pep','Token, DPoP, Scope prüfen',{x:'Die Routen der Client-Management-API gibt es nur über den PEP (A_30721-01).',chk:[asl&&'ZETA/ASL terminieren und den inneren Request entschlüsseln','Access Token: Signatur, exp, iss, aud = '+CMR+' zeichengenau (A_30714, A_30723)','Scope der Route: '+sc+' (A_30724, 5.5.15)','DPoP Proof mit ath, htu und Replay-Schutz (A_30003-01)'].filter(Boolean)});
+  const pepNS=sc=>note('pep','Token, DPoP, Scope prüfen',{chk:[asl&&'ZETA/ASL auch für den Notification Service terminieren (A_29979-01 Nr. 6)','Access Token mit aud = '+NSR+' zeichengenau; ein Token für Hauptressource oder Client Management: 401 (A_29979-01 Nr. 4)','Scope '+sc+' für Pfad und Methode; fehlt er: 401 insufficient_scope mit zeta-error-origin: pep (Nr. 5)','DPoP Proof mit ath und Replay-Schutz'].filter(Boolean)});
+
+  // 8 Registrierung App
+  n=0;
+  const chain=['MIIBvTCCAWOgAwIBAgIRAMkupyXp4HJVP1mYvkqFi2kwCgYIKoZIzj0EAwIw…','MIICxjCCAa6gAwIBAgIRAMSm9hh8kJ1iCCBMBvjvJYYwDQYJKoZIhvcNAQEL…','MIICiTCCAXGgAwIBAgIRAKhivWGMHAEEQA49XgGb5XMwDQYJKoZIhvcNAQEL…'];
+  const DCRA={attestation_type:'android',client_name:'ePA-App (Pixel 8)',token_endpoint_auth_method:'private_key_jwt',grant_types:['authorization_code','urn:ietf:params:oauth:grant-type:token-exchange','refresh_token'],redirect_uris:[RUO,RUA],jwks:{keys:[JWKA]},platform:'android',product_id:PIDA,product_version:PVA,android_key_attestation_certificate_chain:chain,nonce:N3,signed_hash_puk_client_sig:rnd(208,86)};
+  const DCRAR={client_id:CLA,client_id_issued_at:T+102,status:'pending_user_binding',client_name:DCRA.client_name,token_endpoint_auth_method:'private_key_jwt',grant_types:DCRA.grant_types,redirect_uris:DCRA.redirect_uris,attestation_type:'android',platform:'android',ak_jkt:AKJ,binding_status:'pinned'};
+  const regA=msg('POST /auth/register HTTP/1.1',[['Host',HOST],['Content-Type','application/json'],['Accept','application/json']],'json',DCRA);
+  F.push({id:'registrierung-app',grp:'m',dev:'app',name:'Registrierung App',kap:'5.3.2.1 und 5.3.2.2',abb:'Abb-ZETA-DCR-für-mobile-Clients',afo:'A_29658-01, A_30371, A_30628, A_30709',pre:'Voraussetzung: Die App ist auf einem Android-Gerät installiert, die Discovery ist erledigt'+as_+'. Bei Apple steht statt der Zertifikatskette ein App-Attest-Objekt im Request (apple_attestation_object, A_30627).',steps:[
+    note('zc','Schlüssel im TEE erzeugen',{x:'Beim ersten Start erzeugt der ZETA Client im Android Keystore (TEE oder StrongBox) den Client Instance Key und danach einen Attestation Key. Als AttestationChallenge übergibt er SHA-256(PuK.Client.Sig); die Hardware schreibt sie unveränderlich in das Attestierungszertifikat (5.3.2.1.1). Die Kette bis zur Google Root CA belegt so, dass der Client-Schlüssel in dieser Hardware liegt.',ky:[['PrK.Client.Sig','im TEE erzeugt, nicht exportierbar'],['PrK.AK.Sig','im TEE erzeugt; Zertifikat mit attestationChallenge = SHA-256(PuK.Client.Sig)']],ct:'Ergebnis',code:'PuK.Client.Sig  '+J(JWKA)+'\nPrK.Client.Sig  bleibt im TEE (Alias_Client_Sig)\nPrK.AK.Sig      bleibt im TEE (Alias_AK)\nKette           C.AK.Sig → Zwischenzertifikat → Google Hardware Attestation Root'}),
+    ...viaAS(nonceReq,{lb:'GET /auth/nonce',net:'pub',x:'Die Nonce bindet den Besitznachweis an diese Registrierung (A_30191).'},[],nonceRes(N3,101),{lb:'200 · Nonce (text/plain)',x:'Klartext, no-store, höchstens 300 Sekunden gültig (A_28144-01).',op:NOP},101),
+    note('zc','Besitznachweis signieren',{x:'signed_hash_puk_client_sig ist die Signatur über SHA-256(PuK.Client.Sig ‖ nonce). Die Nonce geht nur hier ein; die attestationChallenge im Zertifikat bleibt SHA-256(PuK.Client.Sig).',ky:[['PrK.Client.Sig','signiert den Besitznachweis im TEE']]}),
+    ...viaAS(regA,{lb:'POST /auth/register',net:'pub',x:'Android-Zweig des DCR-Requests (dcr-request.yaml) mit der Kette der Key Attestation und zwei redirect_uris: …/oidc für den Rücksprung vom IDP, …/app für den Code des ZETA Guard. grant_types Form (1) heißt identitätsgebunden; jwt-bearer ist damit ausgeschlossen (A_30364). Ein play_integrity_token kann ergänzend mitkommen.'},[
+      note('as','Nonce, Kette, App-Identität, Pinning',{x:'Die Policy Engine fragt der AuthS erst beim Token Request.',ky:[['PrK.Client.Sig','Besitznachweis mit PuK.Client.Sig aus jwks geprüft'],['PrK.AK.Sig','Kette bis zur Google Root CA geprüft; Thumbprint als ak_jkt gepinnt']],chk:['Nonce prüfen und verbrauchen, vor allen weiteren Prüfungen (A_30515)','signed_hash_puk_client_sig mit PuK.Client.Sig über SHA-256(PuK.Client.Sig ‖ nonce) (A_30192)','Kette gegen die Google Root CA; nur das Blatt-Zertifikat trägt die KeyDescription (A_30628)','attestationChallenge = SHA-256(PuK.Client.Sig); attestationApplicationId (Paketname, Signatur-Digest) passt zur product_id, sonst invalid_attestation','product_id und redirect_uris gegen die Client-Registry des Provisioning Image (A_30371)','attestation_type, platform, product_id und ak_jkt pinnen; Status pending_user_binding wegen authorization_code (A_30709)']})],
+      ok(102,DCRAR,'HTTP/1.1 201 Created'),{lb:'201 · client_id',x:'Registrierung ohne Nutzerbindung. Bis die E-Mail-Adresse gebunden ist, erhält sie nur ein E-Mail-Binding-Token und erscheint nicht in der Clientübersicht (A_30709, A_30714).',alt:['400 invalid_attestation: Kette ungültig oder App-Identität passt nicht.','400: redirect_uris nicht in der Client-Registry (A_30371) oder jwt-bearer zusammen mit authorization_code (invalid_client_metadata).','429 mit Retry-After (A_26668-03).']},102)]});
+
+  // 9 Anmeldung mit IDP
+  n=0;
+  const CVA=rnd(211,43),CCA=rnd(212,43),SA=rnd(213,22),CVS=rnd(214,43),CCS=rnd(215,43),SS=rnd(216,22),NO=rnd(217,22);
+  const RQA='urn:ietf:params:oauth:request_uri:'+rnd(218,27),RQI='urn:ietf:params:oauth:request_uri:'+rnd(219,27),ACI=rnd(220,32),ACA=rnd(221,32);
+  const fcReqA=msg('GET /api/v1/dokumente HTTP/1.1',[['Host',HOST],['Accept','application/json']]);
+  const par=form('/auth/par',null,[CAT,['client_assertion',caA(T+110,null,222)],['client_id',CLA],['response_type','code'],['redirect_uri',RUA],['oidc_redirect_uri',RUO],['idp_iss',IDPI],['scope','fachdienst'],['resource',R],['state',SA],['code_challenge',CCA],['code_challenge_method','S256']]);
+  const authz=msg(`GET /auth/authorize?client_id=${CLA}&request_uri=${encodeURIComponent(RQA)} HTTP/1.1`,[['Host',HOST]]);
+  const IFK={kty:'EC',crv:'P-256',kid:'idp-fed-1',use:'sig',x:rnd(230,43),y:rnd(231,43)};
+  const ESI=jwt('Entity Statement des IDP',{typ:'entity-statement+jwt',alg:'ES256',kid:'idp-fed-1'},{iss:IDPI,sub:IDPI,iat:T-3600,exp:T+82800,jwks:{keys:[IFK]},authority_hints:[FMI],metadata:{openid_provider:{issuer:IDPI,pushed_authorization_request_endpoint:IDPI+'/par',authorization_endpoint:IDPI+'/auth',token_endpoint:IDPI+'/token',signed_jwks_uri:IDPI+'/jws.json',acr_values_supported:['gematik-ehealth-loa-substantial','gematik-ehealth-loa-high'],token_endpoint_auth_methods_supported:['self_signed_tls_client_auth'],require_pushed_authorization_requests:true}}},232,'IDP-Schlüssel');
+  const FMS=jwt('Statement des Federation Master zum IDP',{typ:'entity-statement+jwt',alg:'ES256',kid:'fedmaster-1'},{iss:FMI,sub:IDPI,iat:T-3600,exp:T+82800,jwks:{keys:[IFK]}},233,'PrK.TI-FedMaster.Sig');
+  const ES=(s,b)=>msg('HTTP/1.1 200 OK',[['Content-Type','application/entity-statement+jwt'],['Date',date(s)]],'text',b);
+  const ipar=msg('POST /par HTTP/1.1',[['Host',IDPH],['Content-Type','application/x-www-form-urlencoded']],'form',[['client_id',ISS],['redirect_uri',RUO],['response_type','code'],['code_challenge',CCS],['code_challenge_method','S256'],['scope','openid urn:telematik:versicherter'],['claims',J({id_token:{'urn:telematik:claims:id':{essential:true},'urn:telematik:claims:profession':{essential:true},'urn:telematik:claims:organization':{essential:true},'urn:telematik:claims:display_name':null}})],['acr_values','gematik-ehealth-loa-high'],['nonce',NO],['state',SS]]);
+  const r302=(s,l)=>msg('HTTP/1.1 302 Found',[['Location',l],['Cache-Control','no-store'],['Date',date(s)],['Content-Length','0']]);
+  const ia=msg(`GET /auth?client_id=${encodeURIComponent(ISS)}&request_uri=${encodeURIComponent(RQI)} HTTP/1.1`,[['Host',IDPH]]);
+  const red=msg(`GET /auth/oidc/redirect?code=${ACI}&state=${SS} HTTP/1.1`,[['Host',HOST]]);
+  const itq=msg('POST /token HTTP/1.1',[['Host',IDPH],['Content-Type','application/x-www-form-urlencoded']],'form',[['grant_type','authorization_code'],['code',ACI],['code_verifier',CVS],['client_id',ISS],['redirect_uri',RUO]]);
+  const IDTP={iss:IDPI,sub:rnd(240,43),aud:ISS,iat:T+120,exp:T+420,auth_time:T+118,nonce:NO,acr:'gematik-ehealth-loa-high',amr:['urn:telematik:auth:eGK'],'urn:telematik:claims:id':KV,'urn:telematik:claims:profession':VOID,'urn:telematik:claims:organization':IKK,'urn:telematik:claims:display_name':VN};
+  const JWE=b64u(J({alg:'ECDH-ES',enc:'A256GCM',cty:'JWT',kid:'zg-idt-enc-1',epk:{kty:'EC',crv:'P-256',x:rnd(241,43),y:rnd(242,43)}}))+'..'+rnd(243,16)+'.'+rnd(244,520)+'.'+rnd(245,22);
+  const DP4=dpA('POST',TEP,T+123,{nonce:N4},250);
+  const CSA={sub:CLA,platform:'android',posture_type:'android',posture:{product_id:PIDA,product_version:PVA,build:{version:{sdk_int:35,security_patch:'2026-11-05'},manufacturer:'Google',product:'husky',model:'Pixel 8 Pro',board:'husky'},nonce:N4,signed_client_data_hash:rnd(251,86)},attestation_timestamp:T+122};
+  const tokA=form('/auth/token',DP4,[['grant_type','authorization_code'],['code',ACA],['code_verifier',CVA],['client_id',CLA],['redirect_uri',RUA],['resource',R],['scope','fachdienst'],CAT,['client_assertion',caA(T+123,CSA,252)]]);
+  const EBT=atA(CMR,'zeta:email-binding zeta:email-verify',T+125,253,'E-Mail-Binding-Token',900);
+  const UIA={identifier:KV,professionOID:VOID,commonName:VN,organizationName:IKK};
+  F.push({id:'anmeldung-idp',grp:'m',dev:'app',name:'Anmeldung mit IDP',kap:'5.3.2.5',abb:'Abb-ZETA-OIDC-Authentifizierung-mobiler-Clients',afo:'A_29660-01, A_29671-01, A_29672-01, A_30713, A_30714',pre:'Voraussetzung: Die App ist registriert (Ablauf 8, Status pending_user_binding)'+as_+'. Der Nutzer hat seinen sektoralen IDP gewählt. Gezeigt ist die Erstnutzung: Für die KVNR ist an diesem ZETA Guard noch keine E-Mail-Adresse gebunden.',steps:[
+    hop('fc','zc',fcReqA,{sp:'(A)',lb:'GET /api/v1/dokumente + idp_iss',net:'loc',x:'Der Fach-Client übergibt den fachlichen Request und den gewählten IDP (idp_iss). Es gibt noch kein Token, also startet der ZETA Client die OIDC-Authentisierung.',ct:'Zusätzlich übergeben',code:'idp_iss = '+IDPI}),
+    note('zc','PKCE und state erzeugen',{x:'code_challenge_app = BASE64URL(SHA-256(code_verifier_app)), dazu state_app.',ct:'Werte',code:`code_verifier_app   ${CVA}\ncode_challenge_app  ${CCA}\nstate_app           ${SA}`}),
+    ...viaAS(par,{lb:'POST /auth/par',net:'pub',x:'Äußerer PAR nach RFC 9126 mit Client Assertion (private_key_jwt); der Ablauf nennt hier keinen DPoP Proof. redirect_uri ist die app_redirect_uri, oidc_redirect_uri die Rücksprungadresse vom IDP.'},[
+      note('as','Request prüfen und speichern',{ky:[['PrK.Client.Sig','Client Assertion mit dem registrierten PuK.Client.Sig geprüft']],chk:['Client Assertion mit dem registrierten Schlüssel','redirect_uri und oidc_redirect_uri exakt unter den registrierten redirect_uris, sonst invalid_request (A_30629)','idp_iss ist ein IDP der TI-Föderation','request_uri_app erzeugen, 60 Sekunden gültig']})],
+      ok(111,{request_uri:RQA,expires_in:60},'HTTP/1.1 201 Created'),{lb:'201 · request_uri',x:'Die request_uri verweist auf den gespeicherten Request; sie gilt einmal und 60 Sekunden.',alt:['400 invalid_request: redirect_uri nicht registriert, idp_iss unbekannt oder Parameter fehlt.']},111),
+    ...viaAS(authz,{lb:'GET /auth/authorize',net:'pub',x:'Der ZETA Client ruft den Authorization-Endpunkt mit client_id und request_uri auf.'},[
+      note('as','PKCE, state und nonce für den IDP',{x:'Gegenüber dem IDP ist der AuthS Relying Party und erzeugt eigene Werte: code_verifier_as, code_challenge_as, state_as und nonce.'}),
+      hop('as','idp',msg('GET /.well-known/openid-federation HTTP/1.1',[['Host',IDPH],['Accept','application/entity-statement+jwt']]),{lb:'GET /.well-known/openid-federation',net:'ti',x:'Nur wenn der IDP noch unbekannt ist: Entity Configuration des IDP laden.'}),
+      hop('idp','as',ES(112,ESI),{lb:'200 · Entity Statement des IDP',net:'ti',resp:1,x:'Selbst signiert mit dem Föderationsschlüssel des IDP; enthält Endpunkte und authority_hints.'}),
+      hop('as','fm',msg(`GET /federation/fetch?sub=${encodeURIComponent(IDPI)} HTTP/1.1`,[['Host','fedmaster.example.de'],['Accept','application/entity-statement+jwt']]),{lb:'GET /federation/fetch?sub=<IDP>',net:'ti',x:'Der Federation Master bestätigt den IDP und dessen Schlüssel.'}),
+      hop('fm','as',ES(112,FMS),{lb:'200 · Statement des Federation Master',net:'ti',resp:1,x:'Signiert mit PrK.TI-FedMaster.Sig. Den öffentlichen Schlüssel des Federation Master hat der ZETA Guard hinterlegt (Tab-Gematik-Keys).'}),
+      note('as','Trust Chain prüfen',{x:'Danach kennt der AuthS PAR-, Authorization- und Token-Endpunkt des IDP.',ky:[['PrK.TI-FedMaster.Sig','Statement des Federation Master geprüft'],['IDP-Schlüssel','Entity Configuration des IDP gegen den bestätigten Schlüssel geprüft']]}),
+      hop('as','idp',ipar,{lb:'POST /par (mTLS)',net:'ti',mtls:1,ky:[['PrK.AuthS.RP-mTLS','authentisiert den AuthS im TLS-Handshake (self_signed_tls_client_auth)'],['PrK.AuthS.FedSig','signiert die Entity Configuration, falls der IDP den Fachdienst erst registriert']],x:'Innerer PAR beim IDP. redirect_uri ist die oidc_redirect_uri der App; sie muss im Entity Statement des Fachdienstes stehen. Kennt der IDP den Fachdienst noch nicht, lädt er dessen Entity Statement (signiert mit PrK.AuthS.FedSig) und registriert ihn automatisch.'}),
+      hop('idp','as',ok(113,{request_uri:RQI,expires_in:90},'HTTP/1.1 201 Created'),{lb:'201 · request_uri',net:'ti',resp:1,x:'request_uri des IDP, höchstens 90 Sekunden gültig.'})],
+      r302(113,`${IDPI}/auth?client_id=${encodeURIComponent(ISS)}&request_uri=${encodeURIComponent(RQI)}`),{lb:'302 · zum IDP',x:'Weiterleitung auf den Authorization-Endpunkt des IDP mit client_id und request_uri.'},113),
+    hop('zc','am',null,{sp:'(B)',lb:'App-Link zum Authenticator',net:'app',nm:'Der ZETA Client öffnet das Authenticator-Modul des IDP per App- bzw. Universal-Link.',ct:'Link',code:`${IDPI}/auth?client_id=${ISS}&request_uri=${RQI}`}),
+    hop('am','idp',ia,{lb:'GET /auth',net:'ti',x:'Authentication Request mit Bezug auf den inneren PAR. Der weitere Dialog zwischen Authenticator und IDP ist proprietär (gemSpec_IDP_Sek).'}),
+    note('am','Nutzer authentisiert sich',{x:'Der Versicherte authentisiert sich, z. B. mit eGK und PIN oder eID, und gibt die Claims frei. Für ZETA gelten beim ZETA Client nur Start und Rücksprung (A_29671-01).'}),
+    hop('idp','am',r302(117,`${RUO}?code=${ACI}&state=${SS}`),{lb:'302 · Code an oidc_redirect_uri',net:'ti',resp:1,x:'AUTH_CODE_IDP, höchstens 90 Sekunden gültig, mit state_as.'}),
+    hop('am','zc',null,{lb:'App-Link mit Code',net:'app',resp:1,nm:'Die oidc_redirect_uri ist ein claimed HTTPS Link der App; das Betriebssystem stellt ihn nur dieser App zu.',ct:'Link',code:`${RUO}?code=${ACI}&state=${SS}`}),
+    note('zc','Pfad …/oidc → redirection_endpoint',{sp:'(C)',x:'Am Pfad der redirect_uri erkennt der ZETA Client den Ziel-Endpunkt: …/oidc geht an den redirection_endpoint des AuthS, …/app an den Token-Endpunkt.'}),
+    ...viaAS(red,{lb:'GET /auth/oidc/redirect',net:'pub',x:'Der ZETA Client übergibt Code und state_as an den redirection_endpoint aus den AS-Metadaten.'},[
+      hop('as','idp',itq,{lb:'POST /token (mTLS)',net:'ti',mtls:1,ky:[['PrK.AuthS.RP-mTLS','mTLS-Client-Authentisierung beim IDP']],x:'Der AuthS löst den Code mit code_verifier_as beim IDP ein.'}),
+      hop('idp','as',ok(119,{id_token:JWE,access_token:rnd(246,43),token_type:'Bearer',expires_in:300}),{lb:'200 · ID Token (JWE)',net:'ti',resp:1,ky:[['PrK.AuthS.IDT-Enc','das ID Token ist an PuK.AuthS.IDT-Enc verschlüsselt (ECDH-ES, A256GCM)'],['IDP-Schlüssel','signiert das innere ID Token (ES256)']],x:'Das ID Token kommt verschlüsselt; der Inhalt ist ein vom IDP signiertes JWT.'}),
+      note('as','ID Token entschlüsseln und prüfen',{ky:[['PrK.AuthS.IDT-Enc','entschlüsselt das ID Token'],['IDP-Schlüssel','Signatur geprüft (Schlüssel aus der Trust Chain)']],chk:['iss = IDP, aud = client_id des AuthS, nonce aus dem inneren PAR, exp','KVNR, acr, amr und auth_time übernehmen (A_29994-01)'],ct:'ID Token nach dem Entschlüsseln (Payload)',code:JP(IDTP)}),
+      note('as','AUTH_CODE_AS erzeugen',{x:'Eigener, kurzlebiger Code des ZETA Guard für die App.'})],
+      r302(121,`${RUA}?code=${ACA}&state=${SA}`),{lb:'302 · Code an app_redirect_uri',x:'Der Code des ZETA Guard geht an die app_redirect_uri; der Client prüft state_app.'},121),
+    note('zc','DPoP-Schlüssel erzeugen',{x:'DPoP-Schlüsselpaar für die Session.',ky:[['PrK.DPoP.Sig','neu erzeugt für die Session']]}),
+    ...viaAS(nonceReq,{lb:'GET /auth/nonce',net:'pub',x:'Eine Nonce für client_statement und DPoP Proof.'},[],nonceRes(N4,122),{lb:'200 · Nonce (text/plain)',x:'Klartext, no-store.'},122),
+    note('zc','Posture, Proof und Assertion',{x:'clientDataHash = SHA-256(jkt(PuK.Client.Sig) ‖ nonce) signiert der Attestation Key im TEE (Abb-ZETA-Client-Statement-mit-Android-Attestation). Posture im Klartext; ihre Integrität sichert die Signatur der Client Assertion.',ky:[['PrK.AK.Sig','signiert clientDataHash (signed_client_data_hash)'],...kyD],ct:'client_statement (posture-android.yaml)',code:JP(CSA)}),
+    ...viaAS(tokA,{lb:'POST /auth/token (Code)',net:'pub',x:'Token Request mit AUTH_CODE_AS, code_verifier_app, Client Assertion und DPoP Proof. Genau ein resource (A_30723).'},[
+      note('as','Code, PKCE, DPoP, Assertion, Posture',{ky:[['PrK.AK.Sig','signed_client_data_hash mit dem gepinnten PuK.AK.Sig geprüft']],chk:['Nonce prüfen und verbrauchen (A_30515)','code_verifier_app gegen code_challenge_app (S256)','DPoP Proof und Client Assertion mit dem registrierten PuK.Client.Sig','signed_client_data_hash gegen den gepinnten Attestation Key (ak_jkt)']}),
+      hop('as','pe',PEIX(CLA,CRDA(CLA,T+102),UIA,'authorization_code',['urn:telematik:auth:eGK'],'gematik-ehealth-loa-high'),{lb:'POST /v1/data/authz',net:'pod',x:'Policy Engine Input mit dem Nutzer aus dem ID Token; amr und acr übernimmt der AuthS vom IDP (A_29994-01).'}),
+      hop('pe','as',peRes(93),{lb:'200 · allow',net:'pod',resp:1,x:'allow true.',alt:['allow false wegen des Niveaus: 403 insufficient_acr; der Client durchläuft einmal den acr-Flow (A_30810).']}),
+      note('as','Bindungsstatus: pending_user_binding',{x:'Für die KVNR ist noch keine E-Mail-Adresse gebunden. Statt voller Token gibt es ein E-Mail-Binding-Token: DPoP-gebunden, aud = '+CMR+', höchstens 15 Minuten, kein Refresh Token (A_30714).'})],
+      ok(125,{access_token:EBT,token_type:'DPoP',expires_in:900,scope:'zeta:email-binding zeta:email-verify'}),{lb:'200 · E-Mail-Binding-Token',x:'Der Scope zeigt den nächsten Schritt: zeta:email-binding zeta:email-verify bei Erstnutzung.',alt:['Identität gebunden und Client bound: 200 mit Access Token für '+R+', Refresh Token, token_type DPoP.','Folgeregistrierung (Adresse schon gebunden): scope zeta:email-verify; der Code geht sofort an die gespeicherte Adresse.','400 invalid_grant: TI-Identität weicht von der gebundenen ab (A_30713).']},125),
+    note('zc','Weiter mit E-Mail binden',{x:'Der ZETA Client fragt den Nutzer nach seiner E-Mail-Adresse (Ablauf 10).'})]});
+
+  // 10 E-Mail binden
+  n=0;
+  const BEU=ISS+'/zeta/identity/bind-email',ATH1=rnd(260,43);
+  const be=msg('POST /auth/zeta/identity/bind-email HTTP/1.1',[['Host',HOST],['Authorization','DPoP '+EBT],['DPoP',dpA('POST',BEU,T+130,{ath:ATH1},261)],['Content-Type','application/json'],['Accept','application/json']],'json',{email:EMAIL});
+  const bv=msg('POST /auth/zeta/identity/bind-email/verify HTTP/1.1',[['Host',HOST],['Authorization','DPoP '+EBT],['DPoP',dpA('POST',BEU+'/verify',T+190,{ath:ATH1},263)],['Content-Type','application/json']],'json',{verify_type:'email_otp',code:'48319026'});
+  const tx=form('/auth/token',dpA('POST',TEP,T+195,{},264),[['grant_type','urn:ietf:params:oauth:grant-type:token-exchange'],['subject_token',EBT],['subject_token_type','urn:ietf:params:oauth:token-type:access_token'],CAT,['client_assertion',caA(T+195,null,265)]]);
+  const RTA=rnd(267,64),RTA2=rnd(283,64),RTA3=rnd(293,64);
+  const mail=(lb,nm,to,sub,txt)=>({lb,net:'smtp',nm,ct:'E-Mail (vereinfacht)',code:`An:      ${to}\nBetreff: ${sub}\n\n${txt}`});
+  F.push({id:'email-binden',grp:'m',dev:'app',name:'E-Mail binden',kap:'5.5.8',abb:'Abb-ZETA-OIDC-Token-Bezug',afo:'A_30715, A_30717, A_30718, A_30719',pre:'Voraussetzung: E-Mail-Binding-Token aus Ablauf 9 (Erstnutzung)'+as_+'.',steps:[
+    note('zc','Nutzer gibt E-Mail-Adresse ein',{x:'Die Adresse wird als Faktor F1 an die TI-Identität gebunden (Trust On First Use, 4.6.1).'}),
+    ...viaPEP(be,{lb:'POST …/identity/bind-email',x:'Aufruf mit dem E-Mail-Binding-Token über den PEP; der Pfad hängt am issuer.'},pepCM('zeta:email-binding'),'as',X.pepCM,[
+      note('as','Token prüfen, Code erzeugen',{x:'Der AuthS prüft Token und DPoP Proof selbst (A_30722). Er erzeugt einen 8-stelligen Einmalcode, 10 Minuten gültig. Je TI-Identität ist höchstens eine Erstbindungs-Challenge offen; ein neuer Aufruf verwirft die vorige (A_30715, A_30717).'}),
+      hop('as','mail',null,mail('E-Mail N7 · Einmalcode','Der AuthS übergibt die Meldung N7 dem Mail-Versand des Anbieters. Gelingt das nicht: 503 temporarily_unavailable ohne Challenge (A_30717).',EMAIL,'Ihr Bestätigungscode','Ihr Code lautet 4831 9026. Er gilt 10 Minuten.'))],
+      ok(131,{challenge_type:'email_otp',expires_in:600},'HTTP/1.1 202 Accepted'),{lb:'202 · Code versandt',x:'Die Challenge ist offen; der Code gilt 600 Sekunden.',alt:['400 invalid_request: Adresse ungültig.','429 otp_send_limited mit Retry-After: Versandgrenze erreicht (A_30719).','503 temporarily_unavailable: Mail nicht übergebbar (A_30717).']},131),
+    note('mail','Zustellung ins Postfach',{x:'Der Nutzer liest den Code. Erneut senden: POST …/bind-email/resend frühestens nach 60 Sekunden, höchstens 3 Mal je Challenge (A_30717).'}),
+    note('zc','Nutzer gibt den Code ein',{x:'Höchstens 5 Fehlversuche je Challenge.'}),
+    ...viaPEP(bv,{lb:'POST …/bind-email/verify',x:'Bestätigung mit dem Code; Scope zeta:email-verify.'},pepCM('zeta:email-verify'),'as',X.pepCM,[
+      note('as','Code prüfen, F1 binden',{chk:['Code der offenen Challenge (A_30718)','Adresse atomar als F1 binden, übrige Erstbindungs-Challenges der Identität verwerfen (A_30715 Nr. 3)','Registrierung pending_user_binding → bound']}),
+      hop('as','mail',null,mail('E-Mail N1 · Client hinzugefügt','Sicherheitsmeldung N1 an die gebundene Adresse; die übrigen Clients bekommen sie per Push.',EMAIL,'Neuer Client für Ihr Konto','Ein neuer Client wurde hinzugefügt: ePA-App (Pixel 8).'))],
+      msg('HTTP/1.1 204 No Content',[['Cache-Control','no-store'],['Date',date(191)]]),{lb:'204 · bound',x:'F1 ist gebunden, der Client ist bound.',alt:['400 invalid_otp: Code falsch.','400 challenge_expired: abgelaufen oder ersetzt.','429 otp_send_limited: Sperre je Identität nach zu vielen Fehlversuchen.']},191),
+    note('zc','DPoP Proof und Client Assertion',{x:'Derselbe DPoP-Schlüssel wie beim Token Request in Ablauf 9 (A_30718); keine Nonce.',ky:kyD}),
+    ...viaAS(tx,{lb:'POST /auth/token (Token Exchange)',net:'pub',x:'Token Exchange nach RFC 8693: subject_token ist das E-Mail-Binding-Token.'},[
+      note('as','Status bound, Bindung prüfen',{chk:['subject_token: gleiche client_id, Identität und DPoP-Schlüssel','Client Assertion mit PuK.Client.Sig (F2)','Registrierung im Status bound, sonst 400 invalid_grant (A_30718)']}),
+      note('as','Token ausstellen',{x:'Access Token mit aud = '+R+' und Refresh Token, beide an den DPoP-Schlüssel gebunden.'})],
+      ok(196,{access_token:atA(R,'fachdienst',T+196,266,'Access Token'),token_type:'DPoP',expires_in:300,refresh_token:RTA,refresh_expires_in:86400,scope:'fachdienst',issued_token_type:'urn:ietf:params:oauth:token-type:access_token'}),{lb:'200 · volle Token',x:'Damit weiter wie im Ablauf Ressourcenzugriff; zeta-user-info trägt dann die KVNR.',alt:['400 invalid_grant: Registrierung noch nicht bound oder Token abgelaufen; dann Neustart über OIDC.']},196)]});
+
+  // 11 Ohne Nutzer
+  n=0;
+  const CSN={sub:CLN,platform:'android',posture_type:'android',posture:{...CSA.posture,nonce:N5,signed_client_data_hash:rnd(278,86)},attestation_timestamp:T+299};
+  const JBA=jwt('JWT-Bearer Assertion',{typ:'JWT',alg:'ES256',jwk:JWKN},{iss:CLN,sub:CLN,aud:[TEP],nonce:N5,exp:T+360,iat:T+300,jti:uuid(273),client_statement:CSN},273);
+  const jb=form('/auth/token',dpA('POST',TEP,T+300,{nonce:N5},272,JWKDN),[['grant_type','urn:ietf:params:oauth:grant-type:jwt-bearer'],['assertion',JBA],['client_id',CLN],['scope','verzeichnis'],['resource',R]]);
+  const ATN=jwt('Access Token',ATH,{iss:ISS,exp:T+601,aud:[R],sub:CLN,client_id:CLN,ip_address:IP,product_id:PIDA,product_version:PVA,platform:'android',acr:'gematik-ehealth-loa-low',iat:T+301,jti:uuid(274),sid:uuid(275),scope:'verzeichnis',ver:2,cnf:{jkt:rnd(276,43)}},274);
+  F.push({id:'ohne-nutzer',grp:'m',dev:'app',name:'Ohne Nutzer',kap:'5.3.3',abb:'Abb-ZETA-OAuth-Client-Authentifizierung-ohne-Nutzer',afo:'A_29733-01, A_30004, A_30364',pre:'Voraussetzung: identitätslose Registrierung mit grant_types [jwt-bearer, refresh_token] (Form 2, Status registered)'+as_+'. Beispiel: ein Verzeichnisdienst, für den jeder Nutzer berechtigt ist; bewertet wird nur der Client.',steps:[
+    hop('fc','zc',msg('GET /api/v1/verzeichnis?plz=10115 HTTP/1.1',[['Host',HOST],['Accept','application/json']]),{lb:'GET /api/v1/verzeichnis',net:'loc',x:'Fachlicher Request ohne Nutzeranmeldung.'}),
+    note('zc','DPoP-Schlüssel erzeugen',{ky:[['PrK.DPoP.Sig','neu erzeugt für die Session']]}),
+    ...viaAS(nonceReq,{lb:'GET /auth/nonce',net:'pub',x:'Die Nonce geht in Assertion, client_statement und DPoP Proof.'},[],nonceRes(N5,299),{lb:'200 · Nonce (text/plain)',x:'Klartext, no-store.'},299),
+    note('zc','JWT-Bearer Assertion',{x:'Selbst signierte Assertion nach RFC 7523 Abschnitt 2.1: iss = sub = client_id, aud = Token-Endpunkt, nonce und client_statement. Sie authentisiert zugleich den Client.',ky:[['PrK.Client.Sig','signiert die JWT-Bearer Assertion'],['PrK.DPoP.Sig','signiert den DPoP Proof mit Nonce'],['PrK.AK.Sig','signiert clientDataHash im client_statement']]}),
+    ...viaAS(jb,{lb:'POST /auth/token (jwt-bearer)',net:'pub',x:'Kein Authorization Code Flow, keine Nutzerauthentisierung.'},[
+      note('as','Assertion und DPoP prüfen',{chk:['Signatur der Assertion mit PuK.Client.Sig aus der Registrierung; iss, sub, aud, exp, jti, nonce','DPoP Proof mit derselben Nonce','Registrierung identitätslos; für identitätsgebundene ist jwt-bearer ausgeschlossen (A_30364)']}),
+      hop('as','pe',PEIX(CLN,CRDA(CLN,T+250),null,'urn:ietf:params:oauth:grant-type:jwt-bearer',null,'gematik-ehealth-loa-low','verzeichnis'),{lb:'POST /v1/data/authz',net:'pod',x:'Nur Client-Bewertung: keine Nutzer-Claims, acr gematik-ehealth-loa-low, kein amr (A_30004).'}),
+      hop('pe','as',peRes(94),{lb:'200 · allow',net:'pod',resp:1,x:'allow true.'}),
+      note('as','Token ausstellen',{x:'sub = client_id, keine Nutzer-Claims. Die Registrierung wird active (A_30709).'})],
+      ok(301,{access_token:ATN,token_type:'DPoP',expires_in:300,refresh_token:rnd(277,64),refresh_expires_in:86400,scope:'verzeichnis'}),{lb:'200 · Token Response',x:'Access Token ohne Nutzer-Identität, DPoP-gebunden, dazu Refresh Token.',alt:['403 access_denied mit reasons: Die Policy lehnt den Client ab.']},301),
+    note('zc','Weiter wie Ressourcenzugriff',{x:'Der Zugriff läuft wie in Ablauf 5. zeta-user-info entfällt, weil das Token keine Nutzerdaten trägt (A_26589-02).'})]});
+
+  // 12 Clients verwalten
+  n=0;
+  const MT=atA(CMR,'zeta:client-management',T+401,282,'Verwaltungs-Token');
+  const LU=ISS+'/zeta/clients',IOS='zeta-client-ios-d4e5f6',ATH2=rnd(284,43);
+  const CL=[{client_id:CLA,client_name:'ePA-App (Pixel 8)',product_id:PIDA,platform:'android',registered_at:T+102,last_used_at:'2026-12-08',is_self:true},{client_id:IOS,client_name:'ePA-App (iPad)',product_id:'beispiel-epa-app-ios',platform:'apple',registered_at:T-5184000,last_used_at:'2026-11-30',is_self:false}];
+  const gl=msg('GET /auth/zeta/clients HTTP/1.1',[['Host',HOST],['Authorization','DPoP '+MT],['DPoP',dpA('GET',LU,T+402,{ath:ATH2},285)],['Accept','application/json']]);
+  const pt=msg(`PATCH /auth/zeta/clients/${IOS} HTTP/1.1`,[['Host',HOST],['Authorization','DPoP '+MT],['DPoP',dpA('PATCH',LU+'/'+IOS,T+410,{ath:ATH2},287)],['Content-Type','application/json'],['Accept','application/json']],'json',{client_name:'ePA-App (iPad Küche)'});
+  F.push({id:'verwaltung',grp:'m',dev:'app',name:'Clients verwalten',kap:'5.5.9 und 5.5.10',abb:'Abb-ZETA-Client-Management-Verwaltungszugriff',afo:'A_30721-01, A_30722, A_30723, A_30724, A_30727',pre:'Voraussetzung: Registrierung bound mit Refresh Token (Ablauf 10)'+as_+'. Das Fachdienst-Token gilt nicht für die Client-Management-API.',steps:[
+    note('zc','DPoP Proof und Client Assertion',{x:'Refresh ohne Nonce.',ky:kyD}),
+    ...viaAS(form('/auth/token',dpA('POST',TEP,T+400,{},280),[['grant_type','refresh_token'],['refresh_token',RTA],['resource',CMR],['scope','zeta:client-management'],CAT,['client_assertion',caA(T+400,null,281)]]),{lb:'POST /auth/token (refresh, /zeta/)',net:'pub',x:'Verwaltungs-Token per Refresh: genau ein resource = '+CMR+' und Scope zeta:client-management.'},[
+      note('as','Refresh, resource, Scope prüfen',{chk:['Client Assertion (F2), DPoP Proof und Refresh Token; Rotation (A_25662-01)','genau ein resource, sonst 400 invalid_request (A_30723)','Verwaltungs-Scopes nur mit '+CMR+' und nur bei Status bound (SM(C)-B: active), sonst 400 invalid_scope (A_30724)']})],
+      ok(401,{access_token:MT,token_type:'DPoP',expires_in:300,refresh_token:RTA2,refresh_expires_in:86400,scope:'zeta:client-management'}),{lb:'200 · Verwaltungs-Token',x:'Eigenes Token mit genau dieser Audience; das Refresh Token rotiert. Für den Fachdienst holt der Client danach wieder ein Token per Refresh mit resource = '+R+'.'},401),
+    ...viaPEP(gl,{lb:'GET …/zeta/clients',x:'Clientübersicht der eigenen TI-Identität.'},pepCM('zeta:client-management'),'as',X.pepCM,[
+      note('as','Token, Proof, Status prüfen',{chk:['Token und DPoP Proof selbst prüfen, htu gegen die externe URL (A_30722)','Status der aufrufenden Registrierung je Anfrage aus dem Datenbestand (A_30710)','höchstens 30 Anfragen je Minute und Registrierung (A_30728)']})],
+      ok(403,{clients:CL}),{lb:'200 · Clients',x:'Nur Registrierungen im Status bound; kein Schlüsselmaterial, keine Thumbprints, keine IP-Adressen (ClientSummary).'},403),
+    ...viaPEP(pt,{lb:'PATCH …/zeta/clients/{id}',x:'Einen anderen Client derselben Identität umbenennen; ohne Step-up.'},pepCM('zeta:client-management'),'as',X.pepCM,[
+      note('as','Objektprüfung',{chk:['Ziel gehört zur TI-Identität des Aufrufers, sonst 403 forbidden_target (A_30727)','nur client_name ändern']}),
+      hop('as','mail',null,mail('E-Mail N4 · Client umbenannt','Sicherheitsmeldung N4 an F1; die übrigen Clients bekommen sie per Push (A_30731).',EMAIL,'Ein Client wurde umbenannt','Ein Client Ihres Kontos hat einen neuen Namen. Waren Sie das nicht, sperren oder löschen Sie den Client.'))],
+      ok(411,{...CL[1],client_name:'ePA-App (iPad Küche)'}),{lb:'200 · ClientSummary',x:'client_name dient nie zur Identifikation in Sicherheitsmeldungen.',alt:['403 forbidden_target: Client gehört zu einer anderen Identität (A_30727).','401 insufficient_user_authentication bei Operationen mit Step-up (E-Mail ändern, Wiederherstellung, Löschen bis auf den eigenen Client): erst Authorization Code Flow mit acr_values und max_age=0, dann einmal wiederholen (A_30725).']},411)]});
+
+  // 13 Push
+  n=0;
+  const NST=atA(NSR,'notification.pusher.write notification.channel.write',T+501,292,'Token für den Notification Service');
+  const PK=rnd(294,64),ATH3=rnd(296,43);
+  const ps=msg('POST /notification-service/pushers/set HTTP/1.1',[['Host',HOST],['Authorization','DPoP '+NST],['DPoP',dpA('POST',NSR+'pushers/set',T+502,{ath:ATH3},295)],['Content-Type','application/json']],'json',{pushkey:PK,kind:'http',app_id:'de.beispiel.epa',app_display_name:'ePA-App',device_display_name:'Pixel 8',lang:'de',data:{url:'https://push.beispiel-software.de/notifyEncrypted/batch'}});
+  const ch=msg(`POST /notification-service/channels/${PK.slice(0,12)}… HTTP/1.1`,[['Host',HOST],['Authorization','DPoP '+NST],['DPoP',dpA('POST',NSR+'channels/'+PK,T+504,{ath:ATH3},297)],['Content-Type','application/json']],'json',{channels:[{id:'epa.documents.new',status:'enabled'}]});
+  const nq=msg('POST /notification-service/v1/notifications HTTP/1.1',[['Host','notification-service:8443'],['Content-Type','application/json'],['Idempotency-Key',uuid(298)]],'json',{user:{id_type:'kvnr',value:KV},channel:'epa.documents.new',prio:'high',payload:{trigger_id:'abc',message:'Neues Dokument verfügbar',document_id:'4711'},reference:'evt-2026-0001'});
+  const pg=msg('POST /notifyEncrypted/batch HTTP/1.1',[['Host','push.beispiel-software.de'],['Content-Type','application/json']],'json',{notifications:[{pushkey:PK,identifier:'evt-2026-0001',time_message_encrypted:'2026-12',ciphertext:rnd(299,96)+'…'}]});
+  F.push({id:'push',grp:'m',dev:'app',name:'Push',kap:'5.12',abb:'Abb-ZETA-Notification-Versand',afo:'A_29972, A_29975–A_29979-01, A_29964, A_29966, A_29970, A_29971',pre:'Voraussetzung: Registrierung bound mit Refresh Token'+as_+'. Der Betreiber hat die Verschlüsselung der Push-Payload aktiviert (A_29968). Die Nachrichten zwischen App, Notification Service und Push Gateway folgen gemF_PushNotification und sind hier verkürzt.',steps:[
+    note('zc','Token für den Notification Service',{sp:'(0)',x:'Ressourcenbezeichner des Notification Service ist '+NSR+'; der ZETA Client bildet ihn ohne Discovery (A_30703 Nr. 1, A_29979-01 Nr. 1).',ky:kyD}),
+    ...viaAS(form('/auth/token',dpA('POST',TEP,T+500,{},290),[['grant_type','refresh_token'],['refresh_token',RTA2],['resource',NSR],['scope','notification.pusher.write notification.channel.write'],CAT,['client_assertion',caA(T+500,null,291)]]),{lb:'POST /auth/token (refresh, NS)',net:'pub',x:'Dienstspezifisches Token für den Notification Service.'},[
+      note('as','Refresh, resource, Scopes',{chk:['resource = '+NSR+'; audience statt resource lehnt der AuthS mit invalid_target ab (A_29979-01 Nr. 3)','nur Scopes aus Tab-ZETA-NS-Scopes']})],
+      ok(501,{access_token:NST,token_type:'DPoP',expires_in:300,refresh_token:RTA3,refresh_expires_in:86400,scope:'notification.pusher.write notification.channel.write'}),{lb:'200 · Token für den NS',x:'aud = '+NSR+', ver 2.'},501),
+    note('zc','Pusher und Push-Schlüssel',{x:'Das ZETA Client Modul registriert das Gerät mit dem pushkey der Plattform und verwaltet die Schlüssel für die Ende-zu-Ende-Verschlüsselung der Push-Payload (5.12.1, gemF_PushNotification).',ky:[['Push-Schlüssel','Grundlage der Ende-zu-Ende-Verschlüsselung, im Gerät gespeichert']]}),
+    ...viaPEP(ps,{lb:'POST …/pushers/set',x:'Endpunkt-URL = Ressourcenbezeichner + Pfad (A_29979-01 Nr. 2).'},pepNS('notification.pusher.write'),'ns',X.pepNS,[
+      note('ns','Token prüfen, Pusher speichern',{ky:[['DEK (Notification Service)','verschlüsselt den Pusher-Datensatz at rest (A_29959)']],chk:['Signatur, exp, iss, aud = '+NSR+', Scope (A_29976)','Besitzbindung per DPoP (A_29977)','nur für die Identität aus dem Token (A_29978)','Nutzerkennung nur pseudonymisiert speichern (A_29960, A_29967)']})],
+      ok(503,{}),{lb:'200 · Pusher angelegt',x:''},503),
+    ...viaPEP(ch,{lb:'POST …/channels/{pushkey}',x:'Channel-Konfiguration je Gerät: enabled, disabled oder not_set (A_29972).'},pepNS('notification.channel.write'),'ns',X.pepNS,[],ok(504,{channels:[{id:'epa.documents.new',status:'enabled'}]}),{lb:'200 · Channel aktiv',x:''},504),
+    hop('rs','ns',nq,{sp:'(2)',lb:'POST /notifications',net:'int',mtls:1,ky:[['mTLS (technischer Nutzer)','authentisiert den Resource Server']],x:'Ereignis des Fachdienstes (notification-service-rs-endpoint.yaml). Keine Verschlüsselungsanweisung (A_29968); reference ohne Personenbezug (A_29969); Idempotency-Key für Wiederholungen.'}),
+    note('ns','Channel prüfen, verschlüsseln',{ky:[['Push-Schlüssel','Monatsschlüssel per HKDF-SHA256 abgeleitet; verschlüsselt die Payload (AES-GCM)']],chk:['Nutzer bekannt, also mindestens ein Pusher; sonst 404 USER_NOT_FOUND (A_29966)','Channel auf mindestens einem Gerät enabled; sonst Status no_active_channel ohne Versand (A_29966)','Schlüssel des Monats per HKDF-SHA256 (yyyy-MM), 1024-Byte-Padding, AES-GCM, Base64(IV ‖ Chiffrat ‖ Tag) (A_29970)']}),
+    hop('ns','rs',ok(506,{notification_id:uuid(300),status:'accepted',channel:'epa.documents.new',accepted_at:'2026-12-08T09:08:26Z'},'HTTP/1.1 202 Accepted'),{lb:'202 · accepted',net:'int',resp:1,x:'Strikt asynchron: 202 heißt angenommen, nicht zugestellt (A_29965).'}),
+    hop('ns','pgw',pg,{sp:'(3)',lb:'POST /notifyEncrypted/batch',net:'ti',mtls:1,ky:[['mTLS (technischer Nutzer)','EV-Zertifikat des Notification Service gegenüber dem Push Gateway (A_29982)'],['Push-Schlüssel','Payload Ende-zu-Ende verschlüsselt']],x:'Verschlüsselt geht es immer als Batch, auch bei einer Nachricht (A_29971). Das Push Gateway sieht keinen Klartext.'}),
+    hop('pgw','ns',ok(507,{rejected:[]}),{lb:'200 · rejected []',net:'ti',resp:1,x:'Abgelehnte Pushkeys entfernt der Notification Service (A_29971).'}),
+    hop('pgw','zc',null,{sp:'(4)–(5)',lb:'Zustellung über APNs/FCM',net:'push',nm:'Das Push Gateway übergibt an die Push-Infrastruktur von Apple bzw. Google; die stellt auf das Gerät zu.'}),
+    note('zc','Entschlüsseln',{sp:'(6)',x:'Die App reicht die Nachricht an das ZETA Client Modul; es leitet den Monatsschlüssel ab und entschlüsselt.',ky:[['Push-Schlüssel','entschlüsselt die Payload im Gerät']],ct:'Klartext-Payload',code:JP({trigger_id:'abc',message:'Neues Dokument verfügbar',document_id:'4711'})}),
+    hop('zc','fc',null,{sp:'(7)',lb:'Benachrichtigung anzeigen',net:'loc',resp:1,nm:'Das Modul gibt den Klartext an die App, die die Benachrichtigung anzeigt.'})]});
+
+  // 14 Schlüssel beim Start
+  const gq=(m,b,len)=>msg(`POST /gematik.zetaguard.hsmproxy.v1.HsmProxyService/${m} HTTP/2`,[['Host','hsm-proxy:8443'],['Content-Type','application/grpc'],['TE','trailers']],'grpc',`${m}Request {\n${b}\n}\n// Protobuf, hier im Textformat`,len);
+  const gr=(m,b,len)=>msg('HTTP/2 200',[['Content-Type','application/grpc']],'grpc',`${m}Response {\n${b}\n}\n// Trailer: grpc-status: 0`,len);
+  const KA='zeta-guard-auths-kek-aes256_Active',KN='zeta-guard-ns-kek-aes256_Active',KP='zeta-guard-pep-sig-es256-v1';
+  const dec=(k,what)=>gq('Decrypt',`  key_id: "${k}"\n  ciphertext: <${what}, gewrappt>\n  algorithm: AES_256_GCM\n  iv: <12 Byte>\n  tag: <16 Byte>`,96);
+  F.push({id:'hsm',grp:'b',name:'Schlüssel beim Start',kap:'5.2.2 und 5.11',abb:'Tab-ZETA-Guard-Keys',afo:'A_28826, A_28863-01, A_28864, A_28830-01, A_30494',pre:'Betrieb mit VAU (Schutzbedarf „sehr hoch“): Private Schlüssel der TI- und Internet-Identitäten bleiben im HSM; Schlüssel, die in den Arbeitsspeicher der VAU müssen, kommen KEK-gewrappt (5.2.2). Ohne VAU liegen sie in einem Software-Keystore. Schnittstelle: hsm-proxy.proto (A_28829); key_id-Werte sind Beispiele nach A_28831-01.',steps:[
+    note('as','Start in der VAU',{x:'Der AuthS startet als attestierte Instanz. Seine gewrappten Schlüssel sind ohne den KEK im HSM unbrauchbar.'}),
+    hop('as','hsm',dec(KA,'SymK.DB.Enc'),{lb:'Decrypt · SymK.DB.Enc',net:'grpc',mtls:1,x:'Datenbankschlüssel mit dem KEK des AuthS (Rolle _Active) entwrappen. Der HSM Proxy authentisiert den Aufrufer per mTLS und gibt Decrypt mit diesem KEK nur dem AuthS frei (A_28830-01, A_28826).',ky:[['KEK','entschlüsselt im HSM und verlässt es nicht'],['SymK.DB.Enc','gewrappt übergeben']]}),
+    hop('hsm','as',gr('Decrypt','  plaintext: <32 Byte>',38),{lb:'200 · Schlüssel',net:'grpc',resp:1,x:'Der Schlüssel liegt danach nur im RAM der VAU.',alt:['gRPC PERMISSION_DENIED (7): Komponente oder key_id nicht freigegeben (A_28830-01).','Mit _Deprecated nur Decrypt, mit _Future gar nichts (Tab-ZETA-Schlüssel-Rotation-zulässige-Operationen).']}),
+    hop('as','hsm',dec(KA,'PrK.AuthS.Sig'),{lb:'Decrypt · PrK.AuthS.Sig',net:'grpc',mtls:1,x:'Ebenso Token-Signaturschlüssel und PrK.AuthS.IDT-Enc: je gewrapptem Schlüssel ein Aufruf. Statt PrK.AuthS.Sig zu entwrappen, darf der AuthS auch per Sign im HSM signieren lassen (A_28863-01).',ky:[['KEK','entschlüsselt'],['PrK.AuthS.Sig','gewrappt übergeben']]}),
+    hop('hsm','as',gr('Decrypt','  plaintext: <PKCS#8, ECDSA P-256>',160),{lb:'200 · Schlüssel',net:'grpc',resp:1,x:'Der AuthS signiert Tokens danach in der VAU.'}),
+    note('as','Was im HSM bleibt',{x:'PrK.AuthS.FedSig, PrK.AuthS.RP-mTLS und PrK.AuthS.TLS bleiben im HSM; der AuthS nutzt sie per Sign über den HSM Proxy (Tab-ZETA-Guard-Keys, A_28863-01).',ky:[['PrK.AuthS.RP-mTLS','bleibt im HSM; Signatur je TLS-Handshake mit dem IDP'],['PrK.AuthS.FedSig','bleibt im HSM; signiert die Entity Configuration']]}),
+    note('pep','ZETA/ASL-Schlüssel erzeugen',{x:'Der PEP erzeugt seine semi-statischen ZETA/ASL-Schlüssel (ECDH P-256 und ML-KEM-768), höchstens einen Monat gültig, und bildet signed_pub_keys (gemSpec_Krypt Kap. 7).',ky:[['PrK.PEP.ASL','im PEP erzeugt, nur im RAM']]}),
+    hop('pep','hsm',gq('Sign',`  key_id: "${KP}"\n  data: <signed_pub_keys>\n  algorithm: SHA256`,1290),{lb:'Sign · PrK.PEP.Sig',net:'grpc',mtls:1,x:'Die Signatur-Identität des PEP aus der Komponenten-PKI beglaubigt die ZETA/ASL-Schlüssel. Nutzen darf sie nur der attestierte PEP (A_28864).',ky:[['PrK.PEP.Sig','signiert im HSM'],['PrK.PEP.ASL','öffentliche Teile werden beglaubigt']]}),
+    hop('hsm','pep',gr('Sign',`  signature: <64 Byte, ECDSA P-256>\n  key_id: "${KP}"`,100),{lb:'200 · Signatur',net:'grpc',resp:1,x:'Die Signatur geht mit signed_pub_keys in Nachricht 2 (Ablauf 2).'}),
+    hop('pep','hsm',gq('GetCertificate',`  key_id: "${KP}"`,34),{lb:'GetCertificate · C.PEP.Sig',net:'grpc',mtls:1,x:'Zertifikat und Kette für cert_hash in Nachricht 2 und für GET /CertData (Ablauf 2).'}),
+    hop('hsm','pep',gr('GetCertificate','  certificate_pem: "-----BEGIN CERTIFICATE-----\\nMIIC…"\n  certificate_chain_pem: "-----BEGIN CERTIFICATE-----\\nMIIC… (CA der Komponenten-PKI)"',2210),{lb:'200 · Zertifikat + Kette',net:'grpc',resp:1}),
+    hop('ns','hsm',dec(KN,'DEK und Pseudonymisierungsschlüssel'),{lb:'Decrypt · DEK des NS',net:'grpc',mtls:1,x:'Der Notification Service entwrappt DEK und Pseudonymisierungsschlüssel mit seinem eigenen KEK; je Komponente gibt es einen eigenen KEK (A_29958, A_30494).',ky:[['KEK','eigener KEK des Notification Service'],['DEK (Notification Service)','gewrappt übergeben']]}),
+    hop('hsm','ns',gr('Decrypt','  plaintext: <32 Byte>',38),{lb:'200 · Schlüssel',net:'grpc',resp:1}),
+    note('pe','Policy-Bundle prüfen',{x:'Die Policy Engine lädt Policies und Daten als signiertes Bundle aus der ZETA Artifact Registry (5.8.1) und prüft beide Signaturen, bevor sie entscheidet.',ky:[['PrK.ZETA-PAK.Sig','Signatur des Policy-Autors geprüft'],['PrK.ZETA-PFK.Sig','Zweitsignatur des Freigebers geprüft (4-Augen-Prinzip)']]}),
+    note('hsm','Kein Speichern, kein Cache',{x:'Der HSM Proxy speichert und cacht weder Requests noch Antworten (A_28817). Den Wechsel eines KEK stößt in ZETA Stufe 2 der Betreiber bei Bedarf an (5.11.2).'})]});
+
+  return F;
+}
+
+const TG=[['s','Primärsystem mit SM(C)-B'],['m','App für Versicherte'],['b','Betrieb']];
+const st={f:0,i:0,asl:false,popp:false,timer:null};
+const $=id=>document.getElementById(id);
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+let F=build(st),CP=[];
+
+const TRK=new Set(['PrK.PEP.TLS / PrK.AuthS.TLS','PrK.K8s.mTLS','SymK.PEP.ASL']);
+function keysOf(p){
+  const m=new Map(),add=(id,u)=>{if(!m.has(id))m.set(id,u)};
+  (p.ky||[]).forEach(([id,u])=>add(id,u));
+  if(p.t==='m'&&p.m){
+    if(p.net==='pub'&&(p.fr==='ing'||p.to==='ing'))add('PrK.PEP.TLS / PrK.AuthS.TLS','TLS zwischen ZETA Client und Ingress');
+    if(p.asl)add('SymK.PEP.ASL',p.resp?'K2_s2c_app_data verschlüsselt die innere Antwort':'K2_c2s_app_data verschlüsselt den inneren Request');
+    if(p.net==='pod')add('PrK.K8s.mTLS','mTLS im Service Mesh des ZETA Guard');
+    const txt=[p.m,p.inner].filter(Boolean).map(full).join('\n');
+    Object.entries(TOK).filter(([t,v])=>v.k&&txt.includes(t)).sort((a,b)=>txt.indexOf(a[0])-txt.indexOf(b[0])).forEach(([,v])=>add(v.k,'Signatur: '+v.name.replace(/ \(Header [^)]*\)/,'')));
+  }
+  return [...m];
+}
+function draw(){
+  const f=F[st.f],S=f.steps,box=$('box'),W=box.clientWidth,V=cols(f),N=V.length,cw=W/N,X=i=>cw*(i+.5),nar=cw<70,RH=nar?30:34,LX={},app=f.dev==='app';
+  V.forEach((c,i)=>LX[c.k]=i);
+  // Gruppen: äußere Kästen, ZETA Guard eingebettet in den Anbieter
+  const R0=[],R1=[];
+  V.forEach((c,i)=>{const g=c.g==='zg'?'an':c.g,l=R0[R0.length-1];if(l&&l.g===g)l.n++;else R0.push({g,a:i,n:1,lvl:0})});
+  V.forEach((c,i)=>{if(c.g!=='zg')return;const l=R1[R1.length-1];if(l&&l.a+l.n===i)l.n++;else R1.push({g:'zg',a:i,n:1,lvl:1})});
+  const GRS=R0.concat(R1),gx=r=>r.a*cw+(r.lvl?5:2),gw=r=>r.n*cw-(r.lvl?10:4);
+  let h='';
+  for(const r of GRS){const x=gx(r),w=gw(r),y=r.lvl?18:2,[lg,sg]=app&&r.g==='ps'?['Smartphone','App']:GL[r.g],t=lg.length*6.6<=w-6?lg:sg.length*6.6<=w-4?sg:'';
+    h+=`<rect x="${x}" y="${y}" width="${w}" height="${78-y}" style="fill:var(${GV[r.g]});stroke:var(--hair)"/>`+(t?`<text class="gx" x="${x+w/2}" y="${y+12}" text-anchor="middle">${esc(t)}</text>`:'')}
+  V.forEach((c,i)=>{const w=Math.min(cw-10,150),x=X(i)-w/2,big=cw>=110,fits=c.n.length*6.9<=w-6,d=pd(c,app),dd=d.length*5.6<=w-4?d:d.slice(0,Math.max(1,Math.floor((w-4)/5.6)-1))+'…';
+    h+=`<rect class="pt ${c.t}" x="${x}" y="38" width="${w}" height="${big?34:26}" rx="2"/>`+(big&&fits?`<text class="pn" x="${X(i)}" y="52" text-anchor="middle">${esc(c.n)}</text><text class="ps" x="${X(i)}" y="66" text-anchor="middle">${esc(dd)}</text>`:`<text class="pn" x="${X(i)}" y="${big?57:55}" text-anchor="middle">${esc(fits&&!nar?c.n:c.s)}</text>`)});
+  const hs=$('hsv');hs.setAttribute('viewBox',`0 0 ${W} 80`);hs.style.height='80px';hs.innerHTML=h;
+  const sv=$('svg');
+  if(!S.length){sv.style.display='none';return}
+  sv.style.display='';
+  const H=S.length*RH+12;
+  let s='';
+  for(const r of GRS)s+=`<rect x="${gx(r)}" y="0" width="${gw(r)}" height="${H}" style="fill:var(${GV[r.g]})"/>`;
+  V.forEach((c,i)=>{s+=`<line class="ll" x1="${X(i)}" y1="0" x2="${X(i)}" y2="${H}"/>`});
+  S.forEach((p,i)=>{
+    const y=6+i*RH,cy=y+RH/2+5,cls=['r',i<st.i?'p':i===st.i?'c':'f'],kk=keysOf(p).some(([id])=>!TRK.has(id));
+    if(p.t==='m'){if(p.asl)cls.push('asl');if(p.resp)cls.push('resp');if(p.sig)cls.push('sig')}
+    s+=`<g class="${cls.join(' ')}" data-i="${i}"><rect class="hit" x="0" y="${y}" width="${W}" height="${RH}"/>`;
+    if(kk)s+=`<g class="ky" transform="translate(2,${y+RH/2})"><circle cx="5" cy="0" r="3.4"/><path d="M8.4 0H17M14 0V3.2M16.4 0V2.4"/></g>`;
+    const lab=(p.sp?p.sp+' ':'')+p.lb;
+    if(p.t==='m'){
+      const a=X(LX[p.fr]),b=X(LX[p.to]),d=b>a?1:-1,x1=a+d*2,x2=b-d*8;
+      s+=`<line class="a" x1="${x1}" y1="${cy}" x2="${x2}" y2="${cy}"/><path class="h" d="M${x2} ${cy-4.5}L${x2+d*7} ${cy}L${x2} ${cy+4.5}Z"/>`;
+      const max=Math.floor((Math.abs(b-a)-10)/6.3);
+      if(max>=5)s+=`<text class="lb" x="${(a+b)/2}" y="${cy-6}" text-anchor="middle">${esc(lab.length>max?lab.slice(0,max-1)+'…':lab)}</text>`;
+      if(p.asl){const lx=a+d*14;s+=`<g class="lk" transform="translate(${lx},${cy})"><circle class="b" r="7"/><rect x="-3.5" y="-1" width="7" height="5.5" rx="1"/><path d="M-2.2 -1v-2a2.2 2.2 0 0 1 4.4 0v2"/></g>`}
+      if(i===st.i)s+=RM.matches?`<circle class="dot" cx="${x2}" cy="${cy}" r="4.5"/>`:`<circle class="dot" cx="${x1}" cy="${cy}" r="4.5"><animate attributeName="cx" values="${x1};${x2}" dur="1.1s" repeatCount="indefinite"/></circle>`;
+    }else{
+      const x=X(LX[p.at]),y0=y+9,y1=y+RH-7,lm=kk?22:4;
+      s+=`<path class="a" d="M${x} ${y0}H${x+16}V${y1}H${x+7}"/><path class="h" d="M${x+7} ${y1-4}L${x+1} ${y1}L${x+7} ${y1+4}Z"/>`;
+      let tw=lab.length*6.3,right=x+22+tw<=W-4,room=right?W-4-(x+22):x-8-lm;
+      if(!right&&W-4-(x+22)>room){right=true;room=W-4-(x+22)}
+      const mx=Math.floor(room/6.3),tx=mx<lab.length?lab.slice(0,Math.max(1,mx-1))+'…':lab;
+      if(mx>=5)s+=`<text class="lb" x="${right?x+22:x-8}" y="${y0+9}" text-anchor="${right?'start':'end'}">${esc(tx)}</text>`;
+    }
+    s+='</g>';
+  });
+  sv.setAttribute('viewBox',`0 0 ${W} ${H}`);sv.style.height=H+'px';sv.innerHTML=s;
+  const hh=80,rt=hh+6+st.i*RH;
+  if(rt<box.scrollTop+hh)box.scrollTop=rt-hh-RH;else if(rt+RH*2>box.scrollTop+box.clientHeight)box.scrollTop=rt+RH*3-box.clientHeight;
+}
+
+function code(m,mk){
+  mk=mk||{};
+  const L=[`<span class="ln st">${esc(m.start)}</span>`];
+  for(const [k,v] of m.h){const d=mk[k]||'',e=HI[k.toLowerCase()],z=e&&e[1]!=='n'?' '+e[1]:'';
+    L.push(`<span class="ln${d==='+'?' da':d==='~'?' dc':''}" data-m="${d}"><span class="hn${z}">${esc(k)}</span>: ${esc(trv(v))}</span>`)}
+  let b='';
+  if(m.ty==='json')b=JSON.stringify(m.b,(k,v)=>typeof v==='string'?trv(v):v,2);else if(m.ty==='form')b=m.b.map(([k,v],i)=>(i?'&':'')+k+'='+trv(v)).join('\n');else if(m.ty==='text')b=trv(m.b);else if(m.ty)b=m.b;
+  if(b){L.push('<span class="ln"> </span>');b.split('\n').forEach(l=>L.push(`<span class="ln">${esc(l)||' '}</span>`))}
+  return L.join('');
+}
+const blk=(t,html,copy,plain)=>{CP.push(copy);return `<div class="blk"><div class="bh"><span>${esc(t)}</span><button class="cp" type="button" data-c="${CP.length-1}">Kopieren</button></div><pre${plain?' class="plain"':''}>${html}</pre></div>`};
+const NET={pub:'Internet bzw. TI, TLS 1.3',int:'Netz des Anbieters',pod:'innerhalb des ZETA Guard',loc:'lokal im Primärsystem bzw. in der App',ti:'zu einem Dienst außerhalb des Anbieters',lan:'Netz der Institution',app:'auf dem Smartphone',grpc:'gRPC im Netz des Anbieters',smtp:'E-Mail',push:'Push-Infrastruktur von Apple bzw. Google'};
+function env(p){
+  if(!p.m)return `<p class="cap">${esc(p.nm||'Interner Mechanismus des ZETA Guard; die Spezifikation legt dafür keine HTTP-Schnittstelle fest.')}</p>`;
+  const sh=m=>{if(p.net==='grpc'&&/^POST /.test(m.start))return m.start.replace(/^POST .*\/([A-Za-z]+) HTTP\/2$/,'$1');const t=m.start.replace(/ HTTP\/(1\.1|2)$/,'').replace(/^HTTP\/(1\.1|2) /,'');return t.length>36?t.slice(0,35)+'…':t};
+  const g=[];
+  if(p.net==='loc')g.push(['SDK-Aufruf oder lokaler Proxy','p']);
+  else{const tr={pub:'TLS 1.3',pod:'ZETA Guard intern',int:'Transport im Anbieternetz',ti:'TLS',lan:'TLS',grpc:'mTLS'}[p.net]||'TLS';
+    g.push([tr+(p.mtls&&p.net!=='grpc'?' mit Client-Zertifikat':''),'t']);g.push([(p.net==='grpc'?'gRPC ':p.net==='lan'?'SOAP ':'HTTP ')+sh(p.m),'h']);if(p.asl){g.push(['ZETA/ASL · AES-256-GCM','a']);g.push(['HTTP innen: '+sh(p.inner),'i'])}}
+  const v=p.net==='loc'?'Bleibt im Primärsystem bzw. in der App.':p.net==='pod'?'Bleibt innerhalb des ZETA Guard.':p.net==='grpc'?'Im Netz des Anbieters. Der HSM Proxy authentisiert den Aufrufer per mTLS und prüft, ob er diese Operation mit dieser key_id nutzen darf (A_28830-01).':p.net==='lan'?'Im Netz der Institution zwischen Primärsystem und Konnektor.':p.net==='ti'?'Verbindung zu einem Dienst außerhalb des Anbieters.'+(p.mtls?' Der Aufrufer authentisiert sich mit Client-Zertifikat.':''):p.asl?(p.net==='pub'?'TLS schützt die Leitung. Nach der TLS-Terminierung sieht der Ingress nur den äußeren Teil; den inneren lesen nur ZETA Client und PEP.':'Im Anbieternetz läuft nur das Chiffrat; den Inhalt kennen nur ZETA Client und PEP.'):(p.net==='pub'?'TLS schützt die Leitung. Ab der TLS-Terminierung am Ingress liegt die Nachricht im Klartext vor.':p.mtls?'Im Netz des Anbieters, mit Client-Zertifikat des Aufrufers.':'Ohne ZETA/ASL kann jede Komponente auf diesem Weg die Nachricht lesen.');
+  return `<div class="env">${g.map(([t,c])=>`<span class="seg ${c}">${esc(t)}</span>`).join('<span class="sep">›</span>')}</div><p class="cap">${esc(v)}</p>`;
+}
+function decs(p){
+  const ms=[p.m,p.inner].filter(Boolean),txt=ms.map(full).join('\n')+(p.code||'');
+  const out=Object.entries(TOK).filter(([t])=>txt.includes(t)).sort((a,b)=>txt.indexOf(a[0])-txt.indexOf(b[0])).map(([,v])=>[v.name,'// Header\n'+JP(v.h)+'\n// Payload\n'+JP(v.p)]);
+  ms.forEach(m=>m.h.forEach(([k,v])=>{if(B64[v])out.push([k+' (Base64url dekodiert)',JP(B64[v].o)])}));
+  return out;
+}
+
+function render(){
+  const f=F[st.f],S=f.steps,p=S[st.i];
+  $('tabs').innerHTML=TG.map(([g,l])=>`<span class="tgl">${esc(l)}</span>`+F.map((x,i)=>(x.grp||'s')!==g?'':`<button type="button" class="tab" data-i="${i}" aria-pressed="${i===st.f}">${i+1} ${esc(x.name)}</button>`).join('')).join('');
+  $('fl').innerHTML=`<b>${esc(f.name)}</b> · Kapitel ${esc(f.kap)} · ${esc(f.abb)} · ${esc(f.afo)}`;
+  $('pre').textContent=f.pre;
+  const emp=$('emp');
+  if(f.off){
+    emp.hidden=false;emp.innerHTML='<h2>ZETA/ASL ist ausgeschaltet</h2><p>Der Fachdienst meldet hier zeta_asl_use: not_supported, also gibt es keinen Kanal. Mit ZETA/ASL meldet er required: Der ZETA Client baut dann einen verschlüsselten Kanal zum PEP auf, hybrid aus ECDH P-256 und ML-KEM-768, und schickt alle Requests an Fachdienst und AuthS als Chiffrat durch diesen Kanal.</p><button class="btn go" type="button" id="aslon">ZETA/ASL einschalten</button>';
+    $('detail').innerHTML='<p class="pre" style="margin:0">Ohne ZETA/ASL gibt es in diesem Ablauf keine Nachrichten.</p>';
+    $('where').textContent='Ablauf 2: nur mit ZETA/ASL';
+  }else emp.hidden=true;
+  draw();
+  if(!f.off){
+    const c=k=>C[IX[k]],sp=p.sp?`<span class="sp">${esc(p.sp)}</span> `:'';CP=[];
+    let h=p.t==='n'?`<div class="why"><b>${sp}${esc(p.lb)}</b>${esc(p.x||'')}</div><p class="side">Arbeitsschritt im ${esc(c(p.at).n)}</p>`
+      :`<div class="why"><b>${p.resp?'←':'→'} ${sp}${esc(p.lb)}</b>${esc(p.x||'')}</div><p class="side">${esc(c(p.fr).n)} → ${esc(c(p.to).n)} · ${esc(NET[p.net]||'')}</p>`+env(p);
+    let L='';
+    if(p.m){
+      if(p.asl){L+=blk(p.resp?'Äußere Antwort: das sieht der Ingress':'Äußerer Request: das sieht der Ingress',code(p.m,p.mk),full(p.m));L+=blk(p.resp?'Innere Antwort: nur PEP und ZETA Client':'Innerer Request: nur ZETA Client und PEP',code(p.inner),full(p.inner))}
+      else L+=blk(p.resp?'HTTP-Antwort auf diesem Abschnitt':'HTTP-Request auf diesem Abschnitt',code(p.m,p.mk),full(p.m));
+      if(p.mk)L+='<p class="mk">+ neu auf diesem Abschnitt · ~ auf diesem Abschnitt geändert</p>';
+    }
+    if(p.code)L+=blk(p.ct||'Daten',esc(p.code),p.code,1);
+    if(!L)L='<p class="pre">Keine Nachricht: Arbeitsschritt innerhalb der Komponente.</p>';
+    let Rr='';
+    if(p.chk)Rr+=`<h3>${p.t==='n'?'Was hier passiert':'Prüfungen'}</h3><ul class="chk">${p.chk.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+    const ks=keysOf(p);
+    if(ks.length)Rr+=`<h3>Schlüssel</h3><ul class="keys">${ks.map(([id,u])=>`<li><span class="kc ${(KEYS[id]||['x'])[0]}">${esc(id)}</span>${esc(u)}</li>`).join('')}</ul>`;
+    const hs=new Map();[p.m,p.inner].filter(Boolean).forEach(m=>m.h.forEach(([k])=>{const e=HI[k.toLowerCase()];if(e&&e[1]!=='n')hs.set(e[0],e)}));
+    if(hs.size)Rr+=`<h3>Header mit ZETA-Bezug</h3><dl class="hl">${[...hs.values()].map(e=>`<dt>${esc(e[0])}</dt><dd>${esc(e[2])} <span class="sp">${esc(e[4])}</span></dd>`).join('')}</dl>`;
+    const dc=decs(p);
+    if(dc.length)Rr+=`<h3>Tokens und Werte im Klartext</h3>`+dc.map(([t,c2],i)=>`<details${i?'':' open'}><summary>${esc(t)}</summary><pre class="plain">${esc(c2)}</pre></details>`).join('');
+    if(p.alt)Rr+=`<h3>Andere mögliche Antworten</h3><ul class="alt">${p.alt.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+    if(p.op)Rr+=`<div class="op"><b>Hinweis zur Darstellung</b>${esc(p.op)}</div>`;
+    Rr+=`<p class="src">Quelle: gemSpec_ZETA 2.0.0_CC2, Kapitel ${esc(f.kap)}, ${esc(f.abb)}${p.sp?', Schritt '+esc(p.sp):''}; ${esc(f.afo)}</p>`;
+    $('detail').innerHTML=h+`<div class="dg"><div>${L}</div><div>${Rr}</div></div>`;
+    $('where').textContent=`Schritt ${st.i+1} von ${S.length} · `+(p.t==='n'?c(p.at).n+': '+p.lb:c(p.fr).n+' → '+c(p.to).n+': '+p.lb);
+  }
+  const none=!S.length,end=st.i>=S.length-1;
+  $('b0').disabled=none||st.i===0;$('bp').disabled=none||st.i===0;$('bn').disabled=none||end;$('play').disabled=none;
+  $('play').textContent=st.timer?'▮▮ Pause':'▶ Abspielen';
+}
+
+function renderKeys(){
+  const use={};
+  for(const o of [{asl:false,popp:false},{asl:true,popp:true}])build(o).forEach((f,fi)=>f.steps.forEach(p=>keysOf(p).forEach(([id])=>{(use[id]=use[id]||new Set()).add(fi)})));
+  F=build(st);
+  $('keys').tBodies[0].innerHTML=Object.entries(KEYS).map(([id,[c,z,o,q]])=>`<tr><td><span class="kc ${c}">${esc(id)}</span></td><td>${esc(z)}</td><td>${esc(o)}</td><td>${use[id]?[...use[id]].sort((a,b)=>a-b).map(i=>`<a href="#${F[i].id}" title="${esc(F[i].name)}">${i+1}</a>`).join(', '):'–'}</td><td>${esc(q)}</td></tr>`).join('');
+}
+function stop(){clearInterval(st.timer);st.timer=null}
+function go(i){const n=F[st.f].steps.length;st.i=Math.max(0,Math.min(n-1,i))}
+function play(){
+  if(st.timer){stop();render();return}
+  const n=F[st.f].steps.length;if(st.i>=n-1)st.i=0;
+  st.timer=setInterval(()=>{if(st.i>=F[st.f].steps.length-1)stop();else st.i++;render()},RM.matches?2600:1800);
+  render();
+}
+function setFlow(i){stop();st.f=i;st.i=0;try{history.replaceState(null,'','#'+F[i].id)}catch(e){}render()}
+function rebuild(){const id=F[st.f].id,old=F[st.f].steps.length;F=build(st);st.f=Math.max(0,F.findIndex(x=>x.id===id));if(F[st.f].steps.length!==old)st.i=0;go(st.i);render()}
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setFlow(+b.dataset.i)});
+$('o-asl').addEventListener('change',e=>{stop();st.asl=e.target.checked;rebuild()});
+$('o-popp').addEventListener('change',e=>{stop();st.popp=e.target.checked;rebuild()});
+$('box').addEventListener('click',e=>{if(e.target.id==='aslon'){$('o-asl').checked=true;st.asl=true;rebuild();return}const g=e.target.closest('g.r');if(g){stop();go(+g.dataset.i);render()}});
+$('detail').addEventListener('click',e=>{const b=e.target.closest('.cp');if(!b)return;const t=CP[+b.dataset.c];try{navigator.clipboard.writeText(t).then(()=>{b.textContent='Kopiert'},()=>{b.textContent='Nicht möglich'})}catch(err){b.textContent='Nicht möglich'}});
+$('b0').addEventListener('click',()=>{stop();go(0);render()});
+$('bp').addEventListener('click',()=>{stop();go(st.i-1);render()});
+$('bn').addEventListener('click',()=>{stop();go(st.i+1);render()});
+$('play').addEventListener('click',play);
+document.addEventListener('keydown',e=>{if(e.target.closest('input,button,summary'))return;if(e.key==='ArrowRight'){stop();go(st.i+1);render()}if(e.key==='ArrowLeft'){stop();go(st.i-1);render()}});
+const ro=new ResizeObserver(()=>draw());ro.observe($('box'));
+$('glos').tBodies[0].innerHTML=HDR.map(e=>`<tr><td><span style="color:${e[1]==='z'?'#b36b00':e[1]==='o'?'var(--asl)':'inherit'}">${esc(e[0]==='Cookie'?'Cookie, Set-Cookie':e[0])}</span></td><td>${esc(e[2])}</td><td>${esc(e[3])}</td><td>${esc(e[4])}</td></tr>`).join('');
+const fromHash=()=>{const i=F.findIndex(x=>'#'+x.id===location.hash);if(i>=0&&i!==st.f){stop();st.f=i;st.i=0;render();$('fl').scrollIntoView({block:'start'})}};
+addEventListener('hashchange',fromHash);
+const h0=F.findIndex(x=>'#'+x.id===location.hash);if(h0>=0)st.f=h0;
+renderKeys();render();
+}
+</script>
+</body>
+</html>
