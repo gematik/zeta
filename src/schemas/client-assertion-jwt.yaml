@@ -1,6 +1,6 @@
 # Schema for the Client Assertion JWT
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.0.2"
+schemaVersion: "1.0.3"
 title: Client Assertion JWT
 description: >-
   Schema for the payload of a Client Assertion JWT used in ZETA, as
@@ -13,6 +13,11 @@ description: >-
   registration — read and self-deregistration (`/register/{client_id}`), rollover nonce and rollover and the status of a
   re-binding. All other Client Management operations use an
   access token (management token or email-binding token).
+
+  Clarification 1.0.3 (description only, valid instances unchanged): the
+  delayed re-binding and its status route are removed
+  (zeta-guard-client-management.yaml 2.0.0-draft); the assertion is used for
+  read and self-deregistration, rollover nonce and rollover only.
 type: object
 properties:
   header:

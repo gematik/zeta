@@ -29,6 +29,8 @@ Das Provisioning Image stellt kryptografische Vertrauensanker, Sperrlisten und K
 |   |   '-- GEM.RCA7.pem
 |   '-- signers
 |       '-- ZETA_PIPPAP_Policies_03.06.2026_16_31.pem
+|-- pseudonymization-certs
+|   '-- ZETA_Pseudonymisierung_ENC_01.12.2026.pem
 |-- redirect-uris
 |   '-- redirect-uris.json
 |-- roots.json
@@ -57,6 +59,7 @@ Das Provisioning Image stellt kryptografische Vertrauensanker, Sperrlisten und K
 | `federation-master/federation-master.yaml` | Metadaten und Trust Anchor des OpenID Federation Masters (Entity ID, JWKS-Endpunkt) | gematik OpenID-Föderationsverwaltung der jeweiligen Umgebung (PU / RU / TU) | YAML (OpenID Federation 1.0) |
 | `policy-engine-bundle-keys/ca/` | Ausstellende CA-Zertifikate der gematik Komponenten-PKI für Policy-Signer | gematik Komponenten-PKI (aus TSL bzw. TI-PKI) | X.509 PEM-Zertifikate (z. B. `GEM.KOMP-CA8.pem`, `GEM.RCA7.pem`) |
 | `policy-engine-bundle-keys/signers/` | Autorisierte Signatur-Zertifikate für OPA Policy Bundles | gematik Policy Management (PIP/PAP-Betrieb) | X.509 PEM-Zertifikat |
+| `pseudonymization-certs/*.pem` | Verschlüsselungszertifikate der gematik für die Pseudonymisierung von Nutzeridentitäten in Decision Logs (gemSpec_ZETA 5.1.3, gemSpec_Krypt A_28578-01). Während eines Wechsels liegen das bisherige und das neue Zertifikat bei; muss das bisherige sofort ersetzt werden, nur das neue. Die Policy Engine wählt unter den gültigen Zertifikaten das mit dem spätesten `notBefore`; unlesbare Dateien und andere Kurven sind nicht verwendbar | gematik (Betreiber des Telemetriedienstes; Profil und Aussteller noch offen), je Umgebung eigenes Zertifikat | X.509 PEM, eine Datei je Zertifikat, ECC 256 bit auf brainpoolP256r1 oder P-256 |
 | `redirect-uris/redirect-uris.json` | Registrierte und freigegebene `redirect_uris` je gematik `product_id` (Client Registry gem. A_29723-01) | gematik Produkt- und Fachdienst-Registrierung | JSON (`client-registry.json` bzw. `redirect-uris.json`) |
 | Wurzelverzeichnis (`roots.json`, `TrustedTpm.cab`, `federation-master.yaml`, `ECC-RSA_TSL-test.xml`) | Abwärtskompatibilitäts-Kopien für ältere ZETA-Guard-Versionen | Identisch mit den entsprechenden Unterverzeichnissen | Entspricht den Quelldateien |
 

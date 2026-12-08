@@ -1,8 +1,23 @@
 openapi: 3.1.0
 info:
   title: ZETA Guard — Client Registration and Management API
-  version: 1.4.0-draft
+  version: 2.0.0-draft
   description: |
+    2.0.0-draft (breaking; the Client Management API is not yet implemented): recovery
+    after loss of the bound email follows gemSpec_ZETA 2.0.0_CC2 5.5.12 and
+    Tab_gemSpec_ZETA_CM_Operationen. The delayed re-binding is removed:
+    `/zeta/identity/rebind`, `/rebind/verify`, `/rebind/status`, `/rebind/cancel` and the
+    schemas `RebindVerifyRequest`, `RebindStatus` are deleted. New:
+    `GET`/`POST /zeta/identity/recovery`, `POST /zeta/identity/recovery/verify`,
+    `/recovery/send-code`, `/recovery/proof`, `GET /zeta/identity/recovery-methods`,
+    `POST /zeta/identity/recovery-email`, `/recovery-email/verify`,
+    `/zeta/identity/recovery-removal`, `/recovery-removal/verify`. The recovery code is
+    always supported (no `403` for "not enabled"); issuing and replacing it may require a
+    proof (`ProofSelection`, field `proof` in `ChangeVerifyRequest`). A change of F1 no
+    longer invalidates the recovery code. Release by the health insurer
+    (`/zeta/identity/recovery-grant`) follows from ZETA Stufe 3 and is not part of this
+    version. User log events `rebind_*` replaced by recovery events.
+
     1.4.0-draft (status change; minor, because the Client Management API is not yet
     implemented): a missing scope is answered by the PEP HTTP Proxy with 401
     `insufficient_scope` in `WWW-Authenticate` (with `scope`), no longer with 403. The
@@ -72,19 +87,20 @@ info:
 
     **Trust model.** The sectoral IDP may be compromised. An IDP
     authentication alone never takes over, changes or extends an existing registration;
-    the only exception is the delayed re-binding, which takes effect only after
-    a waiting period and only if the owner does not react. Factors: F1 = the verified email
+    the only exception is a recovery, which additionally requires one or two proofs with
+    recovery methods the user set up beforehand (recovery code, recovery address). Factors: F1 = the verified email
     bound to the identity record, F2 = the instance key of a registration (proof of
     possession by client assertion, A_25767).
       1. A management token exists only for a registration in status `bound` (identity-bound)
          or, for `zeta:client-management` only, `active` (stationary SM(C)-B).
       2. `bound` requires F2 AND control over F1, except after a
-         completed re-binding.
+         completed recovery (control over the new F1 plus the recovery proofs).
       3. Every token request (including refresh) carries a client assertion with the instance
          key, so a management token proves F2 of the calling registration.
       4. Operations that can lock the owner out or redirect the warning channel (email change,
-         deleting all clients but the caller, issuing a recovery code) additionally require a
-         fresh user authentication (step-up).
+         deleting all clients but the caller, changing the recovery methods) additionally require a
+         fresh user authentication (step-up); changing the recovery methods may also require
+         a proof with an existing method.
       5. Every security-relevant change is notified by email to F1 and by push to the other
          clients.
 
@@ -110,8 +126,7 @@ info:
           - self-authenticating: `POST /register` (attestation + key PoP),
             `POST /register/verify` (TPM activation secret);
           - client assertion (F2, `clientAssertion`): `GET`/`PUT`/`DELETE
-            /register/{client_id}`, `HEAD /zeta/rollover-nonce`,
-            `GET /zeta/identity/rebind/status`. The authorization server enforces the `jti`
+            /register/{client_id}`, `HEAD /zeta/rollover-nonce`. The authorization server enforces the `jti`
             replay cache, `htm`/`htu` (against the configured external URL) and the 60 s
             lifetime.
       * **Token** — the PEP checks access token and DPoP proof by the regular procedures
@@ -120,15 +135,17 @@ info:
         minimum `acr`; the authorization server checks token and DPoP proof again, plus object ownership, conditional step-up and session age:
           - email-binding token (`emailBindingToken`): `/zeta/identity/bind-email`,
             `/zeta/identity/bind-email/resend`, `/zeta/identity/bind-email/verify`,
-            `/zeta/identity/rebind`, `/zeta/identity/rebind/verify`;
+            `/zeta/identity/recovery`, `/zeta/identity/recovery/verify`,
+            `/zeta/identity/recovery/send-code`, `/zeta/identity/recovery/proof`;
           - management token (`managementToken`): `/zeta/identity/email`,
             `/zeta/identity/email/verify`, `/zeta/clients`,
-            `/zeta/clients/{target_client_id}`, `/zeta/identity/rebind/cancel`,
+            `/zeta/clients/{target_client_id}`, `/zeta/identity/recovery-methods`,
+            `/zeta/identity/recovery-email`, `/zeta/identity/recovery-email/verify`,
+            `/zeta/identity/recovery-removal`, `/zeta/identity/recovery-removal/verify`,
             `/zeta/identity/recovery-code`, `/zeta/identity/recovery-code/verify`,
             `/zeta/identity/events`.
         The lists are exhaustive. The PEP route configuration is set per path; the prefix
-        `/zeta/` is NOT a routing rule (`/zeta/rollover-nonce` and
-        `/zeta/identity/rebind/status` are pass-through routes).
+        `/zeta/` is NOT a routing rule (`/zeta/rollover-nonce` is a pass-through route).
 
     **Requesting the management token.** The management token is a
     separate access token with exactly one audience. The resource identifier of this API is
@@ -179,7 +196,7 @@ info:
     management routes; beyond that `429 rate_limit_exceeded` with `Retry-After`.
 
     **Notifications and logs.** Notifications per Tab_gemSpec_ZETA_Nachrichtenkatalog are
-    named per operation (N1–N10); they are sent after the event takes effect, and a
+    named per operation (N1–N13); they are sent after the event takes effect, and a
     failed delivery never reverts the event. Every operation writes the user log (readable via `GET /zeta/identity/events`) and the tamper-evident audit log.
     Tokens, OTPs, client assertions and key material are never logged.
 
@@ -238,8 +255,8 @@ tags:
     description: Listing, renaming and deleting the identity's clients
   - name: recovery
     description: >-
-      Delayed re-binding after loss of the bound email and the optional
-      recovery code
+      Recovery after loss of the bound email, and setup of the recovery methods
+      (recovery code, recovery addresses)
   - name: log
     description: User log
 
@@ -702,8 +719,8 @@ paths:
         same client assertion and DPoP key; before `bound` the token exchange is rejected with
         `400 invalid_grant`.
 
-        With a follow-up registration's token the client can instead start the delayed
-        re-binding (`POST /zeta/identity/rebind`) if the stored address is lost.
+        With a follow-up registration's token the client can instead start a recovery
+        (`POST /zeta/identity/recovery`) if the stored address is lost.
       security:
         - emailBindingToken: [zeta:email-verify]
       parameters:
@@ -747,8 +764,7 @@ paths:
         Requires step-up: the PEP checks the fixed minimum `acr` of this route; the
         authorization server checks `acr` and the session age (step-up window).
 
-        Rejected with `400 invalid_request` if the new address equals the bound one or a
-        re-binding is open.
+        Rejected with `400 invalid_request` if the new address equals the bound one.
       x-zeta-step-up: always
       security:
         - managementToken: [zeta:email-change]
@@ -766,7 +782,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/OtpChallenge' }
         '400':
-          description: invalid_request — invalid address, address equals the bound one, or a re-binding is open
+          description: invalid_request — invalid address or address equals the bound one
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
@@ -790,8 +806,8 @@ paths:
         an open email-change challenge of another registration it answers
         `403 forbidden_target`. On success the new address is bound as F1 immediately, for all
         registrations of the TI identity at this guard (not at other guards). The
-        guard sends N5 to the previous and the new address and by push to the other clients,
-        and invalidates an existing recovery code.
+        guard sends N5 to the previous address, the recovery addresses and the new address
+        and by push to the other clients. A recovery code stays valid.
       security:
         - managementToken: [zeta:email-change]
       parameters:
@@ -952,27 +968,67 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
 
-  /zeta/identity/rebind:
-    post:
-      operationId: startRebind
+  /zeta/identity/recovery:
+    get:
+      operationId: getRecoveryOptions
       tags: [recovery]
-      summary: Start the delayed re-binding to a new address (bound email lost)
+      summary: Recovery options of the identity (bound email lost)
       description: |
-        For a user who has lost the bound address. Started with the email-binding
-        token of a follow-up registration (scope `zeta:email-verify`) instead of
-        confirming the OTP sent to the lost address. The underlying Authorization Code Flow
-        MUST meet the minimum `acr` for step-up; otherwise
-        `401 insufficient_user_authentication` and the client repeats the flow with
+        For a follow-up registration in `pending_user_binding` whose TI identity has a bound
+        address that the user no longer controls. Returns the active recovery methods, the
+        number of stored recovery addresses and the number of proofs required to complete a
+        recovery. Never returns addresses or anything about their content.
+
+        Required proofs: two different active methods if the identity has a registration in
+        `bound` whose last successful token request (token issued) lies within the
+        configured period (default 30 days), otherwise one. A second proof with the same
+        method (also with another recovery address) does not count. The value returned here
+        is informative; for an open recovery the number fixed at `POST /zeta/identity/recovery`
+        applies.
+      security:
+        - emailBindingToken: [zeta:email-verify]
+      parameters:
+        - $ref: '#/components/parameters/DPoPProof'
+      responses:
+        '200':
+          description: Recovery options
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryOptions' }
+        '401':
+          $ref: '#/components/responses/InvalidToken'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: startRecovery
+      tags: [recovery]
+      summary: Start a recovery with a new address — send OTP to the new address
+      description: |
+        Started with the email-binding token of a follow-up registration (scope
+        `zeta:email-verify`) instead of confirming the OTP sent to the lost address. The
+        underlying Authorization Code Flow MUST meet the minimum `acr` for step-up;
+        otherwise `401 insufficient_user_authentication` and the client repeats the flow with
         `acr_values`.
 
-        The guard sends an OTP (N8) to the new address; the re-binding is created only after
-        `POST /zeta/identity/rebind/verify`. At most one open re-binding per identity; while
-        one is open, further starts are rejected with `400 invalid_request`. After
-        an abort new starts are rejected for 7 days with
-        `429 rate_limit_exceeded` and `Retry-After`. If re-binding is disabled at this guard: `403 access_denied`.
+        The authorization server fixes the number of required proofs at the time of this
+        request. If fewer different methods are active than required, it answers
+        `403 access_denied` and opens no recovery. It discards an open challenge of this
+        registration and sends an OTP (N8) to the new address; the recovery is opened only
+        after `POST /zeta/identity/recovery/verify`.
+
+        A new start of the same registration replaces an open recovery: proofs already
+        given lapse, the end of the period stays that of the first opening for this
+        registration. After the period has expired no recovery is opened for this
+        registration (`400 challenge_expired`); the client registers again. Recoveries of
+        different registrations of the same identity are independent.
 
         There is no other recovery path, in particular none via the provider or an
-        administration interface.
+        administration interface. Release by the health insurer (`/zeta/identity/recovery-grant`)
+        follows from ZETA Stufe 3; until then the guard does not expose these routes.
       x-zeta-step-up: acr
       security:
         - emailBindingToken: [zeta:email-verify]
@@ -985,61 +1041,45 @@ paths:
             schema: { $ref: '#/components/schemas/EmailRequest' }
       responses:
         '202':
-          description: OTP sent to the new address (N8); complete via `POST /zeta/identity/rebind/verify`.
+          description: OTP sent to the new address (N8); complete via `POST /zeta/identity/recovery/verify`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OtpChallenge' }
         '400':
-          description: invalid_request — invalid address or a re-binding is already open
+          description: >-
+            invalid_request — invalid address, or address equals F1 or a stored recovery
+            address | challenge_expired — the recovery period of this registration has
+            expired (until the registration is discarded); register again
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
         '401':
           $ref: '#/components/responses/StepUpRequired'
         '403':
-          description: access_denied — re-binding disabled at this guard
+          description: >-
+            access_denied — fewer different active methods than required; no recovery is
+            opened
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
         '429':
-          description: >-
-            rate_limit_exceeded — blocking period after an abort (7 days) |
-            otp_send_limited — OTP limits. Both with `Retry-After`.
-          headers:
-            Retry-After:
-              $ref: '#/components/headers/RetryAfter'
-          content:
-            application/json:
-              schema: { $ref: '../schemas/zeta-error.yaml' }
+          $ref: '#/components/responses/OtpSendLimited'
         '500':
           $ref: '#/components/responses/ServerError'
         '503':
           $ref: '#/components/responses/Unavailable'
 
-  /zeta/identity/rebind/verify:
+  /zeta/identity/recovery/verify:
     post:
-      operationId: verifyRebind
+      operationId: verifyRecoveryAddress
       tags: [recovery]
-      summary: Confirm the new address and create the re-binding
+      summary: Confirm the new address and open the recovery
       description: |
-        Confirms the OTP sent to the new address and creates the re-binding with a
-        deadline of at least 7 days. The guard sends N6 to the bound (lost) address
-        with the objection token in `Reply-To` and by push to all clients of the
-        identity. Existing registrations stay usable; their use aborts the re-binding. After the deadline without abort, and while not suspended, the
-        guard completes it in one step: binds the new address as F1, removes all
-        other registrations of the identity, sets the starting registration to `bound`, resets
-        the per-identity limits for one-time codes and open registrations, invalidates a recovery code and sends N10 to the
-        previous address and N1.
-
-        **Recovery code (optional).** With a valid `recovery_code` the guard completes
-        the re-binding immediately instead of after the deadline (response `completed`); N6 and
-        N9 are not sent, N10 is. Order of checks: first the OTP, then the recovery code. If a
-        `recovery_code` is present and wrong, the WHOLE request is rejected with
-        `400 invalid_otp` (fail closed): no re-binding is created, the challenge stays open and
-        the attempt counts as a failed attempt for the challenge and for the identity. A client that sent `recovery_code` and receives `invalid_otp` asks the user
-        to check both codes; to start the re-binding with deadline it repeats without
-        `recovery_code`. If recovery codes are not enabled or re-binding is disabled,
-        a present `recovery_code` → `403 access_denied`.
+        Confirms the OTP sent to the new address. On success the authorization server opens
+        the recovery, bound to this registration and the confirmed new address, for at most
+        24 hours (Tab_ZETA_CM_Werte). Proofs follow via `POST /zeta/identity/recovery/proof`.
+        If the email-binding token expires while the recovery is open, the client obtains a
+        new one by a new Authorization Code Flow and continues.
       security:
         - emailBindingToken: [zeta:email-verify]
       parameters:
@@ -1048,17 +1088,129 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/RebindVerifyRequest' }
+            schema: { $ref: '#/components/schemas/OtpVerifyRequest' }
       responses:
         '200':
-          description: >-
-            Re-binding created (`pending` with `effective_at`) or, with a valid recovery code,
-            completed (`completed`).
+          description: Recovery opened (`open` with the number of required proofs).
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RebindStatus' }
+              schema: { $ref: '#/components/schemas/RecoveryStatus' }
         '400':
-          description: invalid_otp (OTP or recovery code wrong; request rejected as a whole) | challenge_expired
+          description: invalid_otp | challenge_expired
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '401':
+          $ref: '#/components/responses/InvalidToken'
+        '404':
+          $ref: '#/components/responses/NoOpenChallenge'
+        '429':
+          $ref: '#/components/responses/OtpSendLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /zeta/identity/recovery/send-code:
+    post:
+      operationId: sendRecoveryAddressCode
+      tags: [recovery]
+      summary: Send an OTP to a recovery address (proof with recovery address)
+      description: |
+        Sends an OTP (N7 with purpose "recovery of access") to the stored recovery address
+        chosen by the user, given by its sequence number. The client learns the number of
+        addresses from `GET /zeta/identity/recovery`, not the addresses themselves. Unlike
+        the other OTPs the validity of this code is configurable (default 2 hours,
+        Tab_ZETA_CM_Werte); afterwards it is rejected with `400 challenge_expired`. Failed
+        attempts count as failed attempts for recovery proofs.
+      security:
+        - emailBindingToken: [zeta:email-verify]
+      parameters:
+        - $ref: '#/components/parameters/DPoPProof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoverySendCodeRequest' }
+      responses:
+        '202':
+          description: OTP sent to the recovery address (N7); prove via `POST /zeta/identity/recovery/proof`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpChallenge' }
+        '400':
+          description: >-
+            invalid_request — no stored recovery address with this number |
+            challenge_expired — the recovery has expired
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '401':
+          $ref: '#/components/responses/InvalidToken'
+        '403':
+          description: access_denied — no recovery address active
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '404':
+          description: no_open_challenge — no open recovery of this registration; start a recovery
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '429':
+          $ref: '#/components/responses/OtpSendLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /zeta/identity/recovery/proof:
+    post:
+      operationId: proveRecovery
+      tags: [recovery]
+      summary: Give a recovery proof
+      description: |
+        Accepts a proof for the open recovery of the calling registration, with the method:
+          * `recovery_code` — the recovery code;
+          * `recovery_email` — the OTP sent by `POST /zeta/identity/recovery/send-code`.
+
+        A wrong proof → `400 invalid_otp`, counted as a failed attempt for recovery proofs;
+        the recovery stays open. A correct proof with a further proof required → `200` with
+        `open` and the number of remaining proofs. A correct last proof completes the
+        recovery in one atomic step → `200` with `completed`:
+          * the confirmed new address is bound as F1; a recovery address equal to it is
+            removed;
+          * all other registrations of the TI identity are removed;
+          * the calling registration becomes `bound`;
+          * per-identity counters and blocks for one-time codes and open registrations are reset;
+          * the recovery code used becomes invalid; all other open recoveries and challenges
+            of the identity are discarded;
+          * methods not used and recovery addresses are kept;
+          * N10 to the previous address and the recovery addresses, and N1.
+
+        Full access and refresh tokens are then obtained by token exchange as after
+        `POST /zeta/identity/bind-email/verify`. The client then shows the active methods
+        and offers to set up new ones.
+      security:
+        - emailBindingToken: [zeta:email-verify]
+      parameters:
+        - $ref: '#/components/parameters/DPoPProof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoveryProofRequest' }
+      responses:
+        '200':
+          description: Proof accepted (`open` with remaining proofs, or `completed`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryStatus' }
+        '400':
+          description: >-
+            invalid_otp — proof wrong (retry up to the failed-attempt limit) |
+            challenge_expired — the recovery has expired (until the registration is
+            discarded), or the OTP of the recovery address has expired
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
@@ -1066,8 +1218,160 @@ paths:
           $ref: '#/components/responses/InvalidToken'
         '403':
           description: >-
-            access_denied — re-binding disabled at this guard, or `recovery_code`
-            sent while recovery codes are not enabled
+            access_denied — the method is not active or not supported, or was already
+            used in this recovery
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '404':
+          description: no_open_challenge — no open recovery of this registration; start a recovery
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '429':
+          $ref: '#/components/responses/OtpSendLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /zeta/identity/recovery-methods:
+    get:
+      operationId: getRecoveryMethods
+      tags: [recovery]
+      summary: Show the recovery methods of the identity
+      description: |
+        For a registration in `bound`. Returns the active methods: the issuance time of the
+        recovery code (never the code or its hash) and the recovery addresses masked with
+        their sequence number. Per method: whether it is recognised, whether it is
+        recoverable, and whether the calling registration may remove it without proof.
+        Further: whether adding a method requires a proof and which methods are admissible
+        as proof. The client uses this to offer only admissible changes.
+
+        Terms (one configurable period, default 30 days):
+          * recognised — set up for at least the period and not used in a recovery within it;
+          * recoverable — existed at the last completed recovery within the period, was not
+            recognised then and not used in it. The registration that completed that
+            recovery may remove it without proof.
+      security:
+        - managementToken: [zeta:client-management]
+      parameters:
+        - $ref: '#/components/parameters/DPoPProof'
+      responses:
+        '200':
+          description: Recovery methods
+          headers:
+            Cache-Control:
+              description: "`no-store`"
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryMethods' }
+        '401':
+          $ref: '#/components/responses/InvalidToken'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /zeta/identity/recovery-email:
+    post:
+      operationId: addRecoveryEmail
+      tags: [recovery]
+      summary: Add a recovery address — start
+      description: |
+        For a registration in `bound`; at most two recovery addresses, different from F1 and
+        from each other. Requires step-up. The authorization server sends an OTP (N7 with
+        purpose "adding a recovery address") to F1. If a proof is required (see
+        `GET /zeta/identity/recovery-methods`), the client names the method in `proof_method`;
+        for a recovery address the authorization server also sends an OTP (N7 with purpose
+        "confirmation of a change of the recovery methods") to that address. Without an
+        admissible method where a proof is required → `403 access_denied` before any OTP is
+        sent, no failed attempt counted.
+
+        Next: `POST /zeta/identity/recovery-email/verify` with the OTP to F1 and the proof;
+        then an OTP (N8) goes to the new address, confirmed by a second
+        `POST /zeta/identity/recovery-email/verify`. The address is stored only then; N13 follows.
+      x-zeta-step-up: always
+      security:
+        - managementToken: [zeta:email-change]
+      parameters:
+        - $ref: '#/components/parameters/DPoPProof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoveryEmailRequest' }
+      responses:
+        '202':
+          description: OTP sent to F1 (N7), and to the recovery address named as proof; complete via `POST /zeta/identity/recovery-email/verify`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpChallenge' }
+        '400':
+          description: >-
+            invalid_request — invalid address, address equals F1 or a stored recovery
+            address, or a third recovery address
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '401':
+          $ref: '#/components/responses/StepUpRequired'
+        '403':
+          description: access_denied — proof required but no admissible method named
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '429':
+          $ref: '#/components/responses/OtpSendLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /zeta/identity/recovery-email/verify:
+    post:
+      operationId: verifyRecoveryEmail
+      tags: [recovery]
+      summary: Add a recovery address — confirm (two steps)
+      description: |
+        Only from the registration that started the change (`403 forbidden_target`
+        otherwise).
+          1. First call: `code` = OTP to F1, `proof` = the required proof (recovery code or
+             OTP to the named recovery address). Both codes belong to one challenge; their
+             failed attempts count together for the per-challenge limit. A wrong proof
+             counts as a failed attempt for recovery proofs. On success an OTP (N8) goes to
+             the new address → `202`.
+          2. Second call: `code` = OTP to the new address, without `proof`. On success the
+             address is stored and N13 sent → `204`.
+      security:
+        - managementToken: [zeta:email-change]
+      parameters:
+        - $ref: '#/components/parameters/DPoPProof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeVerifyRequest' }
+      responses:
+        '202':
+          description: OTP to F1 and proof confirmed; OTP sent to the new address (N8).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpChallenge' }
+        '204':
+          description: Recovery address stored.
+        '400':
+          description: invalid_otp — OTP or proof wrong | challenge_expired
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '401':
+          $ref: '#/components/responses/InvalidToken'
+        '403':
+          description: forbidden_target — the open challenge belongs to another registration
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
@@ -1080,74 +1384,94 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
 
-  /zeta/identity/rebind/status:
-    get:
-      operationId: getRebindStatus
+  /zeta/identity/recovery-removal:
+    post:
+      operationId: removeRecoveryMethod
       tags: [recovery]
-      summary: Status of the re-binding started by the caller
+      summary: Remove the recovery code or a recovery address — start
       description: |
-        Returns the status of the re-binding to the registration that started it, until
-        7 days after the deadline. Authorised by that registration's client
-        assertion (F2) — its email-binding token has expired long before the deadline. Own path
-        so that the path has exactly one authorisation class (pass-through at the PEP).
-          * `pending` with `effective_at`;
-          * `suspended` with `effective_at` (deadline and aborts continue, the
-            re-binding is not completed while suspended);
-          * `aborted` with `abort_reason`: `device_used`, `address_login`
-            (no. 2), `cancelled` (no. 3), `reply_received` (no. 4). After an abort the starting
-            registration falls under the deadline for discarding incomplete registrations;
-          * `completed` — the registration is `bound`; tokens via a new Authorization Code
-            Flow.
-        The categories tell the caller which channel the owner still controls (device, bound
-        address, reply to N6). This is accepted: the caller already holds IDP access, and the
-        information helps a legitimate user whose old address still answers automatically.
+        For a registration in `bound`. Requires step-up. The authorization server sends an
+        OTP (N7 with purpose "change of the recovery methods") to F1. As proof it requires
+        the method to be removed itself or a recognised method; the registration that
+        completed the last recovery removes a recoverable method without proof. For a
+        recovery address as proof it also sends an OTP (N7 with purpose "confirmation of a
+        change of the recovery methods") to that address. Without an admissible method where
+        a proof is required → `403 access_denied` before any OTP is sent, no failed attempt
+        counted. Re-enabling a removed method is a new setup.
+      x-zeta-step-up: always
       security:
-        - clientAssertion: []   # registration that started the re-binding
+        - managementToken: [zeta:email-change]
+      parameters:
+        - $ref: '#/components/parameters/DPoPProof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoveryRemovalRequest' }
       responses:
-        '200':
-          description: Status of the re-binding
+        '202':
+          description: OTP sent to F1 (N7), and to the recovery address named as proof; complete via `POST /zeta/identity/recovery-removal/verify`.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/RebindStatus' }
-        '401':
-          $ref: '#/components/responses/InvalidClient'
-        '404':
-          description: invalid_request — no re-binding started by this registration within the retention period
+              schema: { $ref: '#/components/schemas/OtpChallenge' }
+        '400':
+          description: invalid_request — the method to remove does not exist
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
+        '401':
+          $ref: '#/components/responses/StepUpRequired'
+        '403':
+          description: access_denied — proof required but no admissible method named
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '429':
+          $ref: '#/components/responses/OtpSendLimited'
         '500':
           $ref: '#/components/responses/ServerError'
         '503':
           $ref: '#/components/responses/Unavailable'
 
-  /zeta/identity/rebind/cancel:
+  /zeta/identity/recovery-removal/verify:
     post:
-      operationId: cancelRebind
+      operationId: verifyRecoveryRemoval
       tags: [recovery]
-      summary: Abort an open re-binding from an existing client
-      description: >-
-        Aborts the open re-binding of the caller's TI identity and sends N9.
-        Any successful request of another fully registered registration of the identity
-        already aborts it (no. 1); this operation makes the abort explicit and counts as a
-        deliberate objection when re-bindings accumulate across identities. No request body. Own path so that each path
-        has exactly one authorisation class and scope (A_25668-01).
+      summary: Remove the recovery code or a recovery address — confirm
+      description: |
+        `code` = OTP to F1, `proof` = the required proof. Only from the registration that
+        started the removal (`403 forbidden_target` otherwise). Both codes belong to one
+        challenge. A wrong OTP to F1 counts per one-time-code limits, a wrong proof as a
+        failed attempt for recovery proofs. On success the method or address is deleted and
+        N13 sent, when removing a recovery address also to that address.
       security:
-        - managementToken: [zeta:client-management]
+        - managementToken: [zeta:email-change]
       parameters:
         - $ref: '#/components/parameters/DPoPProof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeVerifyRequest' }
       responses:
         '204':
-          description: Re-binding aborted
+          description: Method removed.
         '400':
-          description: invalid_request — no open re-binding
+          description: invalid_otp — OTP or proof wrong | challenge_expired
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
         '401':
           $ref: '#/components/responses/InvalidToken'
+        '403':
+          description: forbidden_target — the open challenge belongs to another registration
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '404':
+          $ref: '#/components/responses/NoOpenChallenge'
         '429':
-          $ref: '#/components/responses/RateLimitExceeded'
+          $ref: '#/components/responses/OtpSendLimited'
         '500':
           $ref: '#/components/responses/ServerError'
         '503':
@@ -1157,27 +1481,41 @@ paths:
     post:
       operationId: requestRecoveryCode
       tags: [recovery]
-      summary: Request a recovery code (optional) — start
-      description: >-
-        Only if recovery codes are enabled for this Fachdienst; otherwise
-        `403 access_denied`. Requires step-up. The guard sends an OTP (N7 with purpose
-        "issuing a recovery code") to the BOUND address and binds the challenge to the calling
-        registration. The OTP mail is also the notification of the issuance.
+      summary: Issue or replace the recovery code — start
+      description: |
+        For a registration in `bound`; every guard supports recovery codes, the provider
+        cannot disable them. Requires step-up. The guard sends an OTP (N7 with purpose
+        "issuing a recovery code") to the BOUND address and binds the challenge to the
+        calling registration.
+
+        Proof: issuing when no valid code exists needs a proof only if F1 was bound or
+        changed within the period and a method exists that was neither used in a recovery
+        within the period nor is recoverable. Replacing a valid code always needs the code
+        itself or a recognised method. See `GET /zeta/identity/recovery-methods`. The client
+        names the method in the request body; without an admissible method where a proof is
+        required → `403 access_denied` before any OTP is sent.
       x-zeta-step-up: always
       security:
         - managementToken: [zeta:email-change]
       parameters:
         - $ref: '#/components/parameters/DPoPProof'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProofSelection' }
       responses:
         '202':
-          description: OTP sent to the bound address (N7); complete via `POST /zeta/identity/recovery-code/verify`.
+          description: >-
+            OTP sent to the bound address (N7), and to the recovery address named as proof;
+            complete via `POST /zeta/identity/recovery-code/verify`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OtpChallenge' }
         '401':
           $ref: '#/components/responses/StepUpRequired'
         '403':
-          description: access_denied — recovery codes not enabled
+          description: access_denied — proof required but no admissible method named
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
@@ -1192,14 +1530,16 @@ paths:
     post:
       operationId: issueRecoveryCode
       tags: [recovery]
-      summary: Request a recovery code (optional) — confirm and receive the code
+      summary: Issue or replace the recovery code — confirm and receive the code
       description: >-
-        Confirms the OTP from `POST /zeta/identity/recovery-code`; only from the same
-        registration (`403 forbidden_target` otherwise). The guard generates a recovery code
-        from a CSPRNG (16 characters Base32, 80 bit), delivers it ONCE in this response and
-        stores only a salted hash; an existing code of the identity becomes invalid (at most
-        one valid code per identity). Issuance is written to the user and audit log.
-        The client SHOULD guide the user to keep the code outside the device.
+        Confirms the OTP from `POST /zeta/identity/recovery-code` (`code`) and, if required,
+        the proof (`proof`); only from the same registration (`403 forbidden_target`
+        otherwise). The guard generates a recovery code from a CSPRNG (16 characters Base32,
+        80 bit), delivers it ONCE in this response and stores only a salted hash with the
+        issuance time; an existing code of the identity becomes invalid (at most one valid
+        code per identity). A later change of F1 does not invalidate the code. Sends N13;
+        issuance and replacement are written to the user and audit log. The client SHOULD
+        guide the user to keep the code outside the device.
       security:
         - managementToken: [zeta:email-change]
       parameters:
@@ -1208,7 +1548,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/OtpVerifyRequest' }
+            schema: { $ref: '#/components/schemas/ChangeVerifyRequest' }
       responses:
         '200':
           description: Recovery code (delivered once)
@@ -1220,16 +1560,14 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RecoveryCodeResponse' }
         '400':
-          description: invalid_otp | challenge_expired
+          description: invalid_otp — OTP or proof wrong | challenge_expired
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
         '401':
           $ref: '#/components/responses/InvalidToken'
         '403':
-          description: >-
-            forbidden_target — the open challenge belongs to another registration |
-            access_denied — recovery codes not enabled
+          description: forbidden_target — the open challenge belongs to another registration
           content:
             application/json:
               schema: { $ref: '../schemas/zeta-error.yaml' }
@@ -1322,8 +1660,8 @@ components:
         (token, DPoP proof including replay, audience, scope of the path) and again by the
         authorization server. Scopes:
           * `zeta:email-binding` — register the address at first use;
-          * `zeta:email-verify` — re-send and confirm the OTP, start a
-            re-binding.
+          * `zeta:email-verify` — re-send and confirm the OTP; recovery
+            (`/zeta/identity/recovery*`).
     managementToken:
       type: http
       scheme: dpop
@@ -1510,7 +1848,7 @@ components:
       type: object
       description: >-
         Address for first-use binding (`bind-email`), email change
-        (`identity/email`) or re-binding (`identity/rebind`).
+        (`identity/email`) or recovery (`identity/recovery`).
       additionalProperties: false
       required: [email]
       properties:
@@ -1535,7 +1873,10 @@ components:
         expires_in:
           type: integer
           minimum: 1
-          description: Challenge lifetime in seconds (at most 600).
+          description: >-
+            Challenge lifetime in seconds: at most 600; for an OTP to a recovery address
+            during recovery (`/zeta/identity/recovery/send-code`) the configured validity
+            (default 7200).
 
     OtpVerifyRequest:
       type: object
@@ -1559,22 +1900,6 @@ components:
       pattern: '^[0-9]{8,10}$'
       example: "12345678"
 
-    RebindVerifyRequest:
-      type: object
-      description: >-
-        Confirmation of the OTP sent to the new address of a re-binding, optionally
-        with a recovery code.
-      additionalProperties: false
-      required: [verify_type, code]
-      properties:
-        verify_type:
-          type: string
-          const: email_otp
-        code:
-          $ref: '#/components/schemas/OtpCode'
-        recovery_code:
-          $ref: '#/components/schemas/RecoveryCode'
-
     RecoveryCode:
       type: string
       description: >-
@@ -1591,35 +1916,271 @@ components:
         recovery_code:
           $ref: '#/components/schemas/RecoveryCode'
 
-    RebindStatus:
+    RecoveryMethod:
+      type: string
+      description: >-
+        Recovery method: `recovery_code` (WV1) or `recovery_email` (WV2, recovery address).
+        Further methods follow from ZETA Stufe 3.
+      enum: [recovery_code, recovery_email]
+
+    RecoveryEmailNumber:
+      type: integer
+      description: Sequence number of a stored recovery address (as in `GET /zeta/identity/recovery-methods`).
+      minimum: 1
+      maximum: 2
+
+    RecoveryOptions:
       type: object
-      description: Status of a re-binding.
+      description: Recovery options of the identity; never addresses or their content.
+      additionalProperties: false
+      required: [active_methods, recovery_email_count, required_proofs]
+      properties:
+        active_methods:
+          type: array
+          uniqueItems: true
+          maxItems: 2
+          items: { $ref: '#/components/schemas/RecoveryMethod' }
+        recovery_email_count:
+          type: integer
+          minimum: 0
+          maximum: 2
+        required_proofs:
+          type: integer
+          minimum: 1
+          maximum: 2
+          description: Number of different methods required to complete a recovery.
+
+    RecoveryStatus:
+      type: object
+      description: Status of the recovery of the calling registration.
       additionalProperties: false
       required: [status]
       properties:
         status:
           type: string
-          enum: [pending, suspended, aborted, completed]
-        effective_at:
+          enum: [open, completed]
+        remaining_proofs:
           type: integer
-          description: Deadline (Unix time, seconds); present for `pending` and `suspended`.
-        abort_reason:
-          type: string
-          description: Present for `aborted`.
-          enum: [device_used, address_login, cancelled, reply_received]
+          minimum: 1
+          maximum: 2
+          description: Number of proofs still required; present for `open`.
+        used_methods:
+          type: array
+          uniqueItems: true
+          maxItems: 2
+          description: Methods already proven in this recovery.
+          items: { $ref: '#/components/schemas/RecoveryMethod' }
+        expires_at:
+          type: integer
+          description: End of the recovery period (Unix time, seconds); present for `open`.
       allOf:
         - if:
-            properties: { status: { enum: [pending, suspended] } }
+            properties: { status: { const: open } }
           then:
-            required: [effective_at]
+            required: [remaining_proofs, expires_at]
             properties:
-              effective_at: { type: integer }
+              remaining_proofs: { type: integer }
+              expires_at: { type: integer }
+
+    RecoverySendCodeRequest:
+      type: object
+      additionalProperties: false
+      required: [recovery_email]
+      properties:
+        recovery_email:
+          $ref: '#/components/schemas/RecoveryEmailNumber'
+
+    RecoveryProofRequest:
+      type: object
+      description: >-
+        Proof for an open recovery. For `recovery_code` the code is the recovery code, for
+        `recovery_email` the OTP sent by `POST /zeta/identity/recovery/send-code`.
+      additionalProperties: false
+      required: [method, code]
+      properties:
+        method:
+          $ref: '#/components/schemas/RecoveryMethod'
+        code:
+          $ref: '#/components/schemas/ProofCode'
+      allOf:
         - if:
-            properties: { status: { const: aborted } }
+            properties: { method: { const: recovery_code } }
           then:
-            required: [abort_reason]
             properties:
-              abort_reason: { type: string }
+              code: { $ref: '#/components/schemas/RecoveryCode' }
+        - if:
+            properties: { method: { const: recovery_email } }
+          then:
+            properties:
+              code: { $ref: '#/components/schemas/OtpCode' }
+
+    ProofCode:
+      type: string
+      description: A recovery code (16 characters Base32) or an OTP (8–10 digits).
+      pattern: '^([A-Z2-7]{16}|[0-9]{8,10})$'
+
+    ProofSelection:
+      type: object
+      description: >-
+        Method named as proof when a change of the recovery methods starts. Required only if
+        the change requires a proof (`GET /zeta/identity/recovery-methods`). For
+        `recovery_email` the authorization server sends an OTP to the recovery address with
+        the given number.
+      additionalProperties: false
+      properties:
+        proof_method:
+          $ref: '#/components/schemas/RecoveryMethod'
+        proof_recovery_email:
+          $ref: '#/components/schemas/RecoveryEmailNumber'
+      allOf:
+        - if:
+            properties: { proof_method: { const: recovery_email } }
+            required: [proof_method]
+          then:
+            required: [proof_recovery_email]
+        - if:
+            properties: { proof_method: { const: recovery_code } }
+            required: [proof_method]
+          then:
+            not: { required: [proof_recovery_email] }
+        - if:
+            not: { required: [proof_method] }
+          then:
+            not: { required: [proof_recovery_email] }
+
+    RecoveryEmailRequest:
+      type: object
+      description: New recovery address, optionally with the method named as proof.
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Same rules as `EmailRequest.email`.
+        proof_method:
+          $ref: '#/components/schemas/RecoveryMethod'
+        proof_recovery_email:
+          $ref: '#/components/schemas/RecoveryEmailNumber'
+      allOf:
+        - if:
+            properties: { proof_method: { const: recovery_email } }
+            required: [proof_method]
+          then:
+            required: [proof_recovery_email]
+        - if:
+            not: { required: [proof_method] }
+          then:
+            not: { required: [proof_recovery_email] }
+
+    RecoveryRemovalRequest:
+      type: object
+      description: >-
+        Method to remove (`method`; for `recovery_email` with `recovery_email`), optionally
+        with the method named as proof. The method to remove may itself be named as proof.
+      additionalProperties: false
+      required: [method]
+      properties:
+        method:
+          $ref: '#/components/schemas/RecoveryMethod'
+        recovery_email:
+          $ref: '#/components/schemas/RecoveryEmailNumber'
+        proof_method:
+          $ref: '#/components/schemas/RecoveryMethod'
+        proof_recovery_email:
+          $ref: '#/components/schemas/RecoveryEmailNumber'
+      allOf:
+        - if:
+            properties: { method: { const: recovery_email } }
+          then:
+            required: [recovery_email]
+          else:
+            not: { required: [recovery_email] }
+        - if:
+            properties: { proof_method: { const: recovery_email } }
+            required: [proof_method]
+          then:
+            required: [proof_recovery_email]
+        - if:
+            not: { required: [proof_method] }
+          then:
+            not: { required: [proof_recovery_email] }
+
+    ChangeVerifyRequest:
+      type: object
+      description: >-
+        Confirmation of a change of the recovery methods: `code` = OTP (to F1, or in the
+        second step of adding a recovery address to the new address), `proof` = recovery
+        code or OTP to the recovery address named as proof. `proof` only in the first
+        confirmation request and only if a proof was required.
+      additionalProperties: false
+      required: [verify_type, code]
+      properties:
+        verify_type:
+          type: string
+          const: email_otp
+        code:
+          $ref: '#/components/schemas/OtpCode'
+        proof:
+          $ref: '#/components/schemas/ProofCode'
+
+    RecoveryMethods:
+      type: object
+      description: >-
+        Active recovery methods of the identity. Never the recovery code or its hash;
+        addresses only masked.
+      additionalProperties: false
+      required: [recovery_emails, add_requires_proof]
+      properties:
+        recovery_code:
+          $ref: '#/components/schemas/RecoveryCodeInfo'
+        recovery_emails:
+          type: array
+          maxItems: 2
+          items: { $ref: '#/components/schemas/RecoveryEmailInfo' }
+        add_requires_proof:
+          type: boolean
+          description: >-
+            `true` if adding a recovery address or issuing a recovery code (when none is
+            valid) requires a proof.
+        add_proof_methods:
+          type: array
+          maxItems: 3
+          description: Methods admissible as proof when adding; present if `add_requires_proof`.
+          items: { $ref: '#/components/schemas/ProofSelection' }
+
+    RecoveryCodeInfo:
+      type: object
+      description: The valid recovery code (only metadata).
+      additionalProperties: false
+      required: [issued_at, recognized, recoverable, removable_without_proof]
+      properties:
+        issued_at:
+          type: integer
+          description: Issuance time (Unix time, seconds).
+        recognized: { type: boolean }
+        recoverable: { type: boolean }
+        removable_without_proof: { type: boolean }
+
+    RecoveryEmailInfo:
+      type: object
+      description: One stored recovery address.
+      additionalProperties: false
+      required: [number, email_masked, added_at, recognized, recoverable, removable_without_proof]
+      properties:
+        number:
+          $ref: '#/components/schemas/RecoveryEmailNumber'
+        email_masked:
+          type: string
+          maxLength: 254
+          description: Masked address (e.g. `a***@d***.de`).
+        added_at:
+          type: integer
+          description: Time the address was stored (Unix time, seconds).
+        recognized: { type: boolean }
+        recoverable: { type: boolean }
+        removable_without_proof: { type: boolean }
 
     ClientList:
       type: object
@@ -1710,7 +2271,7 @@ components:
           description: |
             Event (A_25749). Open enum; clients display unknown values
             generically.
-              * `client_added` — registration reached `bound` (first use, follow-up, re-binding)
+              * `client_added` — registration reached `bound` (first use, follow-up, recovery)
               * `client_added_crossguard` — fast-path registration
               * `client_removed` — deletion by another client or by the maximum number
               * `client_self_deregistered` — self-deregistration
@@ -1719,8 +2280,10 @@ components:
               * `email_changed`
               * `key_rollover`
               * `otp_limit_reached` — per-identity limit for one-time codes reached
-              * `rebind_started`, `rebind_aborted`, `rebind_completed`
-              * `recovery_code_issued`, `recovery_code_used`
+              * `recovery_started`, `recovery_completed` — with `recovery_methods`
+              * `recovery_code_issued`, `recovery_code_replaced`, `recovery_code_removed`,
+                `recovery_code_used`
+              * `recovery_email_added`, `recovery_email_removed`
           x-extensible-enum:
             - client_added
             - client_added_crossguard
@@ -1731,11 +2294,14 @@ components:
             - email_changed
             - key_rollover
             - otp_limit_reached
-            - rebind_started
-            - rebind_aborted
-            - rebind_completed
+            - recovery_started
+            - recovery_completed
             - recovery_code_issued
+            - recovery_code_replaced
+            - recovery_code_removed
             - recovery_code_used
+            - recovery_email_added
+            - recovery_email_removed
         client_id:
           type: string
           maxLength: 128
@@ -1757,4 +2323,11 @@ components:
           maxLength: 254
           description: >-
             Affected address, masked (e.g. `a***@d***.de`); for `email_added`,
-            `email_changed` and re-binding events.
+            `email_changed`, `recovery_email_added`, `recovery_email_removed` and
+            recovery events.
+        recovery_methods:
+          type: array
+          uniqueItems: true
+          maxItems: 2
+          description: Methods used; for `recovery_started` and `recovery_completed`.
+          items: { $ref: '#/components/schemas/RecoveryMethod' }

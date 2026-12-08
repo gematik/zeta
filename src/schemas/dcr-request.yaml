@@ -1,5 +1,5 @@
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "2.0.2"
+schemaVersion: "2.0.3"
 title: RegistrationRequest
 description: >-
   Payload Schema für den DCR POST /register Body.
@@ -108,6 +108,10 @@ description: >-
   posture-apple.yaml 2.0.0) nutzt puk_client_sig_bytes nur noch über den
   jkt und die base64url-dekodierte Nonce; definitions/puk_client_sig_bytes
   und definitions/nonce sind entsprechend angepasst.
+
+  Präzisierung 2.0.3 (nur Beschreibung, gültige Instanzen unverändert):
+  Die Beschreibung von definitions/user_email nennt die Endpunkte der
+  Wiederherstellung statt der entfallenen Neubindung.
 
   Auswahl des Zweigs: attestation_type lesen; fehlt das Feld, gilt "software"
   (Requests nach Schema 1.0.0). tpm | apple | android | zeta_attestation_token
@@ -848,7 +852,8 @@ definitions:
       POST /zeta/identity/bind-email übermittelt (nur bei Erstnutzung einer Identität);
       bei Folgeregistrierung sendet der AuthS das OTP an die gespeicherte Adresse.
       Siehe Abb-ZETA-OIDC-Token-Bezug.puml. Die Endpunkte der
-      Client-Management-API (POST /zeta/identity/bind-email, /email, /rebind)
+      Client-Management-API (POST /zeta/identity/bind-email, /email, /recovery,
+      /recovery-email)
       verwenden nicht diese Definition, sondern EmailRequest in
       zeta-guard-client-management.yaml (gleiche Bedeutung, zusätzlich höchstens
       254 Zeichen). Diese Definition ist informativ und wird im Schema nicht

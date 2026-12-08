@@ -1,10 +1,10 @@
 # Änderungsliste gemSpec_ZETA — Client-Registry für redirect_uris und Erweiterung des Provisioning Images
 
-**Stand:** 2026-09-29 · **Bezug:** gemSpec_ZETA V2.0.0 CC (r1737981)
+**Stand:** 2026-09-29, Abschnitte B und D.5 angepasst am 2026-12-07 · **Bezug:** gemSpec_ZETA V2.0.0 CC (r1737981)
 **Anlass:** Die Spezifikation sagt, dass der Authorization Server beim DCR prüft, ob die übergebenen `redirect_uris`
 registriert sind (Hinweis zu Abb-ZETA-DCR-für-mobile-Clients). Sie legt aber nicht fest, woher der AuthS die
 registrierten URIs bekommt. Das Provisioning Image (5.6.5.1) enthält sie nicht, die Policy-Daten auch nicht.
-Zusätzlich wird das Provisioning Image um ein Zertifikat für die Pseudonymisierung erweitert (Abschnitt B).
+Das Zertifikat für die Pseudonymisierung ist nicht mehr Teil dieser Liste (Abschnitt B).
 **Repo-Stand:** Neues Schema `client-registry.yaml` 1.0.0 mit Beispiel
 `examples/schemas/client-registry/client-registry.json`. Querverweise in `dcr-request.yaml` 1.1.2,
 `as-entity-statement.yaml` 1.0.1 und `zeta-error.yaml` 1.3.0 (Fehlercode `invalid_redirect_uri`). Diese Liste enthält,
@@ -84,12 +84,18 @@ Siehe offenen Punkt D.1 zur Freigabe durch den Federation Master.
 
 ## B. Kapitel 5.6.5 — Provisioning Image
 
-Das Provisioning Image erhält zwei neue Verzeichnisse:
+Das Provisioning Image erhält ein neues Verzeichnis:
 
 | Verzeichnis | Inhalt | Verwendet von | Anlass |
 | --- | --- | --- | --- |
 | `/client-registry/` | Zuordnung `product_id` → `redirect_uris` nach [client-registry.yaml] | PDP Authorization Server | Prüfung der `redirect_uris` (A_xxxx1, A_xxxx3), Entity Statement (A_25656-01) |
-| `/pseudonymization-key/` | X.509-Zertifikat (PEM), mit dem Pseudonyme erzeugt werden | PDP Policy Engine (OPA) | Pseudonymisierung von KVNR und Telematik-ID im Decision Log (A_28867), einheitlich über alle ZETA Guard Instanzen einer Umgebung |
+
+Das Pseudonymisierungszertifikat gehört nicht mehr zu dieser Liste. Es ist in gemSpec_ZETA 5.1.3 (A_30844 bis
+A_30846) und [gemSpec_Krypt] A_28578-01 geregelt; Ablage und Wechsel über das Provisioning Image beschreibt
+[provisioning-image-quellen.md](../zeta-guard-provisioning/provisioning-image-quellen.md): Verzeichnis
+`/pseudonymization-certs/` mit einer oder mehreren PEM-Dateien, Auswahl des gültigen Zertifikats mit dem spätesten
+`notBefore`. Pseudonyme nach A_28578-01 sind nicht über Instanzen verknüpfbar; jede Pseudonymisierung ergibt ein
+anderes Pseudonym.
 
 ### 5.6.5.1 Struktur und Inhalt — Verzeichnisbaum und Beschreibung ergänzen
 
@@ -116,8 +122,6 @@ Verzeichnisbaum ersetzen (neue Einträge markiert):
  |   |   '-- GEM.RCA7.pem
  |   '-- signers
  |       '-- ZETA_PIPPAP_Policies_03.06.2026_16_31.pem
- |-- pseudonymization-key                <- neu
- |   '-- pseudonymization-key.pem
  |-- roots.json
  |-- ti-roots
  |   '-- roots.json
@@ -132,13 +136,8 @@ Nach dem Absatz zu `.revision` ergänzen:
 
 > `/client-registry/`: Client-Registry nach [client-registry.yaml]. Sie enthält je `product_id` die nach A_29723-01
 > gemeldeten `redirect_uris`.
->
-> `/pseudonymization-key/`: X.509-Zertifikat im PEM-Format, dessen Schlüssel die PDP Policy Engine zur
-> Pseudonymisierung von KVNR und Telematik-ID im Decision Log verwendet (A_xxxx4). Alle ZETA Guard Instanzen einer
-> Umgebung erhalten dasselbe Zertifikat und bilden damit für denselben Identifikator dasselbe Pseudonym. So bleiben
-> Ereignisse derselben Identität im TI-SIEM über alle Fachdienste hinweg verknüpfbar.
 
-Die Dateinamen in beiden Verzeichnissen sind nach A_29738 dynamisch zu ermitteln.
+Die Dateinamen im Verzeichnis sind nach A_29738 dynamisch zu ermitteln.
 
 In die Liste der Annexe `[client-registry.yaml]` mit Link
 `https://raw.githubusercontent.com/gematik/zeta/refs/heads/main/src/schemas/client-registry.yaml` aufnehmen.
@@ -154,20 +153,6 @@ dem Punkt „Plattform-Attestierung“ ergänzen:
 > - **Client-Metadaten:** Die Client-Registry unter `/client-registry/` MUSS als Referenz für die Prüfung der
 >   `redirect_uris` (A_xxxx1, A_xxxx3) und für die `redirect_uris` im Entity Statement (A_25656-01) verwendet werden.
 
-### Neu: A_xxxx4 (5.6.5.3) — PDP Policy Engine, Pseudonymisierung im Decision Log
-
-> Die PDP Policy Engine MUSS KVNR und Telematik-ID in den Decision Logs nach A_28867 ausschließlich als Pseudonym
-> ausweisen. Sie MUSS das Pseudonym mit dem Schlüssel des X.509-Zertifikats aus `/pseudonymization-key/` des
-> Provisioning Images bilden und DARF NICHT eigene oder instanzspezifische Schlüssel dafür verwenden. Das gilt für
-> die aktive Instanz und die Simulations-Instanz (A_25739-03) und für alle Stellen des Decision Logs, an denen die
-> Identifikatoren vorkommen (Input, Result, Reasons).
-
-**Hinweis:** OPA schreibt standardmäßig den vollständigen Input in den Decision Log. Ohne Maskierung stünden KVNR und
-Telematik-ID dort im Klartext, z. B. aus den Claims des Subject Tokens bzw. ID Tokens.
-
-Die Integrität des Zertifikats ist über die Signatur des Provisioning Images abgesichert (A_29739). Verfahren und
-Umsetzung in OPA sind noch festzulegen (D.5).
-
 ### A_29743 → A_29743-01 (5.6.5.4) — Aktualisierung der Provisioning Daten
 
 Heute: „zyklisch“ ohne Intervall. Das Entfernen einer `redirect_uri` ist sicherheitsrelevant und braucht eine
@@ -177,13 +162,13 @@ begrenzte Wirkzeit.
 
 > Der ZETA Guard MUSS mindestens einmal pro Stunde prüfen, ob eine neue Version vorliegt.
 
-Das Intervall ist ein Vorschlag. Alternativ 60 Sekunden wie beim OPA-Bundle (A_25739-03).
+Das Intervall ist ein Vorschlag. Es deckt sich mit dem Vorschlag für den Wechsel des Pseudonymisierungszertifikats
+(höchstens 1 h); beide Anlässe brauchen dieselbe Fassung A_29743-01.
 
 In den Lifecycle-Text vor A_29743 ergänzen:
 
 > Änderungen der Client-Registry stellt die gematik nach Abschluss des Meldeprozesses nach A_29723-01 bereit;
-> das Entfernen von `redirect_uris` unverzüglich. Ein Wechsel des Pseudonymisierungszertifikats ändert alle danach
-> gebildeten Pseudonyme im Decision Log; die gematik kündigt ihn vorab an.
+> das Entfernen von `redirect_uris` unverzüglich.
 
 ## C. Neue Anforderungen
 
@@ -245,25 +230,8 @@ Der offene Punkt in 5.4.8.1 (gematik-Registrierung serverseitiger ZETA Clients j
 Registry gelöst werden, z. B. mit einem Feld für die Betriebsart. Heute steht diese Klassifikation in den
 Policy-Daten.
 
-### D.5 Pseudonymisierung im Decision Log mit dem Zertifikat aus `/pseudonymization-key/`
+### D.5 Pseudonymisierung im Decision Log
 
-Der Anwendungsbereich steht fest: KVNR und Telematik-ID im Decision Log der PDP Policy Engine (A_28867, A_xxxx4).
-Festzulegen sind:
-
-- **Verfahren:** Algorithmus und Eingabeformat. Das Zertifikat liegt im Provisioning Image und ist damit nicht
-  geheim. Wird das Pseudonym allein aus dem öffentlichen Schlüssel und dem Identifikator berechnet, kann jeder mit
-  Zugriff auf das Image Pseudonyme für geratene Identifikatoren nachrechnen. KVNR und Telematik-ID haben einen
-  strukturierten Wertebereich, das ist also eine Wörterbuchsuche. Das Verfahren muss das ausschließen, z. B. durch
-  deterministische Verschlüsselung, bei der nur der Inhaber des privaten Schlüssels aufdecken kann.
-- **Umsetzung in OPA:** Die Rego-Builtins bieten Hashes, HMAC und JWS-Signaturen, aber keine Verschlüsselung mit
-  einem öffentlichen Schlüssel. Eine Decision-Log-Mask-Policy (`system.log.mask`) im OPA-Bundle kann Felder
-  ersetzen, ein Verschlüsselungsverfahren aber nicht selbst rechnen. Möglich sind ein eigenes Builtin bzw. Plugin in
-  der Policy Engine des Herstellers oder ein Prozessor im Telemetrie-Gateway vor der Ausleitung. Die Anforderung muss
-  festlegen, an welcher Stelle pseudonymisiert wird; Klartext darf die Policy Engine bzw. den ZETA Guard nicht
-  verlassen.
-- **Bereitstellung an OPA:** Wie das Zertifikat aus dem Provisioning Image in die Policy Engine gelangt (analog
-  A_29741 für die Bundle-Signer-Keys).
-- **Aufdeckung:** Wer den privaten Schlüssel hält (z. B. TI-SIEM bzw. gematik) und unter welchen Bedingungen
-  Pseudonyme aufgedeckt werden dürfen.
-- **Wechsel:** Übergangszeitraum mit altem und neuem Zertifikat (analog A_29950 beim Root-CA-Wechsel) und
-  Auswirkung auf die Verknüpfbarkeit im TI-SIEM über den Wechsel hinweg.
+Entfallen. Verfahren, Bereitstellung und Wechsel des Pseudonymisierungszertifikats regeln gemSpec_ZETA 5.1.3 und
+[gemSpec_Krypt] A_28578-01; die Ablage im Provisioning Image steht in
+[provisioning-image-quellen.md](../zeta-guard-provisioning/provisioning-image-quellen.md).

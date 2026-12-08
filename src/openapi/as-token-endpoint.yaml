@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OAuth 2.0 Token Endpoint (RFC 6749 Section 3.2)
-  version: 1.6.0
+  version: 1.6.1
   description: |
     Token endpoint of the ZETA Guard Authorization Server.
 
@@ -101,6 +101,11 @@ info:
     certificate is no longer a 503 case: with `fail_closed` it is `400 invalid_grant` (T05);
     the 503 body no longer carries `denial_reason` and `trace_id` (both announced with
     1.4.0 for Stufe 3, not in use).
+
+    Changes 1.6.0 -> 1.6.1 (description only): the delayed re-binding is no longer part
+    of the specification; with the email-binding token of a follow-up registration the
+    client may start a recovery (`POST /zeta/identity/recovery`,
+    zeta-guard-client-management.yaml 2.0.0-draft) instead of the confirmation.
 
 servers:
   - url: https://as.example.com
@@ -216,8 +221,8 @@ paths:
             `zeta:email-verify` only (optionally with
             `email_hint`) — the client cannot submit a different address (least
             privilege); it goes directly to `verify` (re-send via
-            `POST /zeta/identity/bind-email/resend`). With this token the client may start the
-            rebinding instead of the confirmation (A_30740).
+            `POST /zeta/identity/bind-email/resend`). With this token the client may start a
+            recovery (`POST /zeta/identity/recovery`) instead of the confirmation.
           * Email bound and verified (`bound`): the requested scopes are granted
             (regular path, no binding step).
         After completing the binding the client exchanges the email-binding token for

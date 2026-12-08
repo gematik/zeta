@@ -1,0 +1,59 @@
+@startuml "Abb-ZETA-Notification-Versand"
+' Architekturbild des Push-Versands (gemSpec_ZETA 5.12.1, Abbildung 21).
+' Nachbau des bisherigen Bildes in Polarion; Marker (0)–(7), (T), (H) wie im Text
+' unter der Abbildung. Zuständigkeit: [FD] Fachdienst/Betreiber, [ZH] ZETA-Hersteller,
+' [AP] App-Anbieter.
+skinparam defaultFontSize 10
+skinparam defaultFontName Helvetica
+skinparam lengthAdjust none
+skinparam componentStyle rectangle
+skinparam rectangleBorderColor Black
+skinparam databaseBorderColor Black
+skinparam arrowColor Black
+skinparam nodesep 40
+skinparam ranksep 40
+hide stereotype
+
+skinparam rectangle {
+  BackgroundColor<<zeta>> #FFE6CC
+  BorderColor<<zeta>> #D79B00
+  BackgroundColor<<provider>> #D5E8D4
+  BorderColor<<provider>> #82B366
+  BackgroundColor<<extern>> White
+}
+skinparam database {
+  BackgroundColor<<zeta>> #FFE6CC
+  BorderColor<<zeta>> #D79B00
+}
+
+rectangle "optionale VAU" as VAU #FFF3E5 {
+  rectangle "Resource Server\n(Fachdienst) [FD]" as RS <<provider>>
+  rectangle "Notification Service\n[ZH] Software, [FD] Betrieb\nverschlüsselt, wenn konfiguriert" as NS <<zeta>> {
+    database "Notification Svc DB\nPush-Konfiguration / Pusher" as NSDB <<zeta>>
+  }
+  rectangle "ZETA HSM Proxy [FD]\ngRPC Encrypt/Decrypt\n(hsm-proxy.proto)" as HSMP <<zeta>>
+  rectangle "HSM [FD]\nKEK versiegelt" as HSM <<provider>>
+}
+
+rectangle "Telemetriedaten-Service" as TEL <<extern>>
+rectangle "Push Gateway [AP]" as PGW <<provider>>
+rectangle "Apple (APNs) / Google (FCM)\nPush-Infrastruktur" as PUSH <<extern>>
+
+rectangle "Mobiles Endgerät" as DEV #fefcff {
+  rectangle "FdV App [AP]\nempfängt Push (5)\nzeigt Benachrichtigung an (7)" as APP <<provider>> {
+    rectangle "ZETA Client Modul / SDK [ZH]\n(0) Registrierung\nSchlüsselverwaltung\n(6) Entschlüsselung" as SDK <<zeta>>
+  }
+}
+
+RS -right-> NS : (1) Abfrage aktive Channel (optional)\n(2) Nachrichtenversand / Events
+NS -down-> HSMP : (H) Encrypt/Decrypt\n(KEK-Wrapping)
+HSMP -down-> HSM : (H) KEK bleibt im HSM
+NS -down-> TEL : (T) Traces / Telemetrie
+NS -down-> PGW : (3) Versand, ggf.\nverschlüsselte Push-Nachricht
+PGW -down-> PUSH : (4) Zustellung
+PUSH -down-> APP : (5) Zustellung
+APP -right-> SDK : (6) Push an SDK
+SDK -left-> APP : (7) Klartext-Payload
+SDK -up-> NS : (0) Registrierung / Schlüssel /\nChannel / Historie (über SDK)
+
+@enduml
