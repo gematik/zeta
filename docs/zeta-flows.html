@@ -4,16 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ZETA-Abläufe interaktiv</title>
-<meta name="claude:search" content="Interaktive Erklärgrafik zu den ZETA-Abläufen der Telematikinfrastruktur: Ein Sequenzdiagramm mit Fach-Client, ZETA Client, Konnektor, Authenticator, Ingress, Authorization Server, Policy Engine, Notification Service, HTTP Proxy, HSM Proxy, Resource Server, sektoralem IDP, Federation Master, OCSP-Responder und Push Gateway spielt Service Discovery, ZETA/ASL-Kanal, Registrierung, Token Exchange, Ressourcenzugriff, Token-Refresh, Abmeldung sowie für Apps Registrierung mit Android-Attestierung, Anmeldung mit sektoralem IDP, E-Mail-Bindung, Zugriff ohne Nutzer, Client Management und Push-Benachrichtigung Schritt für Schritt ab, dazu den Schlüsselbezug über den HSM Proxy. Zu jedem Abschnitt zeigt die Seite die HTTP-Nachricht mit Headern, JSON, dekodierten Tokens und den beteiligten Schlüsseln; ZETA/ASL und PoPP lassen sich zuschalten. Paket-Tracer im Stil eines PlantUML-Sequenzdiagramms.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE   technisch und genau, für Leute, die ZETA Client oder ZETA Guard bauen, prüfen oder betreiben; jede Aussage mit Afo belegt
    IDEA    ein Paket-Tracer im Gewand der PlantUML-Abbildungen der Spezifikation: die Nachricht wandert von Lebenslinie zu Lebenslinie und ändert sich unterwegs
    PICTURE die Kästen Primärsystem, Anbieter und ZETA Guard mit ihren Teilnehmern, gestrichelte Lebenslinien, der aktive Abschnitt als dunkelgelber Pfeil, ZETA/ASL blau mit Schloss
    COLOUR  Farben aus src/plantuml/puml-layout.txt: ZETA #FFE6CC/#D79B00, Anbieter #D5E8D4/#82B366, Lavender, #EDFDEC, #FFF3E5; Notizgelb für Erklärungen
-   TYPE    Helvetica wie in den Abbildungen, JetBrains Mono für Nachrichten
+   TYPE    Helvetica wie in den Abbildungen, Nachrichten in Systemschrift monospace (JetBrains Mono, falls installiert); keine externen Schriften
    LAYOUT  Kopfband mit Abläufen und Schaltern; Diagramm in voller Breite mit festem Teilnehmerkopf; darunter Nachricht links, Erklärung rechts; Telefon: untereinander */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171a);--ink:light-dark(#111111,#ececec);--soft:light-dark(#575a60,#a7abb1);--hair:light-dark(#d4d6da,#3a3d42);--card:light-dark(#ffffff,#1c1f23);
 --zbg:light-dark(#FFE6CC,#4a3512);--zln:#D79B00;--pbg:light-dark(#D5E8D4,#243b26);--pln:#82B366;--bps:light-dark(#E6E6FA,#26263c);--ban:light-dark(#EDFDEC,#17261a);--bzg:light-dark(#FFF3E5,#2e2412);
@@ -73,10 +69,10 @@ svg{display:block;width:100%}
 .panel{border:1px solid var(--hair);border-radius:10px;padding:18px 20px;background:var(--card)}
 .why{background:var(--note);border:1px solid color-mix(in srgb,var(--zln) 45%,transparent);border-radius:4px;padding:10px 14px;margin:0 0 10px}
 .why b{display:block;font-size:18px;margin-bottom:4px}
-.sp{font:700 14px "JetBrains Mono",monospace;color:var(--soft)}
+.sp{font:700 14px "JetBrains Mono",ui-monospace,monospace;color:var(--soft)}
 .side{font-weight:700;color:var(--soft);margin:0 0 6px}
 .env{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0 2px}
-.seg{font:700 12.5px "JetBrains Mono",monospace;padding:5px 8px;border-radius:4px;border:1px solid var(--hair);color:var(--ink)}
+.seg{font:700 12.5px "JetBrains Mono",ui-monospace,monospace;padding:5px 8px;border-radius:4px;border:1px solid var(--hair);color:var(--ink)}
 .seg.t{background:var(--hair)}.seg.h{background:var(--zbg);border-color:var(--zln)}.seg.a{background:var(--lblue);border-color:var(--asl)}.seg.i{background:var(--pbg);border-color:var(--pln)}.seg.p{background:var(--bps)}
 .sep{color:var(--soft)}
 .cap{font-size:14px;color:var(--soft);margin:4px 0 0}
@@ -93,13 +89,13 @@ pre.plain{padding-left:14px}
 .hn{color:#b9c2cc}.hn.z{color:#ffb84d;font-weight:700}.hn.o{color:#8fc7ee}
 .mk{font-size:13px;color:var(--soft);margin:6px 0 0}
 ul.chk{margin:0;padding-left:20px}ul.chk li{margin:3px 0;font-size:15px}
-dl.hl{margin:0;display:grid;gap:6px}dl.hl dt{font:700 13.5px "JetBrains Mono",monospace}dl.hl dd{margin:0 0 4px;font-size:14.5px}
+dl.hl{margin:0;display:grid;gap:6px}dl.hl dt{font:700 13.5px "JetBrains Mono",ui-monospace,monospace}dl.hl dd{margin:0 0 4px;font-size:14.5px}
 details{border:1px solid var(--hair);border-radius:8px;margin:6px 0;padding:6px 10px}
 summary{cursor:pointer;font-weight:700;font-size:14.5px;min-height:28px}
 details pre{margin-top:6px;padding-left:14px}
 .op{background:var(--note);border:1px dashed var(--zln);border-radius:4px;padding:8px 12px;margin:14px 0 0;font-size:14.5px}.op b{display:block}
 ul.keys{list-style:none;margin:0;padding:0}ul.keys li{margin:5px 0;font-size:14.5px}
-.kc{display:inline-block;font:700 12.5px "JetBrains Mono",monospace;padding:1px 7px;border-radius:4px;border:1px solid var(--hair);margin-right:7px;white-space:nowrap}
+.kc{display:inline-block;font:700 12.5px "JetBrains Mono",ui-monospace,monospace;padding:1px 7px;border-radius:4px;border:1px solid var(--hair);margin-right:7px;white-space:nowrap}
 .kc.z{background:var(--zbg);border-color:var(--zln)}.kc.c{background:var(--bps)}.kc.p{background:var(--pbg);border-color:var(--pln)}.kc.g{background:var(--lblue);border-color:var(--asl)}.kc.x{background:var(--card);border-style:dashed}
 #keys td:first-child{white-space:normal}#keys a{color:var(--ink)}
 .alt{background:color-mix(in srgb,var(--lblue) 45%,transparent);border-radius:4px;padding:8px 12px 8px 30px;margin:0;font-size:14.5px}
@@ -107,7 +103,7 @@ ul.keys{list-style:none;margin:0;padding:0}ul.keys li{margin:5px 0;font-size:14.
 table{border-collapse:collapse;width:100%;font-size:14.5px}
 th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--hair);vertical-align:top}
 th{font-size:13px;color:var(--soft)}
-td:first-child{font:700 13.5px "JetBrains Mono",monospace;white-space:nowrap}
+td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-space:nowrap}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:26px}
 .facts div{border-left:4px solid var(--zln);padding-left:12px}
 .facts h3{margin:0 0 4px}.facts p{margin:0;font-size:15px}
@@ -274,6 +270,8 @@ const AL='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const xs=seed=>{let x=(Math.imul(seed+11,2654435761)>>>0)||7;return()=>{x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;return x>>>3}};
 const rnd=(seed,n)=>{const r=xs(seed);let s='';for(let i=0;i<n;i++)s+=AL[r()&63];return s};
 const hexs=(seed,n)=>{const r=xs(seed+997);let s='';for(let i=0;i<n;i++)s+='0123456789abcdef'[r()&15];return s};
+const B64S='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const b64s=(seed,n)=>{const r=xs(seed+31);const c=Math.ceil(n/3)*4,p=(3-n%3)%3;let s='';for(let i=0;i<c-p;i++)s+=B64S[r()&63];return s+'='.repeat(p)};
 const uuid=sd=>{const h=hexs(sd,32);return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-a${h.slice(17,20)}-${h.slice(20)}`};
 const TOK={},B64={};
 const jwt=(name,h,p,sd,k)=>{const t=b64u(J(h))+'.'+b64u(J(p))+'.'+rnd(sd,86);TOK[t]={name,h,p,k:k||(TKM.find(x=>name.startsWith(x[0]))||[])[1]};return t};
@@ -415,7 +413,7 @@ function build(o){
   const m2=msg('HTTP/1.1 200 OK',[['Content-Type','application/cbor'],['ZETA-ASL-CID',CID],['Date',date(3)]],'cbor','{\n  "MessageType": "M2",\n  "ECDH_ct": {"crv": "P-256", "x": h\'e2…\' (32 Byte), "y": h\'1f…\' (32 Byte)},\n  "ML-KEM-768_ct": h\'9c47…\' (1088 Byte),\n  "AEAD_ct": h\'…\' (IV ‖ Chiffrat ‖ Tag, mit K1_s2c verschlüsselt)\n}',4290);
   const c1=msg(`GET ${CDP} HTTP/1.1`,[['Host',HOST],['Accept','application/cbor']]);
   const c2=msg('HTTP/1.1 200 OK',[['Content-Type','application/cbor'],['Date',date(4)]],'cbor','{\n  "cert": h\'3082…\' (DER, AUT-Zertifikat des ZETA/ASL-Servers),\n  "ca": h\'3082…\' (DER, CA der Komponenten-PKI),\n  "rca_chain": [h\'3082…\' (Cross-Zertifikat)]\n}',3194);
-  const m3=msg(`POST ${CID} HTTP/1.1`,[['Host',HOST],['Content-Type','application/cbor']],'cbor','{\n  "MessageType": "M3",\n  "AEAD_ct": h\'…\' (mit K1_c2s verschlüsselt: {"ERP": …, "ESO": …}),\n  "AEAD_ct_key_confirmation": h\'…\' (SHA-256(M1 ‖ M2 ‖ AEAD_ct), mit K2_c2s_key_confirmation verschlüsselt)\n}',186);
+  const m3=msg(`POST ${CID} HTTP/1.1`,[['Host',HOST],['Content-Type','application/cbor']],'cbor','{\n  "MessageType": "M3",\n  "AEAD_ct": h\'…\' (mit K1_c2s verschlüsselt: {"ECDH_ct": …, "ML-KEM-768_ct": …, "ERP": false, "ESO": false}),\n  "AEAD_ct_key_confirmation": h\'…\' (SHA-256(M1 ‖ M2 ‖ AEAD_ct), mit K2_c2s_key_confirmation verschlüsselt)\n}',186);
   const m4=msg('HTTP/1.1 200 OK',[['Content-Type','application/cbor'],['ZETA-ASL-CID',CID],['Date',date(5)]],'cbor','{\n  "MessageType": "M4",\n  "AEAD_ct_key_confirmation": h\'…\' (SHA-256(M1 ‖ M2 ‖ M3), mit K2_s2c_key_confirmation verschlüsselt)\n}',98);
   F.push({id:'asl-kanal',name:'ZETA/ASL-Kanal',kap:'5.4.2 (A_26681-03), gemSpec_Krypt Kapitel 7',abb:'Tab-ZETA-ASL-Nutzung',afo:'A_26681-03, A_26480',pre:'Voraussetzung: Die Discovery ergab zeta_asl_use: required.',off:!asl,steps:!asl?[]:[
     note('zc','Ephemere Schlüssel erzeugen',{x:'Je Kanal erzeugt der ZETA Client ein ECDH-Schlüsselpaar auf P-256 und ein ML-KEM-768-Schlüsselpaar (gemSpec_Krypt A_26932). Der Endpunkt ist https://<Authority von R>/ASL; ein Pfad des issuer entfällt (A_26681-03 Nr. 3).'}),
@@ -429,7 +427,7 @@ function build(o){
     hop('ing','pep',plus(c1,'Forwarded',fw1),{lb:'GET /CertData.<Hash>-1',net:'int',mk:{Forwarded:'+'},x:'Der Ingress leitet an den PEP, der als ZETA/ASL-Server das Zertifikat bereitstellt.'}),
     hop('pep','ing',c2,{lb:'200 · Zertifikat + Kette',net:'int',resp:1,x:'Zertifikat des ZETA/ASL-Servers aus der Komponenten-PKI der TI, CA und Cross-Zertifikate als CBOR.'}),
     hop('ing','zc',c2,{lb:'200 · Zertifikat + Kette',net:'pub',resp:1,x:X.ingBack}),
-    note('zc','Server-Identität prüfen',{x:'Erst nach diesen Prüfungen leitet der Client K2_c2s und K2_s2c (Key Confirmation und Anwendungsdaten) sowie die KeyID ab (gemSpec_Krypt A_26937).',chk:['Zertifikat aus der Komponenten-PKI der TI, zeitlich gültig, Kette bis zur TI-Root (gemSpec_Krypt A_26938 Nr. 2–3)','OCSP-Antwort good und höchstens 24 Stunden alt (A_26938 Nr. 1)','Rollen-OID oid_zeta-guard bei Terminierung am PEP; SAN enthält '+HOST+' wie beim TLS-Zertifikat (A_26681-03 Nr. 9)','Signatur über signed_pub_keys gültig, exp liegt in der Zukunft (A_26938 Nr. 4–6)'],ky:[['PrK.TI-KompCA.Sig','Kette des Zertifikats C.PEP.Sig geprüft'],['PrK.PEP.Sig','Signatur über signed_pub_keys geprüft']]}),
+    note('zc','Server-Identität prüfen',{x:'Erst nach diesen Prüfungen leitet der Client K2_c2s und K2_s2c (Key Confirmation und Anwendungsdaten) sowie die KeyID ab (gemSpec_Krypt A_26937).',chk:['Zertifikat aus der Komponenten-PKI der TI, zeitlich gültig, Kette bis zur TI-Root (gemSpec_Krypt A_26938 Nr. 2–3)','OCSP-Antwort good und höchstens 24 Stunden alt (gemSpec_Krypt A_26938 Nr. 1)','Rollen-OID oid_zeta-guard bei Terminierung am PEP; SAN enthält '+HOST+' wie beim TLS-Zertifikat (A_26681-03 Nr. 9)','Signatur über signed_pub_keys gültig, exp liegt in der Zukunft (gemSpec_Krypt A_26938 Nr. 4–6)'],ky:[['PrK.TI-KompCA.Sig','Kette des Zertifikats C.PEP.Sig geprüft'],['PrK.PEP.Sig','Signatur über signed_pub_keys geprüft']]}),
     hop('zc','ing',m3,{lb:'POST /ASL/… · Nachricht 3',net:'pub',x:'Nachricht 3 geht an die Verbindungs-ID. AEAD_ct trägt die Flags ERP und ESO, die Key Confirmation den Hash des Transkripts (gemSpec_Krypt A_26937).'}),
     hop('ing','pep',plus(m3,'Forwarded',fw1),{lb:'POST /ASL/… · Nachricht 3',net:'int',mk:{Forwarded:'+'},x:'Der Ingress leitet die Route /ASL/ an den PEP.'}),
     note('pep','Key Confirmation prüfen',{x:'Der PEP entschlüsselt AEAD_ct, leitet dieselben K2-Schlüssel ab und vergleicht den Transkript-Hash (gemSpec_Krypt A_26940). Bei Abweichung: ErrorCode 5 „Transscript Error“ (A_26924).'}),
@@ -454,8 +452,8 @@ function build(o){
   // 4 Token Exchange
   n=0;
   const DP1=dp('POST',TEP,T+10,{nonce:N2},51);
-  const KQ=msg('POST /service/authsignatureservice HTTP/1.1',[['Host','konnektor.praxis.local'],['Content-Type','text/xml; charset=UTF-8'],['SOAPAction','"…#ExternalAuthenticate"']],'xml','<soap:Envelope>\n  <soap:Body>\n    <SIG:ExternalAuthenticate>\n      <CCTX:Context>\n        <CONN:MandantId>m1</CONN:MandantId>\n        <CONN:ClientSystemId>pvs-beispiel</CONN:ClientSystemId>\n        <CONN:WorkplaceId>empfang-1</CONN:WorkplaceId>\n      </CCTX:Context>\n      <CONN:CardHandle>SMC-B-01</CONN:CardHandle>\n      <SIG:OptionalInputs>\n        <dss:SignatureType>urn:bsi:tr:03111:ecdsa</dss:SignatureType>\n      </SIG:OptionalInputs>\n      <SIG:BinaryString>\n        <dss:Base64Data MimeType="application/octet-stream">'+rnd(63,43)+'=</dss:Base64Data>\n      </SIG:BinaryString>\n    </SIG:ExternalAuthenticate>\n  </soap:Body>\n</soap:Envelope>\n<!-- vereinfacht: Namensräume weggelassen; Base64Data = SHA-256(Header.Payload) -->');
-  const KR=msg('HTTP/1.1 200 OK',[['Content-Type','text/xml; charset=UTF-8'],['Date',date(9)]],'xml','<soap:Envelope>\n  <soap:Body>\n    <SIG:ExternalAuthenticateResponse>\n      <CONN:Status><CONN:Result>OK</CONN:Result></CONN:Status>\n      <dss:SignatureObject>\n        <dss:Base64Signature Type="urn:bsi:tr:03111:ecdsa">'+rnd(64,86)+'</dss:Base64Signature>\n      </dss:SignatureObject>\n    </SIG:ExternalAuthenticateResponse>\n  </soap:Body>\n</soap:Envelope>');
+  const KQ=msg('POST /service/authsignatureservice HTTP/1.1',[['Host','konnektor.praxis.local'],['Content-Type','text/xml; charset=UTF-8'],['SOAPAction','"…#ExternalAuthenticate"']],'xml','<soap:Envelope>\n  <soap:Body>\n    <SIG:ExternalAuthenticate>\n      <CCTX:Context>\n        <CONN:MandantId>m1</CONN:MandantId>\n        <CONN:ClientSystemId>pvs-beispiel</CONN:ClientSystemId>\n        <CONN:WorkplaceId>empfang-1</CONN:WorkplaceId>\n      </CCTX:Context>\n      <CONN:CardHandle>SMC-B-01</CONN:CardHandle>\n      <SIG:OptionalInputs>\n        <dss:SignatureType>urn:bsi:tr:03111:ecdsa</dss:SignatureType>\n      </SIG:OptionalInputs>\n      <SIG:BinaryString>\n        <dss:Base64Data MimeType="application/octet-stream">'+b64s(63,32)+'</dss:Base64Data>\n      </SIG:BinaryString>\n    </SIG:ExternalAuthenticate>\n  </soap:Body>\n</soap:Envelope>\n<!-- vereinfacht: Namensräume weggelassen; Base64Data = SHA-256(Header.Payload) -->');
+  const KR=msg('HTTP/1.1 200 OK',[['Content-Type','text/xml; charset=UTF-8'],['Date',date(9)]],'xml','<soap:Envelope>\n  <soap:Body>\n    <SIG:ExternalAuthenticateResponse>\n      <CONN:Status><CONN:Result>OK</CONN:Result></CONN:Status>\n      <dss:SignatureObject>\n        <dss:Base64Signature Type="urn:bsi:tr:03111:ecdsa">'+b64s(64,64)+'</dss:Base64Signature>\n      </dss:SignatureObject>\n    </SIG:ExternalAuthenticateResponse>\n  </soap:Body>\n</soap:Envelope>');
   const OQ=msg('POST / HTTP/1.1',[['Host','ocsp.smcb-ca.example.de'],['Content-Type','application/ocsp-request'],['Accept','application/ocsp-response']],'der','OCSPRequest\n  tbsRequest\n    requestList\n      reqCert\n        hashAlgorithm   sha256\n        issuerNameHash  '+hexs(65,16)+'…\n        issuerKeyHash   '+hexs(66,16)+'…\n        serialNumber    0x034c51\n    requestExtensions\n      nonce             '+hexs(67,32)+'\n// DER, hier dekodiert',121);
   const OR=msg('HTTP/1.1 200 OK',[['Content-Type','application/ocsp-response'],['Date',date(10)]],'der','OCSPResponse\n  responseStatus    successful\n  BasicOCSPResponse\n    responderID     byKey '+hexs(68,16)+'…\n    producedAt      2026-12-08T09:00:10Z\n    certStatus      good\n    thisUpdate      2026-12-08T09:00:00Z\n    nonce           '+hexs(67,32)+'\n    signature       ecdsa-with-SHA256 (OCSP-Signer)\n    certs           [Zertifikat des OCSP-Signers]\n// DER, hier dekodiert',1530);
   const CA1=ca(T+10,CS,52);
@@ -545,14 +543,14 @@ function build(o){
   const N3='Qm7cV2xK9pLr4TfZ8yHs1w',N4='Lp3nW8qR2vXk6TbY0mHc5A',N5='Ht6vB1nM4qZx8RcK2pWs7d';
   const IDPI='https://idp.beispiel-kasse.de',IDPH='idp.beispiel-kasse.de',FMI='https://fedmaster.example.de';
   const CMR=ISS+'/zeta/',NSR=R+'notification-service/',EMAIL='e.mustermann@example.org';
-  const AID={manufacturer:'Google',model:'Pixel 8 Pro',sdk_int:35,security_patch:'2026-11-05',key_attestation_verified:true,app_package_names:['de.beispiel.epa'],app_signing_cert_digests:[hexs(209,64)],attested_os_version:150000,attested_os_patch_level:202611,verified_boot_state:'Verified',device_locked:true};
+  const AID={manufacturer:'Google',model:'Pixel 8 Pro',sdk_int:35,security_patch:'2026-11-05',key_attestation_verified:true,app_package_names:['de.beispiel.epa'],app_signing_cert_digests:[hexs(209,64)],attested_os_version:150000,attested_os_patch_level:202611,verified_boot_state:'verified',device_locked:true};
   const dpA=(htm,htu,iat,x,sd,jwk)=>jwt('DPoP Proof (Header DPoP)',{typ:'dpop+jwt',alg:'ES256',jwk:jwk||JWKDA},{jti:uuid(sd),htm,htu,iat,...x},sd);
   const caA=(iat,cs,sd)=>jwt('Client Assertion',{typ:'JWT',alg:'ES256',jwk:JWKA},{iss:CLA,sub:CLA,aud:[TEP],exp:iat+60,iat,jti:uuid(sd),...(cs?{client_statement:cs}:{})},sd);
   const atA=(aud,sc,iat,sd,name,life)=>jwt(name,ATH,{iss:ISS,exp:iat+(life||300),aud:[aud],sub:KV,profession_oid:VOID,common_name:VN,organization_name:IKK,client_id:CLA,ip_address:IP,product_id:PIDA,product_version:PVA,platform:'android',acr:'gematik-ehealth-loa-high',iat,jti:uuid(sd),sid:SIDA,scope:sc,ver:2,cnf:{jkt:JKTDA}},sd);
   const form=(path,dpf,b)=>msg(`POST ${path} HTTP/1.1`,[['Host',HOST],['Content-Type','application/x-www-form-urlencoded'],['Accept','application/json'],dpf&&['DPoP',dpf]],'form',b);
   const ok=(s,b,st)=>msg(st||'HTTP/1.1 200 OK',[['Content-Type','application/json'],['Cache-Control','no-store'],['Date',date(s)]],'json',b);
   const CAT=['client_assertion_type','urn:ietf:params:oauth:client-assertion-type:jwt-bearer'];
-  const PEIX=(cid,crd,ui,gt,amr,acr,sc,res)=>msg('POST /v1/data/authz HTTP/1.1',[['Host','policy-engine:8181'],['Content-Type','application/json']],'json',{input:{version:'1.1',client_registration_data:crd,user_info:ui,delegation_context:null,authorization_request:{scopes:[sc||'fachdienst'],resource:res||R,ip_address:IP,previous_ip_address:null,grant_type:gt,...(amr?{amr}:{}),acr}}});
+  const PEIX=(cid,crd,ui,gt,amr,acr,sc,res)=>msg('POST /v1/data/authz HTTP/1.1',[['Host','policy-engine:8181'],['Content-Type','application/json']],'json',{input:{version:'1.1',client_registration_data:crd,...(ui?{user_info:ui}:{}),delegation_context:null,authorization_request:{scopes:[sc||'fachdienst'],resource:res||R,ip_address:IP,previous_ip_address:IP,grant_type:gt,...(amr?{amr}:{}),acr}}});
   const CRDA=(cid,ts)=>({client_id:cid,product_id:PIDA,product_version:PVA,platform:'android',posture_type:'android',registration_timestamp:ts,attestation_timestamp:T+122,device_info:{os:'Android',os_version:'15'},attestation_result:{android:AID}});
   const viaPEP=(r,ri,chk,to,fx,mid,s,si,t)=>{
     const a=up(r,ri,'pep');a.push(chk);
@@ -633,7 +631,7 @@ function build(o){
     ...viaAS(nonceReq,{lb:'GET /auth/nonce',net:'pub',x:'Eine Nonce für client_statement und DPoP Proof.'},[],nonceRes(N4,122),{lb:'200 · Nonce (text/plain)',x:'Klartext, no-store.'},122),
     note('zc','Posture, Proof und Assertion',{x:'clientDataHash = SHA-256(jkt(PuK.Client.Sig) ‖ nonce) signiert der Attestation Key im TEE (Abb-ZETA-Client-Statement-mit-Android-Attestation). Posture im Klartext; ihre Integrität sichert die Signatur der Client Assertion.',ky:[['PrK.AK.Sig','signiert clientDataHash (signed_client_data_hash)'],...kyD],ct:'client_statement (posture-android.yaml)',code:JP(CSA)}),
     ...viaAS(tokA,{lb:'POST /auth/token (Code)',net:'pub',x:'Token Request mit AUTH_CODE_AS, code_verifier_app, Client Assertion und DPoP Proof. Genau ein resource (A_30723).'},[
-      note('as','Code, PKCE, DPoP, Assertion, Posture',{ky:[['PrK.AK.Sig','signed_client_data_hash mit dem gepinnten PuK.AK.Sig geprüft']],chk:['Nonce prüfen und verbrauchen (A_30515)','code_verifier_app gegen code_challenge_app (S256)','DPoP Proof und Client Assertion mit dem registrierten PuK.Client.Sig','signed_client_data_hash gegen den gepinnten Attestation Key (ak_jkt)']}),
+      note('as','Code, PKCE, DPoP, Assertion, Posture',{ky:[['PrK.AK.Sig','signed_client_data_hash mit dem gepinnten PuK.AK.Sig geprüft']],chk:['Nonce prüfen und verbrauchen (A_30515)','code_verifier_app gegen code_challenge_app (S256)','Client Assertion mit dem registrierten PuK.Client.Sig','DPoP Proof mit dem jwk aus seinem Header (PuK.DPoP.Sig); dieselbe Nonce wie im client_statement; der Thumbprint wird zu cnf.jkt','signed_client_data_hash gegen den gepinnten Attestation Key (ak_jkt)']}),
       hop('as','pe',PEIX(CLA,CRDA(CLA,T+102),UIA,'authorization_code',['urn:telematik:auth:eGK'],'gematik-ehealth-loa-high'),{lb:'POST /v1/data/authz',net:'pod',x:'Policy Engine Input mit dem Nutzer aus dem ID Token; amr und acr übernimmt der AuthS vom IDP (A_29994-01).'}),
       hop('pe','as',peRes(93),{lb:'200 · allow',net:'pod',resp:1,x:'allow true.',alt:['allow false wegen des Niveaus: 403 insufficient_acr; der Client durchläuft einmal den acr-Flow (A_30810).']}),
       note('as','Bindungsstatus: pending_user_binding',{x:'Für die KVNR ist noch keine E-Mail-Adresse gebunden. Statt voller Token gibt es ein E-Mail-Binding-Token: DPoP-gebunden, aud = '+CMR+', höchstens 15 Minuten, kein Refresh Token (A_30714).'})],
@@ -741,9 +739,11 @@ function build(o){
     note('as','Start in der VAU',{x:'Der AuthS startet als attestierte Instanz. Seine gewrappten Schlüssel sind ohne den KEK im HSM unbrauchbar.'}),
     hop('as','hsm',dec(KA,'SymK.DB.Enc'),{lb:'Decrypt · SymK.DB.Enc',net:'grpc',mtls:1,x:'Datenbankschlüssel mit dem KEK des AuthS (Rolle _Active) entwrappen. Der HSM Proxy authentisiert den Aufrufer per mTLS und gibt Decrypt mit diesem KEK nur dem AuthS frei (A_28830-01, A_28826).',ky:[['KEK','entschlüsselt im HSM und verlässt es nicht'],['SymK.DB.Enc','gewrappt übergeben']]}),
     hop('hsm','as',gr('Decrypt','  plaintext: <32 Byte>',38),{lb:'200 · Schlüssel',net:'grpc',resp:1,x:'Der Schlüssel liegt danach nur im RAM der VAU.',alt:['gRPC PERMISSION_DENIED (7): Komponente oder key_id nicht freigegeben (A_28830-01).','Mit _Deprecated nur Decrypt, mit _Future gar nichts (Tab-ZETA-Schlüssel-Rotation-zulässige-Operationen).']}),
-    hop('as','hsm',dec(KA,'PrK.AuthS.Sig'),{lb:'Decrypt · PrK.AuthS.Sig',net:'grpc',mtls:1,x:'Ebenso Token-Signaturschlüssel und PrK.AuthS.IDT-Enc: je gewrapptem Schlüssel ein Aufruf. Statt PrK.AuthS.Sig zu entwrappen, darf der AuthS auch per Sign im HSM signieren lassen (A_28863-01).',ky:[['KEK','entschlüsselt'],['PrK.AuthS.Sig','gewrappt übergeben']]}),
+    hop('as','hsm',dec(KA,'PrK.AuthS.Sig'),{lb:'Variante 1 · Decrypt PrK.AuthS.Sig',net:'grpc',mtls:1,x:'Für den Token-Signaturschlüssel zeigt die Darstellung zwei Varianten. Variante 1: PrK.AuthS.Sig liegt KEK-gewrappt vor und wird beim Start in die VAU entwrappt (5.2.2). Ebenso PrK.AuthS.IDT-Enc: je gewrapptem Schlüssel ein Aufruf.',ky:[['KEK','entschlüsselt'],['PrK.AuthS.Sig','gewrappt übergeben']]}),
     hop('hsm','as',gr('Decrypt','  plaintext: <PKCS#8, ECDSA P-256>',160),{lb:'200 · Schlüssel',net:'grpc',resp:1,x:'Der AuthS signiert Tokens danach in der VAU.'}),
-    note('as','Was im HSM bleibt',{x:'PrK.AuthS.FedSig, PrK.AuthS.RP-mTLS und PrK.AuthS.TLS bleiben im HSM; der AuthS nutzt sie per Sign über den HSM Proxy (Tab-ZETA-Guard-Keys, A_28863-01).',ky:[['PrK.AuthS.RP-mTLS','bleibt im HSM; Signatur je TLS-Handshake mit dem IDP'],['PrK.AuthS.FedSig','bleibt im HSM; signiert die Entity Configuration']]}),
+    hop('as','hsm',gq('Sign',`  key_id: "zeta-guard-auths-sig-es256-v1"\n  data: <Header.Payload des Access Token>\n  algorithm: SHA256`,1210),{lb:'Variante 2 · Sign je Token',net:'grpc',mtls:1,x:'Variante 2: PrK.AuthS.Sig bleibt im HSM; der AuthS lässt jedes Token über den HSM Proxy signieren. Nutzen darf den Schlüssel nur der attestierte AuthS (A_28863-01).',ky:[['PrK.AuthS.Sig','signiert im HSM']]}),
+    hop('hsm','as',gr('Sign','  signature: <64 Byte, ECDSA P-256>\n  key_id: "zeta-guard-auths-sig-es256-v1"',100),{lb:'200 · Signatur',net:'grpc',resp:1,x:'Die Signatur wird zum dritten Teil des Tokens (IEEE P1363, R ‖ S).'}),
+    note('as','Was im HSM bleibt',{x:'PrK.AuthS.FedSig und PrK.AuthS.RP-mTLS bleiben im HSM; der AuthS nutzt sie per Sign über den HSM Proxy (Tab-ZETA-Guard-Keys, A_28863-01). PrK.AuthS.TLS und PrK.PEP.TLS bleiben im HSM, wenn kein ZETA/ASL-Kanal zum AuthS bzw. HTTP Proxy besteht (Tab-ZETA-Guard-Keys).',ky:[['PrK.AuthS.RP-mTLS','bleibt im HSM; Signatur je TLS-Handshake mit dem IDP'],['PrK.AuthS.FedSig','bleibt im HSM; signiert die Entity Configuration']]}),
     note('pep','ZETA/ASL-Schlüssel erzeugen',{x:'Der PEP erzeugt seine semi-statischen ZETA/ASL-Schlüssel (ECDH P-256 und ML-KEM-768), höchstens einen Monat gültig, und bildet signed_pub_keys (gemSpec_Krypt Kap. 7).',ky:[['PrK.PEP.ASL','im PEP erzeugt, nur im RAM']]}),
     hop('pep','hsm',gq('Sign',`  key_id: "${KP}"\n  data: <signed_pub_keys>\n  algorithm: SHA256`,1290),{lb:'Sign · PrK.PEP.Sig',net:'grpc',mtls:1,x:'Die Signatur-Identität des PEP aus der Komponenten-PKI beglaubigt die ZETA/ASL-Schlüssel. Nutzen darf sie nur der attestierte PEP (A_28864).',ky:[['PrK.PEP.Sig','signiert im HSM'],['PrK.PEP.ASL','öffentliche Teile werden beglaubigt']]}),
     hop('hsm','pep',gr('Sign',`  signature: <64 Byte, ECDSA P-256>\n  key_id: "${KP}"`,100),{lb:'200 · Signatur',net:'grpc',resp:1,x:'Die Signatur geht mit signed_pub_keys in Nachricht 2 (Ablauf 2).'}),
