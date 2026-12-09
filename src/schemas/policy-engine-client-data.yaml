@@ -30,7 +30,7 @@
 
 $schema: "http://json-schema.org/draft-07/schema#"
 type: object
-schemaVersion: "1.4.0"
+schemaVersion: "1.4.1"
 title: Policy Engine Client Data
 description: >
   Enthält die vom AuthS verifizierten Client-Registrierungsdaten sowie die
@@ -54,6 +54,9 @@ description: >
   Registrierung). app_package_names und app_signing_cert_digests prüft der
   AuthS bei der Registrierung und übergibt sie immer
   (dcr-request.yaml 2.0.1).
+  Präzisierung 1.4.1 (nur Beschreibung): attestation_result.apple.environment
+  beschreibt die App-Attest-Umgebung nach aaguid; TestFlight nutzt
+  production.
 properties:
   client_id:
     type: string
@@ -396,9 +399,12 @@ properties:
           environment:
             type: string
             description: >
-              Ausführungsumgebung (development = TestFlight, production = App
-              Store). Quelle: posture-apple.yaml → authData.aaguid (vom AuthS
-              ausgewertet).
+              App-Attest-Umgebung des Attestation Key (production =
+              aaguid "appattest" + 7 Null-Bytes; development = aaguid
+              "appattestdevelop"). TestFlight, App Store und Enterprise-
+              Verteilung nutzen immer production; development kommt nur bei
+              Entwicklungs-Builds vor. Quelle: posture-apple.yaml →
+              authData.aaguid (vom AuthS ausgewertet).
             enum: [ development, production ]
           app_id:
             type: string
