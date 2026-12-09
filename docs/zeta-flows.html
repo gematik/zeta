@@ -137,6 +137,16 @@ td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-spa
 .facts div{border-left:4px solid var(--zln);padding-left:12px}
 .facts h3{margin:0 0 4px}.facts p{margin:0;font-size:15px}
 .ref h2{margin-top:0}
+details.ref{border:0;padding:0;margin:0}
+details.ref>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px}
+details.ref>summary::-webkit-details-marker{display:none}
+details.ref>summary::before{content:"▸";font-size:20px;color:var(--zln);transition:transform .15s}
+details.ref[open]>summary::before{transform:rotate(90deg)}
+details.ref>summary h2{margin:0;display:inline}
+details.ref>summary::after{content:"aufklappen";font-size:13px;font-weight:400;color:var(--soft)}
+details.ref[open]>summary::after{content:"zuklappen"}
+ul.chk .thr{display:block;font-size:13.5px;color:var(--soft)}
+ul.chk .thr b{font-weight:700;color:var(--ink)}
 .fine{font-size:14px;color:var(--soft);margin:22px 0 0;max-width:90ch}
 @media(max-width:900px){.dg{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.lead{font-size:16px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font:13px Helvetica,Arial,sans-serif;color:var(--soft)}.stack td:empty{display:none}}
@@ -197,17 +207,28 @@ td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-spa
 
 <section class="band ref" style="padding-top:0">
   <div class="wrap">
-    <h2>Schlüssel</h2>
+    <details class="ref" id="d-keys"><summary><h2>Schlüssel</h2></summary>
     <p class="pre">Welcher Schlüssel in welchem Ablauf wirkt, mit und ohne ZETA/ASL; die Nummern führen zum Ablauf. Im Diagramm markiert ein Schlüsselsymbol die Zeilen, in denen ein Schlüssel signiert, prüft oder entschlüsselt; die Transportschlüssel für TLS, ZETA/ASL und das Service Mesh nennt nur die Erklärung. Farben: orange ZETA Guard, lila ZETA Client und Institution, grün Anbieter, blau gematik, gestrichelt außerhalb. Schlüssel-IDs nach gemSpec_ZETA 5.2 (Tab-ZETA-Guard-Keys, Tab-ZETA-Client-Keys, Tab-Gematik-Keys); Einträge ohne ID sind Bezeichnungen dieser Darstellung.</p>
     <table class="stack" id="keys"><thead><tr><th>Schlüssel</th><th>Zweck</th><th>Inhaber und Speicherort</th><th>Abläufe</th><th>Quelle</th></tr></thead><tbody></tbody></table>
+    </details>
   </div>
 </section>
 
 <section class="band ref" style="padding-top:0">
   <div class="wrap">
-    <h2>Header mit ZETA-Bezug</h2>
+    <details class="ref" id="d-tok"><summary><h2>Tokens</h2></summary>
+    <p class="pre">Welches Token wer ausstellt und wer prüft, wie lange es gilt und woran es gebunden ist; die Nummern führen zum Ablauf. Lebensdauern ohne Afo sind die Werte der Beispiele.</p>
+    <table class="stack" id="toks"><thead><tr><th>Token</th><th>Stellt aus</th><th>Prüft</th><th>Gilt</th><th>Gebunden an</th><th>Abläufe</th><th>Quelle</th></tr></thead><tbody></tbody></table>
+    </details>
+  </div>
+</section>
+
+<section class="band ref" style="padding-top:0">
+  <div class="wrap">
+    <details class="ref" id="d-hdr"><summary><h2>Header mit ZETA-Bezug</h2></summary>
     <p class="pre">Orange markiert: von ZETA definierte Header. Blau markiert: Standard-Header, deren Nutzung ZETA vorschreibt.</p>
     <table class="stack" id="glos"><thead><tr><th>Header</th><th>Bedeutung</th><th>Von → an</th><th>Afo</th></tr></thead><tbody></tbody></table>
+    </details>
     <div class="facts">
       <div><h3>Zwei Schlüssel, zwei Beweise</h3><p>PrK.Client.Sig belegt, welcher Client fragt (Client Assertion, Besitznachweis bei der Registrierung). Der DPoP-Schlüssel bindet Access und Refresh Token an die Session: cnf.jkt im Token, ath im Proof.</p></div>
       <div><h3>aud nennt die Ressource, htu die URL</h3><p>aud ist der Ressourcenbezeichner https://&lt;host&gt;/ für alle Endpunkte des Fachdienstes (A_30705). Welche URL gemeint war, bindet der DPoP-Claim htu; der PEP prüft ihn exakt (A_29676-01).</p></div>
@@ -1046,7 +1067,7 @@ function render(){
     if(p.code)L+=blk(p.ct||'Daten',esc(p.code),p.code,1);
     if(!L)L='<p class="pre">Keine Nachricht: Arbeitsschritt innerhalb der Komponente.</p>';
     let Rr='';
-    if(p.chk)Rr+=`<h3>${p.t==='n'?'Was hier passiert':'Prüfungen'}</h3><ul class="chk">${p.chk.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+    if(p.chk)Rr+=`<h3>${p.t==='n'?'Was hier passiert':'Prüfungen'}</h3><ul class="chk">${p.chk.map(x=>{const t=thrOf(x);return `<li>${esc(x)}${t?`<span class="thr"><b>Schützt gegen:</b> ${esc(t)}</span>`:''}</li>`}).join('')}</ul>`;
     const ks=keysOf(p);
     const sec=(k,t,n,b)=>`<details class="sec" data-s="${k}"${st.open[k]?' open':''}><summary>${esc(t)} <span class="cnt">${n}</span></summary>${b}</details>`;
     if(ks.length)Rr+=sec('keys','Schlüssel',ks.length,`<ul class="keys">${ks.map(([id,u])=>`<li><span class="kc ${(KEYS[id]||['x'])[0]}">${esc(id)}</span>${esc(u)}</li>`).join('')}</ul>`);
@@ -1064,6 +1085,83 @@ function render(){
   const none=!S.length,end=st.i>=S.length-1;
   $('b0').disabled=none||st.i===0;$('bp').disabled=none||st.i===0;$('bn').disabled=none||end;$('play').disabled=none;
   $('play').textContent=st.timer?'▮▮ Pause':'▶ Abspielen';
+}
+
+// Wogegen eine Prüfung schützt (erste passende Regel)
+const THR=[
+ [/^Nonce|^DPoP Proof mit derselben Nonce/,'Replay alter Nachweise und vorab erzeugte Nachweise'],
+ [/^signed_hash_puk_client_sig/,'Registrierung mit einem Schlüssel, den der Client nicht besitzt'],
+ [/pinnen/,'späteren Wechsel auf eine andere Plattform, Attestierungsart oder ein anderes Produkt unter derselben client_id'],
+ [/^client_statement gegen/,'einen Client, der eine andere Plattform oder Posture vorgibt als bei der Registrierung'],
+ [/^Client Assertion und DPoP Proof|^Client Assertion \(F2\), DPoP Proof und Refresh Token/,'fremde Clients mit bekannter client_id und gestohlene Tokens ohne DPoP-Schlüssel'],
+ [/^Client Assertion|^Signatur der Assertion/,'fremde Clients, die eine bekannte client_id verwenden'],
+ [/^DPoP Proof: typ|^DPoP Proof mit dem jwk/,'Token-Anfragen ohne Besitz des DPoP-Schlüssels und Proofs für einen anderen Endpunkt'],
+ [/^Subject Token/,'eine gefälschte oder fremde Institutionsidentität und ein Subject Token für andere Client- oder DPoP-Schlüssel'],
+ [/^Sperrstatus des SM\(C\)-B/,'gesperrte SM(C)-B'],
+ [/^Route zum Pfad/,'Zugriff auf nicht freigegebene Pfade und Umgehung über nicht kanonische Pfade'],
+ [/^Access Token|^Signatur, exp, iss, aud/,'gefälschte Tokens und Tokens, die für eine andere Ressource ausgestellt sind'],
+ [/^Bindung: cnf\.jkt|^Besitzbindung per DPoP/,'gestohlene Access Tokens: ohne den DPoP-Schlüssel sind sie nutzlos'],
+ [/^htu/,'einen Proof, der für eine andere URL erstellt wurde'],
+ [/jti|Replay-Schutz/,'Replay eines abgefangenen Requests'],
+ [/^Session nicht widerrufen|^Widerruf der Access Tokens/,'Weiternutzung von Tokens nach Abmeldung oder Diebstahlverdacht'],
+ [/exp liegt in der Vergangenheit/,'Nutzung abgelaufener Tokens'],
+ [/^keine Weiterleitung/,'ungeprüfte Requests am Resource Server'],
+ [/^Refresh Token gültig/,'gestohlene Refresh Tokens ohne Client-Schlüssel und DPoP-Schlüssel'],
+ [/^eigenes Refresh Token/,'Weiternutzung der Session nach der Abmeldung'],
+ [/^Kette gegen die Google Root CA/,'Software, die ein Hardware-Gerät nur vortäuscht'],
+ [/^attestationChallenge/,'die Attestierung eines anderen Schlüssels oder einer nachgebauten App'],
+ [/^product_id und redirect_uris gegen/,'nicht zugelassene Produkte und Redirects auf fremde Ziele'],
+ [/^redirect_uri und oidc_redirect_uri/,'Umleiten des Codes an eine fremde App'],
+ [/^idp_iss/,'Anmeldung über einen IDP außerhalb der TI-Föderation'],
+ [/^iss = IDP/,'untergeschobene oder wiederverwendete ID Tokens'],
+ [/^code_verifier/,'einen abgefangenen Autorisierungscode (PKCE)'],
+ [/^signed_client_data_hash/,'eine Posture, die nicht vom attestierten Gerät stammt'],
+ [/^Scope (der Route|notification)/,'Nutzung eines Tokens für Funktionen, für die es nicht ausgestellt ist'],
+ [/^Code der offenen Challenge/,'Bindung einer Adresse, die der Nutzer gar nicht empfängt'],
+ [/^Adresse atomar/,'konkurrierende Erstbindungen derselben Identität'],
+ [/^subject_token: gleiche/,'das Einlösen eines fremden E-Mail-Binding-Tokens'],
+ [/^Registrierung im Status bound/,'volle Tokens ohne abgeschlossene E-Mail-Bindung'],
+ [/^Registrierung identitätslos/,'Umgehung der Nutzeranmeldung durch identitätsgebundene Clients'],
+ [/^genau ein resource/,'Tokens, die für mehrere Ressourcen gelten'],
+ [/^Verwaltungs-Scopes/,'Verwaltung durch Clients ohne gebundene Identität'],
+ [/^Token und DPoP Proof selbst prüfen/,'Requests, die am PEP vorbei den AuthS erreichen'],
+ [/^Status der aufrufenden Registrierung/,'Weiternutzung nach Widerruf einer Registrierung'],
+ [/^höchstens 30 Anfragen/,'Massenabfragen über die Verwaltungs-API'],
+ [/^Ziel gehört zur TI-Identität/,'Zugriff auf Clients anderer Nutzer'],
+ [/^nur client_name ändern/,'Änderung sicherheitsrelevanter Felder über die Verwaltungs-API'],
+ [/^nur für die Identität aus dem Token/,'Pusher für fremde Nutzer'],
+ [/^Nutzerkennung nur pseudonymisiert/,'Rückschluss auf Versicherte aus den Daten des Notification Service'],
+ [/^Schlüssel des Monats/,'Mitlesen beim Push-Anbieter und Rückschlüsse aus der Länge der Nachricht'],
+ [/^Zertifikat aus der Komponenten-PKI/,'einen fremden ZETA/ASL-Server (Man in the Middle)'],
+ [/^OCSP-Antwort good/,'ein gesperrtes Server-Zertifikat'],
+ [/^Rollen-OID/,'ein gültiges TI-Zertifikat, das nicht zu diesem Fachdienst gehört'],
+ [/^Signatur über signed_pub_keys/,'ausgetauschte oder veraltete Kanalschlüssel'],
+ [/^PoPP:/,'Zugriff ohne nachgewiesenen Kontakt zum Versicherten'],
+ [/^ZETA\/ASL terminieren: Header als Associated Data/,'unbemerkte Änderung des Requests zwischen ZETA Client und PEP'],
+ [/^nur Scopes aus Tab-ZETA-NS-Scopes/,'Tokens mit mehr Rechten, als der Notification Service braucht']];
+const thrOf=x=>(THR.find(([re])=>re.test(x))||[])[1];
+
+// Tokens: [Name, Erkennung, stellt aus, prüft, gilt, gebunden an, Quelle]
+const TOKS=[
+ ['Client Assertion',p=>p.tk.has('Client Assertion'),'ZETA Client, signiert mit PrK.Client.Sig','AuthS','exp − iat 60 s (Beispiel); jti einmalig','client_id (iss = sub), aud = Token-Endpunkt','A_25659-02, A_27802-03'],
+ ['JWT-Bearer Assertion',p=>p.tk.has('JWT-Bearer Assertion'),'ZETA Client, signiert mit PrK.Client.Sig','AuthS','60 s (Beispiel)','client_id, Nonce','A_30364'],
+ ['DPoP Proof',p=>p.tk.has('DPoP Proof (Header DPoP)'),'ZETA Client, signiert mit PrK.DPoP.Sig','AuthS, PEP, Notification Service','je Request; iat-Fenster, jti einmalig','htm, htu, ath (Hash des Access Token), beim Token Request die Nonce','A_28963, A_25667-01, A_30003-01'],
+ ['Subject Token (SM(C)-B)',p=>p.tk.has('Subject Token (SM(C)-B)'),'ZETA Client, signiert von der SM(C)-B über Konnektor oder TI-Gateway','AuthS, mit OCSP für das Zertifikat','exp − iat ≤ 300 s (Beispiel 120 s)','client_key, dpop_key, Nonce','A_25645-02'],
+ ['Access Token',p=>p.tk.has('Access Token')||p.tk.has('Access Token (neu)')||p.tk.has('Access Token (abgelaufen)'),'AuthS, signiert mit PrK.AuthS.Sig','PEP','300 s (Beispiel)','cnf.jkt (DPoP-Schlüssel), aud = resource, sid','A_25668-02, A_30705, A_26944'],
+ ['Refresh Token',p=>/"refresh_token":\s*"|refresh_token(=|\n&token=)|token_type_hint=refresh_token/.test(p.tx),'AuthS, opak','AuthS','24 h (Beispiel); Rotation bei jeder Nutzung','client_id, DPoP-Schlüssel, Session','A_25662-01, A_29848'],
+ ['E-Mail-Binding-Token',p=>p.tk.has('E-Mail-Binding-Token'),'AuthS','PEP, AuthS','höchstens 15 min, kein Refresh Token','cnf.jkt, aud = …/auth/zeta/, Scopes zeta:email-binding und zeta:email-verify','A_30714, A_30724'],
+ ['Verwaltungs-Token',p=>p.tk.has('Verwaltungs-Token'),'AuthS','PEP, AuthS','300 s (Beispiel)','cnf.jkt, aud = …/auth/zeta/, Scope zeta:client-management; nur bei Status bound','A_30723, A_30724'],
+ ['Token für den Notification Service',p=>p.tk.has('Token für den Notification Service'),'AuthS','PEP, Notification Service','300 s (Beispiel)','cnf.jkt, aud = …/notification-service/, Scopes aus Tab-ZETA-NS-Scopes','A_29979-01, A_29976'],
+ ['PoPP-Token',p=>p.tk.has('PoPP-Token (Header PoPP)'),'PoPP-Service','PEP, gegen das JWKS des PoPP-Service','Alter nach Konfiguration','actorId = sub des Access Token','A_26477-01'],
+ ['ID Token',p=>/"id_token":/.test(p.tx),'Sektoraler IDP, für den AuthS verschlüsselt (JWE)','AuthS','einmalig beim Code-Tausch','nonce aus dem PAR, aud = client_id des AuthS','Kapitel 5.3.2.5'],
+ ['Entity Statements',p=>p.tk.has('Entity Statement des IDP')||p.tk.has('Statement des Federation Master zum IDP'),'IDP und Federation Master','AuthS, Trust Chain bis PrK.TI-FedMaster.Sig','laut exp der Statements','Entity-ID des IDP','Kapitel 5.3.2.5, gemSpec_IDP_Sek']];
+function renderToks(){
+  const use=TOKS.map(()=>new Set());
+  for(const o of [{asl:false,popp:false},{asl:true,popp:true}])build(o).forEach((f,fi)=>f.steps.forEach(p=>{
+    const tx=[p.m,p.inner].filter(Boolean).map(full).join('\n'),q={tx,tk:new Set(Object.entries(TOK).filter(([t])=>tx.includes(t)).map(([,v])=>v.name))};
+    TOKS.forEach((t,i)=>{if(t[1](q))use[i].add(fi)})}));
+  F=view(st);
+  $('toks').tBodies[0].innerHTML=TOKS.map((t,i)=>`<tr><td><b>${esc(t[0])}</b></td><td>${esc(t[2])}</td><td>${esc(t[3])}</td><td>${esc(t[4])}</td><td>${esc(t[5])}</td><td>${use[i].size?[...use[i]].sort((a,b)=>a-b).map(k=>`<a href="#${F[k].id}" title="${esc(F[k].name)}">${k+1}</a>`).join(', '):'–'}</td><td>${esc(t[6])}</td></tr>`).join('');
 }
 
 function renderKeys(){
@@ -1102,7 +1200,7 @@ $('glos').tBodies[0].innerHTML=HDR.map(e=>`<tr><td><span style="color:${e[1]==='
 const fromHash=()=>{const i=F.findIndex(x=>'#'+x.id===location.hash);if(i>=0&&i!==st.f){stop();st.f=i;st.i=0;render();$('fl').scrollIntoView({block:'start'})}};
 addEventListener('hashchange',fromHash);
 const h0=F.findIndex(x=>'#'+x.id===location.hash);if(h0>=0)st.f=h0;
-renderKeys();render();
+renderKeys();renderToks();render();
 }
 </script>
 </body>
