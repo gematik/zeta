@@ -135,12 +135,7 @@ th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--hair);vertic
 th{font-size:13px;color:var(--soft)}
 td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-space:nowrap}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:26px}
-.facts details{border:0;border-left:4px solid var(--zln);border-radius:0;margin:0;padding:2px 0 2px 12px;align-self:start}
-.facts summary{list-style:none;display:flex;align-items:baseline;gap:8px;min-height:32px}
-.facts summary::-webkit-details-marker{display:none}
-.facts summary::before{content:"▸";color:var(--zln);transition:transform .15s}
-.facts details[open]>summary::before{transform:rotate(90deg)}
-.facts summary h3{display:inline}
+.facts div{border-left:4px solid var(--zln);padding-left:12px}
 .facts h3{margin:0 0 4px}.facts p{margin:0;font-size:15px}
 .ref h2{margin-top:0}
 details.ref{border:0;padding:0;margin:0}
@@ -190,6 +185,7 @@ ul.chk .thr b{font-weight:700;color:var(--ink)}
       <button class="btn" id="bp" type="button">◀ Zurück</button>
       <button class="btn go" id="play" type="button">▶ Abspielen</button>
       <button class="btn" id="bn" type="button">Weiter ▶</button>
+      <button class="btn" id="lnk" type="button" title="Kopiert einen Link auf diesen Schritt mit den aktuellen Schaltern">Link zu diesem Schritt</button>
       <p class="where" id="where" aria-live="polite"></p>
     </div>
     <p class="legend">
@@ -237,14 +233,21 @@ ul.chk .thr b{font-weight:700;color:var(--ink)}
     <p class="pre">Orange markiert: von ZETA definierte Header. Blau markiert: Standard-Header, deren Nutzung ZETA vorschreibt.</p>
     <table class="stack" id="glos"><thead><tr><th>Header</th><th>Bedeutung</th><th>Von → an</th><th>Afo</th></tr></thead><tbody></tbody></table>
     </details>
+  </div>
+</section>
+
+<section class="band ref" style="padding-top:0">
+  <div class="wrap">
+    <details class="ref" id="d-facts"><summary><h2>Kernaussagen und Quellen</h2></summary>
     <div class="facts">
-      <details><summary><h3>Zwei Schlüssel, zwei Beweise</h3></summary><p>PrK.Client.Sig belegt, welcher Client fragt (Client Assertion, Besitznachweis bei der Registrierung). Der DPoP-Schlüssel bindet Access und Refresh Token an die Session: cnf.jkt im Token, ath im Proof.</p></details>
-      <details><summary><h3>aud nennt die Ressource, htu die URL</h3></summary><p>aud ist der Ressourcenbezeichner https://&lt;host&gt;/ für alle Endpunkte des Fachdienstes (A_30705). Welche URL gemeint war, bindet der DPoP-Claim htu; der PEP prüft ihn exakt (A_29676-01).</p></details>
-      <details><summary><h3>Außen 200, innen 401</h3></summary><p>Mit ZETA/ASL sieht der Anbieter außerhalb des PEP nur POST an die Verbindungs-ID und Chiffrate. Den echten Status trägt die innere Antwort. zeta-error-origin: pep trennt Fehler des PEP von Fehlern des Fachdienstes (A_29850-01).</p></details>
-      <details><summary><h3>Der Resource Server prüft kein Token</h3></summary><p>Er bekommt die geprüfte Identität als zeta-user-info und ist nur über den PEP erreichbar (A_25445). Vermutet er einen Fehler beim PEP, meldet er das mit zeta-cause: Proxy (A_26974-01).</p></details>
-      <details><summary><h3>Nicht gezeigt</h3></summary><p>Ingress bzw. Load Balancer des Anbieters vor dem ZETA Guard (terminiert TLS, setzt Forwarded, A_30277). Apple-Attestierung (nur als Alternative genannt), Wiederherstellung und Ändern der E-Mail-Adresse, Step-up (nur als alternative Antwort), Abfrage der E-Mail-Adresse durch den Resource Server (5.16). Ab ZETA Stufe 3: TPM und ZAS, Fast-Path, Schlüssel-Rollover, Dienst-zu-Dienst mit Workload Identity und ZETA Guard Client.</p></details>
+      <div><h3>Zwei Schlüssel, zwei Beweise</h3><p>PrK.Client.Sig belegt, welcher Client fragt (Client Assertion, Besitznachweis bei der Registrierung). Der DPoP-Schlüssel bindet Access und Refresh Token an die Session: cnf.jkt im Token, ath im Proof.</p></div>
+      <div><h3>aud nennt die Ressource, htu die URL</h3><p>aud ist der Ressourcenbezeichner https://&lt;host&gt;/ für alle Endpunkte des Fachdienstes (A_30705). Welche URL gemeint war, bindet der DPoP-Claim htu; der PEP prüft ihn exakt (A_29676-01).</p></div>
+      <div><h3>Außen 200, innen 401</h3><p>Mit ZETA/ASL sieht der Anbieter außerhalb des PEP nur POST an die Verbindungs-ID und Chiffrate. Den echten Status trägt die innere Antwort. zeta-error-origin: pep trennt Fehler des PEP von Fehlern des Fachdienstes (A_29850-01).</p></div>
+      <div><h3>Der Resource Server prüft kein Token</h3><p>Er bekommt die geprüfte Identität als zeta-user-info und ist nur über den PEP erreichbar (A_25445). Vermutet er einen Fehler beim PEP, meldet er das mit zeta-cause: Proxy (A_26974-01).</p></div>
+      <div><h3>Nicht gezeigt</h3><p>Ingress bzw. Load Balancer des Anbieters vor dem ZETA Guard (terminiert TLS, setzt Forwarded, A_30277). Apple-Attestierung (nur als Alternative genannt), Wiederherstellung und Ändern der E-Mail-Adresse, Step-up (nur als alternative Antwort), Abfrage der E-Mail-Adresse durch den Resource Server (5.16). Ab ZETA Stufe 3: TPM und ZAS, Fast-Path, Schlüssel-Rollover, Dienst-zu-Dienst mit Workload Identity und ZETA Guard Client.</p></div>
     </div>
     <p class="fine">Quellen: gemSpec_ZETA 2.0.0_CC2 (Revision 1800574), gemSpec_Krypt 2.51.0 Kapitel 7 (ZETA/ASL), gemSpec_PoPP_Service 1.1.0 (PoPP-Token), gemSpec_IDP_Sek (sektoraler IDP), gemF_PushNotification (Push Gateway, verkürzt), gemSpec_Kon (ExternalAuthenticate, vereinfacht), Schemas und Beispiele im Repository zeta (src/schemas, examples, src/gRPC/hsm-proxy.proto). Farben wie in den PlantUML-Abbildungen (src/plantuml/puml-layout.txt). Alle Werte sind Beispielwerte: Hosts, IDs, Signaturen, Hashes und Chiffrate sind erfunden, Tokens werden in der Seite aus den gezeigten JSON-Objekten erzeugt. JSON-Bodys sind formatiert, Formularparameter umbrochen und nicht URL-kodiert dargestellt, lange Tokens gekürzt.</p>
+    </details>
   </div>
 </section>
 
@@ -480,7 +483,7 @@ function build(o){
     hop('pep','zc',c2,{lb:'200 · Zertifikat + Kette',net:'pub',resp:1,x:'Zertifikat des ZETA/ASL-Servers aus der Komponenten-PKI der TI, CA und Cross-Zertifikate als CBOR.'}),
     note('zc','Server-Identität prüfen',{x:'Erst nach diesen Prüfungen leitet der Client K2_c2s und K2_s2c (Key Confirmation und Anwendungsdaten) sowie die KeyID ab (gemSpec_Krypt A_26937).',chk:['Zertifikat aus der Komponenten-PKI der TI, zeitlich gültig, Kette bis zur TI-Root (gemSpec_Krypt A_26938 Nr. 2–3)','OCSP-Antwort good und höchstens 24 Stunden alt (gemSpec_Krypt A_26938 Nr. 1)','Rollen-OID oid_zeta-guard bei Terminierung am PEP; SAN enthält '+HOST+' wie beim TLS-Zertifikat (A_26681-03 Nr. 9)','Signatur über signed_pub_keys gültig, exp liegt in der Zukunft (gemSpec_Krypt A_26938 Nr. 4–6)'],ky:[['PrK.TI-KompCA.Sig','Kette des Zertifikats C.PEP.Sig geprüft'],['PrK.PEP.Sig','Signatur über signed_pub_keys geprüft']]}),
     hop('zc','pep',m3,{lb:'POST /ASL/… · Nachricht 3',net:'pub',x:'Nachricht 3 geht an die Verbindungs-ID. AEAD_ct trägt die Flags ERP und ESO, die Key Confirmation den Hash des Transkripts (gemSpec_Krypt A_26937).'}),
-    note('pep','Key Confirmation prüfen',{x:'Der PEP entschlüsselt AEAD_ct, leitet dieselben K2-Schlüssel ab und vergleicht den Transkript-Hash (gemSpec_Krypt A_26940). Bei Abweichung: ErrorCode 5 „Transscript Error“ (A_26924).'}),
+    note('pep','Key Confirmation prüfen',{x:'Der PEP entschlüsselt AEAD_ct, leitet dieselben K2-Schlüssel ab und vergleicht den Transkript-Hash (gemSpec_Krypt A_26940). Bei Abweichung: ErrorCode 5 „Transscript Error“ (gemSpec_Krypt A_26924).'}),
     hop('pep','zc',m4,{lb:'200 · Nachricht 4',net:'pub',resp:1,x:'Nachricht 4 bestätigt den Schlüssel aus Sicht des Servers.'}),
     note('zc','Kanal steht',{x:'Der Client prüft die Key Confirmation des Servers. Ab jetzt gehen innere Requests verschlüsselt per POST an die Verbindungs-ID (application/octet-stream); Request-Counter und Verschlüsselungszähler beginnen bei 0 (gemSpec_Krypt A_26926). Ein Kanal am PEP trägt Requests an Hauptressource, Notification Service, AuthS und Client Management derselben Authority (A_26681-03 Nr. 4). ErrorCode 3, 8 oder 9: Kanal neu aufbauen und den inneren Request höchstens einmal wiederholen (Nr. 8).',ky:[['SymK.PEP.ASL','K2_c2s_app_data und K2_s2c_app_data für alle weiteren Nachrichten']],ct:'Aufbau jedes Chiffrats (gemSpec_Krypt A_26927)',code:binBody(1,1,612)})]});
 
@@ -739,7 +742,7 @@ function build(o){
   const CL=[{client_id:CLA,client_name:'ePA-App (Pixel 8)',product_id:PIDA,platform:'android',registered_at:T+102,last_used_at:'2026-12-08',is_self:true},{client_id:IOS,client_name:'ePA-App (iPad)',product_id:'beispiel-epa-app-ios',platform:'apple',registered_at:T-5184000,last_used_at:'2026-11-30',is_self:false}];
   const gl=msg('GET /auth/zeta/clients HTTP/1.1',[['Host',HOST],['Authorization','DPoP '+MT],['DPoP',dpA('GET',LU,T+402,{ath:ATH2},285)],['Accept','application/json']]);
   const pt=msg(`PATCH /auth/zeta/clients/${IOS} HTTP/1.1`,[['Host',HOST],['Authorization','DPoP '+MT],['DPoP',dpA('PATCH',LU+'/'+IOS,T+410,{ath:ATH2},287)],['Content-Type','application/json'],['Accept','application/json']],'json',{client_name:'ePA-App (iPad Küche)'});
-  F.push({id:'verwaltung',grp:'m',dev:'app',name:'Clients verwalten',kap:'5.5.9 und 5.5.10',abb:'Abb-ZETA-Client-Management-Verwaltungszugriff',afo:'A_30721-01, A_30722, A_30723, A_30724, A_30727',pre:'Voraussetzung: Registrierung bound mit Refresh Token (Ablauf 10)'+as_+'. Das Fachdienst-Token gilt nicht für die Client-Management-API.',steps:[
+  F.push({id:'verwaltung',grp:'m',dev:'app',name:'Clients verwalten',kap:'5.5.9 und 5.5.10',abb:'Abb-ZETA-Client-Management-Verwaltungszugriff (nur im Repository, src/plantuml; die Spezifikation hat zu 5.5.9 keine Abbildung)',afo:'A_30721-01, A_30722, A_30723, A_30724, A_30727',pre:'Voraussetzung: Registrierung bound mit Refresh Token (Ablauf 10)'+as_+'. Das Fachdienst-Token gilt nicht für die Client-Management-API.',steps:[
     note('zc','DPoP Proof und Client Assertion',{x:'Refresh ohne Nonce.',ky:kyD}),
     ...viaAS(form('/auth/token',dpA('POST',TEP,T+400,{},280),[['grant_type','refresh_token'],['refresh_token',RTA],['resource',CMR],['scope','zeta:client-management'],CAT,['client_assertion',caA(T+400,null,281)]]),{lb:'POST /auth/token (refresh, /zeta/)',net:'pub',x:'Verwaltungs-Token per Refresh: genau ein resource = '+CMR+' und Scope zeta:client-management.'},[
       note('as','Refresh, resource, Scope prüfen',{chk:['Client Assertion (F2), DPoP Proof und Refresh Token; Rotation (A_25662-01)','genau ein resource, sonst 400 invalid_request (A_30723)','Verwaltungs-Scopes nur mit '+CMR+' und nur bei Status bound (SM(C)-B: active), sonst 400 invalid_scope (A_30724)']})],
@@ -1089,7 +1092,7 @@ function render(){
     $('detail').innerHTML=h+`<div class="dg"><div>${L}</div><div>${Rr}</div></div>`;
     $('where').textContent=`Schritt ${st.i+1} von ${S.length} · `+(p.t==='n'?c(p.at).n+': '+p.lb:c(p.fr).n+' → '+c(p.to).n+': '+p.lb);
   }
-  renderLife();renderState();
+  renderLife();renderState();updHash();
   $('aud').innerHTML=st.bb?'<b>Black Box: Sicht für Hersteller von ZETA Client, Primärsystem und App.</b> Gezeigt ist, was über die Grenze des ZETA Guard geht und was er dabei prüft. Ausschalten zeigt das Innenleben für Hersteller und Betreiber des ZETA Guard.':'<b>Innenansicht: Sicht für Hersteller und Betreiber des ZETA Guard.</b> Gezeigt sind auch die Nachrichten zwischen AuthS, Policy Engine, Notification Service und PEP. Für die Sicht des Clients die Black Box einschalten.';
   const none=!S.length,end=st.i>=S.length-1;
   $('b0').disabled=none||st.i===0;$('bp').disabled=none||st.i===0;$('bn').disabled=none||end;$('play').disabled=none;
@@ -1206,7 +1209,14 @@ function play(){
   st.timer=setInterval(()=>{if(st.i>=F[st.f].steps.length-1)stop();else st.i++;render()},RM.matches?2600:1800);
   render();
 }
-function setFlow(i){stop();st.f=i;st.i=0;try{history.replaceState(null,'','#'+F[i].id)}catch(e){}render()}
+function setFlow(i){stop();st.f=i;st.i=0;render()}
+// Deep Link: #<ablauf>/<schritt>+asl+popp+innen (Schalter nur mit Schrittnummer)
+const linkOf=()=>'#'+F[st.f].id+'/'+(st.i+1)+(st.asl?'+asl':'')+(st.popp?'+popp':'')+(st.bb?'':'+innen');
+function updHash(){if(location.hash!==linkOf())try{history.replaceState(null,'',linkOf())}catch(e){}}
+function parseHash(h){const m=decodeURIComponent(h||'').match(/^#([a-z0-9-]+)(?:\/(\d+))?((?:\+[a-z]+)*)$/);if(!m)return null;const fl=m[3].split('+');return {id:m[1],n:m[2]?+m[2]:0,o:m[2]?{asl:fl.includes('asl'),popp:fl.includes('popp'),bb:!fl.includes('innen')}:null}}
+function applyHash(h,scroll){const q=parseHash(h);if(!q)return false;stop();
+  if(q.o){st.asl=q.o.asl;st.popp=q.o.popp;st.bb=q.o.bb;$('o-asl').checked=st.asl;$('o-popp').checked=st.popp;$('o-bb').checked=st.bb;F=view(st)}
+  const i=F.findIndex(x=>x.id===q.id);if(i<0)return false;st.f=i;st.i=0;if(q.n)go(q.n-1);render();if(scroll)$('fl').scrollIntoView({block:'start'});return true}
 function rebuild(){const id=F[st.f].id,old=F[st.f].steps.length;F=view(st);st.f=Math.max(0,F.findIndex(x=>x.id===id));if(F[st.f].steps.length!==old)st.i=0;go(st.i);render()}
 
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setFlow(+b.dataset.i)});
@@ -1225,10 +1235,9 @@ $('play').addEventListener('click',play);
 document.addEventListener('keydown',e=>{if(e.target.closest('input,button,summary'))return;if(e.key==='ArrowRight'){stop();go(st.i+1);render()}if(e.key==='ArrowLeft'){stop();go(st.i-1);render()}});
 const ro=new ResizeObserver(()=>draw());ro.observe($('box'));
 $('glos').tBodies[0].innerHTML=HDR.map(e=>`<tr><td><span style="color:${e[1]==='z'?'#b36b00':e[1]==='o'?'var(--asl)':'inherit'}">${esc(e[0]==='Cookie'?'Cookie, Set-Cookie':e[0])}</span></td><td>${esc(e[2])}</td><td>${esc(e[3])}</td><td>${esc(e[4])}</td></tr>`).join('');
-const fromHash=()=>{const i=F.findIndex(x=>'#'+x.id===location.hash);if(i>=0&&i!==st.f){stop();st.f=i;st.i=0;render();$('fl').scrollIntoView({block:'start'})}};
-addEventListener('hashchange',fromHash);
-const h0=F.findIndex(x=>'#'+x.id===location.hash);if(h0>=0)st.f=h0;
-renderKeys();renderToks();render();
+addEventListener('hashchange',()=>{if(location.hash!==linkOf())applyHash(location.hash,1)});
+$('lnk').addEventListener('click',e=>{const b=e.currentTarget;updHash();try{navigator.clipboard.writeText(location.href).then(()=>{b.textContent='Link kopiert'},()=>{b.textContent='Nicht möglich'})}catch(err){b.textContent='Nicht möglich'}setTimeout(()=>{b.textContent='Link zu diesem Schritt'},1800)});
+renderKeys();renderToks();if(!applyHash(location.hash,0))render();
 }
 </script>
 </body>
