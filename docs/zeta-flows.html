@@ -93,6 +93,10 @@ dl.hl{margin:0;display:grid;gap:6px}dl.hl dt{font:700 13.5px "JetBrains Mono",ui
 details{border:1px solid var(--hair);border-radius:8px;margin:6px 0;padding:6px 10px}
 summary{cursor:pointer;font-weight:700;font-size:14.5px;min-height:28px}
 details pre{margin-top:6px;padding-left:14px}
+details.sec{border:0;border-top:1px solid var(--hair);border-radius:0;margin:14px 0 0;padding:8px 0 0}
+details.sec>summary{font-size:16px}
+details.sec .cnt{font-weight:400;color:var(--soft);font-size:14px}
+details.sec>ul,details.sec>dl{margin-top:6px}
 .op{background:var(--note);border:1px dashed var(--zln);border-radius:4px;padding:8px 12px;margin:14px 0 0;font-size:14.5px}.op b{display:block}
 ul.keys{list-style:none;margin:0;padding:0}ul.keys li{margin:5px 0;font-size:14.5px}
 .kc{display:inline-block;font:700 12.5px "JetBrains Mono",ui-monospace,monospace;padding:1px 7px;border-radius:4px;border:1px solid var(--hair);margin-right:7px;white-space:nowrap}
@@ -179,7 +183,7 @@ td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-spa
       <div><h3>aud nennt die Ressource, htu die URL</h3><p>aud ist der Ressourcenbezeichner https://&lt;host&gt;/ für alle Endpunkte des Fachdienstes (A_30705). Welche URL gemeint war, bindet der DPoP-Claim htu; der PEP prüft ihn exakt (A_29676-01).</p></div>
       <div><h3>Außen 200, innen 401</h3><p>Mit ZETA/ASL sieht der Anbieter außerhalb des PEP nur POST an die Verbindungs-ID und Chiffrate. Den echten Status trägt die innere Antwort. zeta-error-origin: pep trennt Fehler des PEP von Fehlern des Fachdienstes (A_29850-01).</p></div>
       <div><h3>Der Resource Server prüft kein Token</h3><p>Er bekommt die geprüfte Identität als zeta-user-info und ist nur über den PEP erreichbar (A_25445). Vermutet er einen Fehler beim PEP, meldet er das mit zeta-cause: Proxy (A_26974-01).</p></div>
-      <div><h3>Nicht gezeigt</h3><p>Apple-Attestierung (nur als Alternative genannt), Wiederherstellung und Ändern der E-Mail-Adresse, Step-up (nur als alternative Antwort), Abfrage der E-Mail-Adresse durch den Resource Server (5.16). Ab ZETA Stufe 3: TPM und ZAS, Fast-Path, Schlüssel-Rollover, Dienst-zu-Dienst mit Workload Identity und ZETA Guard Client.</p></div>
+      <div><h3>Nicht gezeigt</h3><p>Ingress bzw. Load Balancer des Anbieters vor dem ZETA Guard (terminiert TLS, setzt Forwarded, A_30277). Apple-Attestierung (nur als Alternative genannt), Wiederherstellung und Ändern der E-Mail-Adresse, Step-up (nur als alternative Antwort), Abfrage der E-Mail-Adresse durch den Resource Server (5.16). Ab ZETA Stufe 3: TPM und ZAS, Fast-Path, Schlüssel-Rollover, Dienst-zu-Dienst mit Workload Identity und ZETA Guard Client.</p></div>
     </div>
     <p class="fine">Quellen: gemSpec_ZETA 2.0.0_CC2 (Revision 1800574), gemSpec_Krypt 2.51.0 Kapitel 7 (ZETA/ASL), gemSpec_PoPP_Service 1.1.0 (PoPP-Token), gemSpec_IDP_Sek (sektoraler IDP), gemF_PushNotification (Push Gateway, verkürzt), gemSpec_Kon (ExternalAuthenticate, vereinfacht), Schemas und Beispiele im Repository zeta (src/schemas, examples, src/gRPC/hsm-proxy.proto). Farben wie in den PlantUML-Abbildungen (src/plantuml/puml-layout.txt). Alle Werte sind Beispielwerte: Hosts, IDs, Signaturen, Hashes und Chiffrate sind erfunden, Tokens werden in der Seite aus den gezeigten JSON-Objekten erzeugt. JSON-Bodys sind formatiert, Formularparameter umbrochen und nicht URL-kodiert dargestellt, lange Tokens gekürzt.</p>
   </div>
@@ -283,13 +287,13 @@ const trv=v=>{v=String(v).replace(JWERE,t=>t.slice(0,30)+'…').replace(TOKRE,t=
 
 // Beispielumgebung
 const HOST='fachdienst.example.de',R='https://'+HOST+'/',ISS=R+'auth',TEP=ISS+'/token',PATH='/api/v1/dokumente/4711';
-const IP='203.0.113.24',ING='10.20.0.7',CID='/ASL/7f3a9c2e41b04d6e8a15c0d9b2e6f413';
+const IP='203.0.113.24',CID='/ASL/7f3a9c2e41b04d6e8a15c0d9b2e6f413';
 const CLID='cid-win-sw-7hq2xk',PID='pvs-beispiel-win',PV='4.2.0',TID='1-20014060625',ORG='Arztpraxis Walter',POID='1.2.276.0.76.4.50';
 const N1='Xq3vM8pT0bWz5RkL2hYdNg',N2='b7KfR2mQx9LtV4cZp1sWeA',T=1796720400,SID='5f2b7c1e-8a44-4f0b-9d3e-2c6a1b7e9f10';
 const JWKC={kty:'EC',crv:'P-256',x:'MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4',y:'4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM'};
 const JWKD={kty:'EC',crv:'P-256',x:'l8tFrhx-34tV3hRICRDY9zCkDlpBhF42UQUfWVAWBFs',y:'9VE4jf_Ok_o64zbTTlcuNJajHmt6v9TDVrU0CdvGRDA'};
 const JKTC='r3Ub0dq8pZ1cG7tY5wJxH2nK9mLs4vEa6fQiBoTgXyU',JKTD='0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I';
-const fw1=`for=${IP};host=${HOST};proto=https`,fw2=fw1+`, for=${ING};host=${HOST};proto=https`;
+const fw1=`for=${IP};host=${HOST};proto=https`;
 const date=s=>`Tue, 08 Dec 2026 09:${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')} GMT`;
 
 function msg(start,h,ty,b,len){
@@ -316,16 +320,12 @@ const aslReq=(inner,n)=>msg(`POST ${CID} HTTP/1.1`,[['Host',HOST],['Content-Type
 const aslRes=(inner,n,s)=>msg('HTTP/1.1 200 OK',[['Content-Type','application/octet-stream'],['Date',date(s)]],'bin',binBody(0,n,inner.size),43+12+inner.size+16);
 
 const X={
- ingAS:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet den Pfad unverändert an den PDP Authorization Server (A_28433-01, A_29675-01 Nr. 1); daraus ermittelt der AuthS die Client-IP (A_28440).',
- ingPep:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet den Pfad unverändert an den PEP HTTP Proxy (A_29675-01 Nr. 1); Host, Authorization und DPoP reicht er unverändert durch.',
- ingPepASL:'Nach der TLS-Terminierung sieht der Ingress nur den äußeren Request: POST an die Verbindungs-ID und ein Chiffrat; er setzt Forwarded und leitet die Route /ASL/ an den PEP (A_26560-02 Nr. 1).',
- ingPepASLas:'Nach der TLS-Terminierung sieht der Ingress nur den äußeren Request: POST an die Verbindungs-ID und ein Chiffrat. Auch Requests an den AuthS laufen bei required durch den Kanal am PEP (Tab-ZETA-ASL-Nutzung), weil issuer die Origin des Fachdienstes hat.',
  pepAS:'Der PEP terminiert ZETA/ASL: Er prüft Länge, PU-Byte, Request-Byte und KeyID, entschlüsselt mit K2_c2s_app_data (A_26480) und leitet den inneren Request an den Authorization Server weiter (A_30707 Nr. 2). Ein Token prüft er an diesen Routen nicht; das gilt nur für das Client Management (Nr. 3).',
  pepEnc:'Der PEP verschlüsselt die innere Antwort mit K2_s2c_app_data; im Header stehen Byte 3 = 2 (Response) und der Request-Counter des Requests. Der äußere Status ist immer 200, auch wenn innen ein Fehler steht.',
- ingBack:'Der Ingress reicht die Antwort unverändert durch und speichert sie nicht zwischen; Cache-Control und ETag bleiben erhalten (A_30277).',
- ingBackASL:'Der Ingress reicht das Chiffrat durch. Der ZETA Client prüft Response-Byte, Request-Counter und KeyID, entschlüsselt mit K2_s2c_app_data und liest die innere Antwort.',
  pepBack:'Der PEP reicht die Antwort des Resource Servers transparent zurück. Durchgereichte Fehler des Resource Servers tragen keinen Header zeta-error-origin (A_29851).',
- opFwd:'Annahme dieser Darstellung: Der PEP übernimmt die Forwarded-Elemente des äußeren Requests in den inneren und hängt sein eigenes an, damit der Empfänger die Client-IP kennt.',
+ aslAS:'Auch Requests an den AuthS laufen bei required durch den Kanal am PEP (Tab-ZETA-ASL-Nutzung), weil issuer die Origin des Fachdienstes hat.',
+ zcDec:'Der ZETA Client prüft Response-Byte, Request-Counter und KeyID, entschlüsselt mit K2_s2c_app_data und liest die innere Antwort.',
+ opFwd:'Vereinfacht: Der Ingress des Anbieters vor dem ZETA Guard ist nicht dargestellt. Er terminiert TLS und setzt Forwarded mit der Client-IP (A_30277); der PEP hängt sein eigenes Element an. Hier steht nur das Element mit der Client-IP.',
  pepCM:'Nach der Prüfung leitet der PEP an den Authorization Server weiter. Die Routen der Client-Management-API unter <issuer>/zeta/ gibt es nur über den PEP (A_30721-01, A_30707 Nr. 3).',
  pepNS:'Nach der Prüfung leitet der PEP an den Notification Service weiter. Dessen Pfade liegen unter dem Ressourcenbezeichner des Notification Service (A_29979-01).'
 };
@@ -334,32 +334,31 @@ function build(o){
   for(const k in TOK)delete TOK[k];for(const k in B64)delete B64[k];
   const asl=o.asl,popp=o.popp;let n=0,cur=0;
   const up=(r,ri,dest)=>{
-    if(asl){cur=++n;const ou=aslReq(r,cur);
-      return[hop('zc','ing',ou,{...ri,asl:1,inner:r,net:'pub'}),hop('ing','pep',plus(ou,'Forwarded',fw1),{lb:ri.lb,x:dest==='as'?X.ingPepASLas:X.ingPepASL,asl:1,inner:r,net:'int',mk:{Forwarded:'+'}})]}
-    return[hop('zc','ing',r,{...ri,net:'pub'}),hop('ing',dest,plus(r,'Forwarded',fw1),{lb:ri.lb,x:dest==='as'?X.ingAS:X.ingPep,net:'int',mk:{Forwarded:'+'}})];
+    if(asl){cur=++n;return[hop('zc','pep',aslReq(r,cur),{...ri,x:[ri.x,dest==='as'&&X.aslAS].filter(Boolean).join(' '),asl:1,inner:r,net:'pub'})]}
+    return[hop('zc',dest,r,{...ri,net:'pub'})];
   };
   const down=(s,si,src,t)=>{
-    if(asl){const os=aslRes(s,cur,t);return[hop('pep','ing',os,{lb:si.lb,sp:si.sp,x:(si.x?si.x+' ':'')+X.pepEnc,alt:si.alt,asl:1,inner:s,net:'int',resp:1}),hop('ing','zc',os,{lb:si.lb,x:X.ingBackASL,asl:1,inner:s,net:'pub',resp:1})]}
-    return[hop(src,'ing',s,{...si,net:'int',resp:1}),hop('ing','zc',s,{lb:si.lb,x:X.ingBack,net:'pub',resp:1})];
+    if(asl)return[hop('pep','zc',aslRes(s,cur,t),{lb:si.lb,sp:si.sp,x:(si.x?si.x+' ':'')+X.pepEnc+' '+X.zcDec,alt:si.alt,asl:1,inner:s,net:'pub',resp:1})];
+    return[hop(src,'zc',s,{...si,net:'pub',resp:1})];
   };
   const viaAS=(r,ri,mid,s,si,t)=>{
     const a=up(r,ri,'as');
-    if(asl)a.push(hop('pep','as',plus(r,'Forwarded',fw2),{lb:ri.lb,x:X.pepAS,net:'int',mk:{Forwarded:'+'},op:X.opFwd}));
+    if(asl)a.push(hop('pep','as',plus(r,'Forwarded',fw1),{lb:ri.lb,x:X.pepAS,net:'int',mk:{Forwarded:'+'},op:X.opFwd}));
     a.push(...mid);
     if(asl)a.push(hop('as','pep',s,{...si,net:'int',resp:1}));
     return a.concat(down(s,asl?{lb:si.lb}:si,'as',t));
   };
-  const zfwd=r=>{let m=plus(asl?r:plus(r,'Forwarded',fw1),'Forwarded',fw2);const mk={Forwarded:asl?'+':'~'};
+  const zfwd=r=>{let m=plus(r,'Forwarded',fw1);const mk={Forwarded:'+'};
     m=plus(m,'zeta-user-info',UI);mk['zeta-user-info']='+';m=plus(m,'zeta-client-data',CD);mk['zeta-client-data']='+';
     if(popp){m=plus(m,'zeta-popp-token-content',PC);mk['zeta-popp-token-content']='+'}return{m,mk}};
   const rsTrip=(r,ri,pn,res,si,t)=>{
     const a=up(r,ri,'pep');a.push(pn);
     const f=zfwd(r);
-    a.push(hop('pep','rs',f.m,{sp:si.spF,lb:'GET '+PATH,net:'int',mk:f.mk,op:asl?X.opFwd:'',
+    a.push(hop('pep','rs',f.m,{sp:si.spF,lb:'GET '+PATH,net:'int',mk:f.mk,op:X.opFwd,
       x:'Der PEP leitet mit allen Headern weiter (A_25669-01) und setzt die geprüften Kontextdaten als Base64url-JSON; gleichnamige Header vom Client entfernt er. zeta-client-data nur, wenn für den Endpunkt eingeschaltet (A_26492-02, Standard aus)'+(popp?'; zeta-popp-token-content, weil der Request einen PoPP-Header hat':'')+'. Pfad, Query und Host bleiben unverändert (A_26560-02 Nr. 2, A_28439-01).'+(asl?' ZETA/ASL endet am PEP: Im Anbieternetz läuft der Request nur noch unter TLS.':'')}));
     a.push(hop('rs','pep',res,{sp:si.spR,lb:si.lb,net:'int',resp:1,x:'Der Resource Server verarbeitet die autorisierte Anfrage. Er prüft kein Token, sondern nutzt zeta-user-info; vermutet er einen Fehler beim PEP, setzt er zeta-cause: Proxy und der PEP antwortet 500 (A_26974-01).'}));
     if(asl)return a.concat(down(res,{lb:si.lb},'pep',t));
-    return a.concat([hop('pep','ing',res,{sp:si.spB,lb:si.lb,x:X.pepBack,net:'int',resp:1}),hop('ing','zc',res,{lb:si.lb,x:X.ingBack,net:'pub',resp:1})]);
+    return a.concat([hop('pep','zc',res,{sp:si.spB,lb:si.lb,x:X.pepBack,net:'pub',resp:1})]);
   };
 
   // Tokens und Werte
@@ -397,15 +396,11 @@ function build(o){
   const r2=msg('HTTP/1.1 200 OK',[['Content-Type','application/json'],['Cache-Control','max-age=3600'],['ETag','"as-19b2d0"'],['Date',date(2)]],'json',ASM);
   F.push({id:'discovery',name:'Service Discovery',kap:'5.3.1.3',abb:'Abb-ZETA-Service-Discovery',afo:'A_29374-01',pre:'Voraussetzung: keine. Der ZETA Client kennt nur die URL des Fachdienstes.',steps:[
     note('zc','Session beginnt: Discovery',{x:'Zu Beginn jeder Session führt der ZETA Client die Service Discovery durch. Frische Dokumente nimmt er aus dem Cache, sonst ruft er mit If-None-Match ab; spätestens nach 24 Stunden validiert er neu (A_28426-02). Hier ist der Cache leer.'}),
-    hop('zc','ing',g1,{sp:'(01)',lb:'GET /.well-known/oauth-protected-resource',net:'pub',x:'Abruf unter https://<host>/.well-known/oauth-protected-resource ohne Pfad-Suffix: ein Dokument je Host (A_27266-01 Nr. 1, RFC 9728). Well-known-Dokumente gehen nie über ZETA/ASL (Tab-ZETA-ASL-Nutzung); erst sie sagen ja, ob ZETA/ASL nötig ist.'}),
-    hop('ing','pep',plus(g1,'Forwarded',fw1),{lb:'GET /.well-known/oauth-protected-resource',net:'int',mk:{Forwarded:'+'},x:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet an den PEP. Das Dokument liefert der PEP selbst (A_27266-01); die Route ist exakt, nur GET und HEAD, ohne Tokenprüfung (A_26560-02 Nr. 1).'}),
-    hop('pep','ing',r1,{sp:'(02)',lb:'200 · Protected Resource Metadata',net:'int',resp:1,x:'resource ist der Ressourcenbezeichner der Hauptressource: Origin mit / am Ende (A_30697). authorization_servers enthält den issuer zeichengenau (A_27266-01 Nr. 4). zeta_asl_use sagt, ob ZETA/ASL Pflicht ist. ETag und Cache-Control mit max-age ≤ 86400 s nach A_30251.',alt:['304 Not Modified ohne Body, wenn der Client If-None-Match mit dem aktuellen ETag sendet (A_30251).']}),
-    hop('ing','zc',r1,{lb:'200 · Protected Resource Metadata',net:'pub',resp:1,x:X.ingBack}),
+    hop('zc','pep',g1,{sp:'(01)',lb:'GET /.well-known/oauth-protected-resource',net:'pub',x:'Abruf unter https://<host>/.well-known/oauth-protected-resource ohne Pfad-Suffix: ein Dokument je Host (A_27266-01 Nr. 1, RFC 9728). Well-known-Dokumente gehen nie über ZETA/ASL (Tab-ZETA-ASL-Nutzung); erst sie sagen ja, ob ZETA/ASL nötig ist. Das Dokument liefert der PEP selbst (A_27266-01); die Route ist exakt, nur GET und HEAD, ohne Tokenprüfung (A_26560-02 Nr. 1).'}),
+    hop('pep','zc',r1,{sp:'(02)',lb:'200 · Protected Resource Metadata',net:'pub',resp:1,x:'resource ist der Ressourcenbezeichner der Hauptressource: Origin mit / am Ende (A_30697). authorization_servers enthält den issuer zeichengenau (A_27266-01 Nr. 4). zeta_asl_use sagt, ob ZETA/ASL Pflicht ist. ETag und Cache-Control mit max-age ≤ 86400 s nach A_30251.',alt:['304 Not Modified ohne Body, wenn der Client If-None-Match mit dem aktuellen ETag sendet (A_30251).']}),
     note('zc','issuer → Metadaten-URL',{x:'Der ZETA Client prüft resource gegen die Origin des Fachdienstes (A_30701) und bildet die URL der AS-Metadaten nach RFC 8414 Abschnitt 3.1: /.well-known/oauth-authorization-server, gefolgt vom Pfad des issuer.',ct:'Abgeleitet',code:`resource  ${R}\nissuer    ${ISS}\nMetadaten https://${HOST}/.well-known/oauth-authorization-server/auth`}),
-    hop('zc','ing',g2,{sp:'(03)',lb:'GET /.well-known/oauth-authorization-server/auth',net:'pub',x:'Antwortet der AuthS mit 404, fragt der Client bis zum Stichtag nach A_30193 einmal die Host-Wurzel ab (A_30626).'}),
-    hop('ing','as',plus(g2,'Forwarded',fw1),{lb:'GET /.well-known/oauth-authorization-server/auth',net:'int',mk:{Forwarded:'+'},x:'Der Ingress leitet die Well-known-Route an den PDP Authorization Server (A_28433-01).'}),
-    hop('as','ing',r2,{sp:'(04)',lb:'200 · Authorization Server Metadata',net:'int',resp:1,x:'Konfiguration des AuthS nach as-well-known.yaml: Endpunkte für Nonce, Registrierung, Token und Widerruf, unterstützte Verfahren, zeta_asl_use (fehlt das Feld, gilt not_supported) und api_versions_supported. Contract v2 heißt: Der Client sendet resource statt audience (5.4.2.5).'}),
-    hop('ing','zc',r2,{lb:'200 · Authorization Server Metadata',net:'pub',resp:1,x:X.ingBack}),
+    hop('zc','as',g2,{sp:'(03)',lb:'GET /.well-known/oauth-authorization-server/auth',net:'pub',x:'Antwortet der AuthS mit 404, fragt der Client bis zum Stichtag nach A_30193 einmal die Host-Wurzel ab (A_30626).'}),
+    hop('as','zc',r2,{sp:'(04)',lb:'200 · Authorization Server Metadata',net:'pub',resp:1,x:'Konfiguration des AuthS nach as-well-known.yaml: Endpunkte für Nonce, Registrierung, Token und Widerruf, unterstützte Verfahren, zeta_asl_use (fehlt das Feld, gilt not_supported) und api_versions_supported. Contract v2 heißt: Der Client sendet resource statt audience (5.4.2.5).'}),
     note('zc','Konfiguration übernehmen',{sp:'(05)',x:'Konsistenzprüfung (A_30626): issuer stimmt zeichengenau mit authorization_servers überein. zeta_asl_use beider Dokumente bestimmt, welche Requests über ZETA/ASL gehen (A_26681-03 Nr. 1); widersprüchliche Angaben verwirft der Client und meldet einen Fehler an den Fach-Client (Nr. 2).',ct:'Ergebnis',code:`Hauptressource  ${R}\nToken-Endpunkt  ${TEP}\nContract        v2 (resource statt audience)\nZETA/ASL        ${asl?'required: Kanal zum PEP, auch für die Endpunkte des AuthS':'not_supported: alle Requests direkt über TLS'}`})]});
 
   // 2 ZETA/ASL-Kanal
@@ -418,22 +413,16 @@ function build(o){
   const m4=msg('HTTP/1.1 200 OK',[['Content-Type','application/cbor'],['ZETA-ASL-CID',CID],['Date',date(5)]],'cbor','{\n  "MessageType": "M4",\n  "AEAD_ct_key_confirmation": h\'…\' (SHA-256(M1 ‖ M2 ‖ M3), mit K2_s2c_key_confirmation verschlüsselt)\n}',98);
   F.push({id:'asl-kanal',name:'ZETA/ASL-Kanal',kap:'5.4.2 (A_26681-03), gemSpec_Krypt Kapitel 7',abb:'Tab-ZETA-ASL-Nutzung',afo:'A_26681-03, A_26480',pre:'Voraussetzung: Die Discovery ergab zeta_asl_use: required.',off:!asl,steps:!asl?[]:[
     note('zc','Ephemere Schlüssel erzeugen',{x:'Je Kanal erzeugt der ZETA Client ein ECDH-Schlüsselpaar auf P-256 und ein ML-KEM-768-Schlüsselpaar (gemSpec_Krypt A_26932). Der Endpunkt ist https://<Authority von R>/ASL; ein Pfad des issuer entfällt (A_26681-03 Nr. 3).'}),
-    hop('zc','ing',m1,{lb:'POST /ASL · Nachricht 1',net:'pub',x:'Nachricht 1 trägt die beiden öffentlichen Schlüssel als CBOR. Der äußere Request hat weder Authorization noch DPoP, weil ZETA/ASL am PEP terminiert (A_26681-03 Nr. 5).'}),
-    hop('ing','pep',plus(m1,'Forwarded',fw1),{lb:'POST /ASL · Nachricht 1',net:'int',mk:{Forwarded:'+'},x:'/ASL und alle Pfade unter /ASL/ bilden eine Route am PEP; bei required ohne Tokenprüfung im äußeren Request (A_26560-02 Nr. 1).'}),
+    hop('zc','pep',m1,{lb:'POST /ASL · Nachricht 1',net:'pub',x:'Nachricht 1 trägt die beiden öffentlichen Schlüssel als CBOR. Der äußere Request hat weder Authorization noch DPoP, weil ZETA/ASL am PEP terminiert (A_26681-03 Nr. 5). /ASL und alle Pfade unter /ASL/ bilden eine Route am PEP; bei required ohne Tokenprüfung im äußeren Request (A_26560-02 Nr. 1).'}),
     note('pep','Kapseln, Verbindungs-ID vergeben',{x:'Der PEP prüft die Schlüssel, kapselt für ECDH und ML-KEM-768 je ein Geheimnis und leitet per HKDF K1_c2s und K1_s2c ab. Mit K1_s2c verschlüsselt er seine signierten semi-statischen Schlüssel. Die Verbindungs-ID beginnt mit /ASL/ (gemSpec_Krypt A_26935).',ky:[['PrK.PEP.ASL','semi-statische Schlüssel; öffentliche Teile mit K1_s2c verschlüsselt übertragen'],['PrK.PEP.Sig','Signatur über signed_pub_keys, beim Start im HSM erzeugt (Ablauf 14)']]}),
-    hop('pep','ing',m2,{lb:'200 · Nachricht 2 + ZETA-ASL-CID',net:'int',resp:1,x:'Nachricht 2 mit den beiden Ciphertexten und AEAD_ct; die Verbindungs-ID steht im Header ZETA-ASL-CID.'}),
-    hop('ing','zc',m2,{lb:'200 · Nachricht 2 + ZETA-ASL-CID',net:'pub',resp:1,x:X.ingBack}),
+    hop('pep','zc',m2,{lb:'200 · Nachricht 2 + ZETA-ASL-CID',net:'pub',resp:1,x:'Nachricht 2 mit den beiden Ciphertexten und AEAD_ct; die Verbindungs-ID steht im Header ZETA-ASL-CID.'}),
     note('zc','CID prüfen, AEAD_ct entschlüsseln',{x:'Die Verbindungs-ID muss vorhanden sein, höchstens 200 Zeichen lang und mit /ASL/ beginnen, sonst Abbruch (gemSpec_Krypt A_26936, A_26681-03 Nr. 3). AEAD_ct enthält signed_pub_keys, die Signatur, cert_hash und eine OCSP-Antwort. Kennt der Client das Zertifikat zu cert_hash noch nicht, lädt er es.'}),
-    hop('zc','ing',c1,{lb:'GET /CertData.<Hash>-1',net:'pub',x:'Zertifikat mit Prüfkette unter /CertData.<SHA-256-Hex>-<Version> (gemSpec_Krypt A_26922). Nur nötig, wenn das Zertifikat nicht im Cache liegt.',op:'Diese Darstellung nimmt an, dass der PEP /CertData.… außerhalb des Kanals und ohne Tokenprüfung bereitstellt.'}),
-    hop('ing','pep',plus(c1,'Forwarded',fw1),{lb:'GET /CertData.<Hash>-1',net:'int',mk:{Forwarded:'+'},x:'Der Ingress leitet an den PEP, der als ZETA/ASL-Server das Zertifikat bereitstellt.'}),
-    hop('pep','ing',c2,{lb:'200 · Zertifikat + Kette',net:'int',resp:1,x:'Zertifikat des ZETA/ASL-Servers aus der Komponenten-PKI der TI, CA und Cross-Zertifikate als CBOR.'}),
-    hop('ing','zc',c2,{lb:'200 · Zertifikat + Kette',net:'pub',resp:1,x:X.ingBack}),
+    hop('zc','pep',c1,{lb:'GET /CertData.<Hash>-1',net:'pub',x:'Zertifikat mit Prüfkette unter /CertData.<SHA-256-Hex>-<Version> (gemSpec_Krypt A_26922). Nur nötig, wenn das Zertifikat nicht im Cache liegt.',op:'Diese Darstellung nimmt an, dass der PEP /CertData.… außerhalb des Kanals und ohne Tokenprüfung bereitstellt.'}),
+    hop('pep','zc',c2,{lb:'200 · Zertifikat + Kette',net:'pub',resp:1,x:'Zertifikat des ZETA/ASL-Servers aus der Komponenten-PKI der TI, CA und Cross-Zertifikate als CBOR.'}),
     note('zc','Server-Identität prüfen',{x:'Erst nach diesen Prüfungen leitet der Client K2_c2s und K2_s2c (Key Confirmation und Anwendungsdaten) sowie die KeyID ab (gemSpec_Krypt A_26937).',chk:['Zertifikat aus der Komponenten-PKI der TI, zeitlich gültig, Kette bis zur TI-Root (gemSpec_Krypt A_26938 Nr. 2–3)','OCSP-Antwort good und höchstens 24 Stunden alt (gemSpec_Krypt A_26938 Nr. 1)','Rollen-OID oid_zeta-guard bei Terminierung am PEP; SAN enthält '+HOST+' wie beim TLS-Zertifikat (A_26681-03 Nr. 9)','Signatur über signed_pub_keys gültig, exp liegt in der Zukunft (gemSpec_Krypt A_26938 Nr. 4–6)'],ky:[['PrK.TI-KompCA.Sig','Kette des Zertifikats C.PEP.Sig geprüft'],['PrK.PEP.Sig','Signatur über signed_pub_keys geprüft']]}),
-    hop('zc','ing',m3,{lb:'POST /ASL/… · Nachricht 3',net:'pub',x:'Nachricht 3 geht an die Verbindungs-ID. AEAD_ct trägt die Flags ERP und ESO, die Key Confirmation den Hash des Transkripts (gemSpec_Krypt A_26937).'}),
-    hop('ing','pep',plus(m3,'Forwarded',fw1),{lb:'POST /ASL/… · Nachricht 3',net:'int',mk:{Forwarded:'+'},x:'Der Ingress leitet die Route /ASL/ an den PEP.'}),
+    hop('zc','pep',m3,{lb:'POST /ASL/… · Nachricht 3',net:'pub',x:'Nachricht 3 geht an die Verbindungs-ID. AEAD_ct trägt die Flags ERP und ESO, die Key Confirmation den Hash des Transkripts (gemSpec_Krypt A_26937).'}),
     note('pep','Key Confirmation prüfen',{x:'Der PEP entschlüsselt AEAD_ct, leitet dieselben K2-Schlüssel ab und vergleicht den Transkript-Hash (gemSpec_Krypt A_26940). Bei Abweichung: ErrorCode 5 „Transscript Error“ (A_26924).'}),
-    hop('pep','ing',m4,{lb:'200 · Nachricht 4',net:'int',resp:1,x:'Nachricht 4 bestätigt den Schlüssel aus Sicht des Servers.'}),
-    hop('ing','zc',m4,{lb:'200 · Nachricht 4',net:'pub',resp:1,x:X.ingBack}),
+    hop('pep','zc',m4,{lb:'200 · Nachricht 4',net:'pub',resp:1,x:'Nachricht 4 bestätigt den Schlüssel aus Sicht des Servers.'}),
     note('zc','Kanal steht',{x:'Der Client prüft die Key Confirmation des Servers. Ab jetzt gehen innere Requests verschlüsselt per POST an die Verbindungs-ID (application/octet-stream); Request-Counter und Verschlüsselungszähler beginnen bei 0 (gemSpec_Krypt A_26926). Ein Kanal am PEP trägt Requests an Hauptressource, Notification Service, AuthS und Client Management derselben Authority (A_26681-03 Nr. 4). ErrorCode 3, 8 oder 9: Kanal neu aufbauen und den inneren Request höchstens einmal wiederholen (Nr. 8).',ky:[['SymK.PEP.ASL','K2_c2s_app_data und K2_s2c_app_data für alle weiteren Nachrichten']],ct:'Aufbau jedes Chiffrats (gemSpec_Krypt A_26927)',code:binBody(1,1,612)})]});
 
   // 3 Registrierung
@@ -555,7 +544,7 @@ function build(o){
   const CRDA=(cid,ts)=>({client_id:cid,product_id:PIDA,product_version:PVA,platform:'android',posture_type:'android',registration_timestamp:ts,attestation_timestamp:T+122,device_info:{os:'Android',os_version:'15'},attestation_result:{android:AID}});
   const viaPEP=(r,ri,chk,to,fx,mid,s,si,t)=>{
     const a=up(r,ri,'pep');a.push(chk);
-    a.push(hop('pep',to,asl?plus(r,'Forwarded',fw2):plus(plus(r,'Forwarded',fw1),'Forwarded',fw2),{lb:ri.lb,x:fx,net:'pod',mk:{Forwarded:asl?'+':'~'},op:asl?X.opFwd:''}));
+    a.push(hop('pep',to,plus(r,'Forwarded',fw1),{lb:ri.lb,x:fx,net:'pod',mk:{Forwarded:'+'},op:X.opFwd}));
     a.push(...mid);
     a.push(hop(to,'pep',s,{...si,net:'pod',resp:1}));
     return a.concat(down(s,{lb:si.lb,x:'Der PEP reicht die Antwort zurück.'},'pep',t));
@@ -759,20 +748,12 @@ function build(o){
 }
 
 const TG=[['s','Primärsystem mit SM(C)-B'],['m','App für Versicherte'],['b','Betrieb']];
-const st={f:0,i:0,asl:false,popp:false,bb:false,timer:null};
+const st={f:0,i:0,asl:false,popp:false,bb:false,open:{keys:false,hdr:false},timer:null};
 // Black Box: AuthS, Policy Engine, NS und PEP werden zu einem Teilnehmer; Nachrichten zwischen ihnen entfallen
 const ZGK=new Set(C.filter(c=>c.g==='zg'&&c.k!=='zg').map(c=>c.k)),zgk=k=>ZGK.has(k)?'zg':k;
-// Ohne Ingress: zc → ing → X wird zc → X, X → ing → zc wird X → zc (Nachricht des ersten Abschnitts, Sätze ohne Ingress-Bezug aus dem zweiten)
-function noIng(S){
-  const o=[];
-  for(let i=0;i<S.length;i++){const a=S[i],b=S[i+1];
-    if(a.t==='m'&&a.to==='ing'&&b&&b.t==='m'&&b.fr==='ing'){const r=(b.x||'').split(/(?<=\.\)?) (?=[A-ZÄÖÜ])/).filter(x=>x&&!/Ingress/.test(x)).join(' ');o.push({...a,to:b.to,net:'pub',x:[a.x,r].filter(Boolean).join(' ')});i++}
-    else o.push(a)}
-  return o;
-}
 function view(o){
   return build(o).map(f=>{
-    const steps=noIng(f.steps.map((p,i)=>({...p,_o:i})));
+    const steps=f.steps.map((p,i)=>({...p,_o:i}));
     if(!o.bb)return {...f,steps};
     return {...f,steps:steps.filter(p=>p.t!=='m'||!(ZGK.has(p.fr)&&ZGK.has(p.to))).map(p=>p.t==='m'?{...p,fr:zgk(p.fr),to:zgk(p.to)}:{...p,at:zgk(p.at)})};
   });
@@ -899,9 +880,10 @@ function render(){
     let Rr='';
     if(p.chk)Rr+=`<h3>${p.t==='n'?'Was hier passiert':'Prüfungen'}</h3><ul class="chk">${p.chk.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
     const ks=keysOf(p);
-    if(ks.length)Rr+=`<h3>Schlüssel</h3><ul class="keys">${ks.map(([id,u])=>`<li><span class="kc ${(KEYS[id]||['x'])[0]}">${esc(id)}</span>${esc(u)}</li>`).join('')}</ul>`;
+    const sec=(k,t,n,b)=>`<details class="sec" data-s="${k}"${st.open[k]?' open':''}><summary>${esc(t)} <span class="cnt">${n}</span></summary>${b}</details>`;
+    if(ks.length)Rr+=sec('keys','Schlüssel',ks.length,`<ul class="keys">${ks.map(([id,u])=>`<li><span class="kc ${(KEYS[id]||['x'])[0]}">${esc(id)}</span>${esc(u)}</li>`).join('')}</ul>`);
     const hs=new Map();[p.m,p.inner].filter(Boolean).forEach(m=>m.h.forEach(([k])=>{const e=HI[k.toLowerCase()];if(e&&e[1]!=='n')hs.set(e[0],e)}));
-    if(hs.size)Rr+=`<h3>Header mit ZETA-Bezug</h3><dl class="hl">${[...hs.values()].map(e=>`<dt>${esc(e[0])}</dt><dd>${esc(e[2])} <span class="sp">${esc(e[4])}</span></dd>`).join('')}</dl>`;
+    if(hs.size)Rr+=sec('hdr','Header mit ZETA-Bezug',hs.size,`<dl class="hl">${[...hs.values()].map(e=>`<dt>${esc(e[0])}</dt><dd>${esc(e[2])} <span class="sp">${esc(e[4])}</span></dd>`).join('')}</dl>`);
     const dc=decs(p);
     if(dc.length)Rr+=`<h3>Tokens und Werte im Klartext</h3>`+dc.map(([t,c2],i)=>`<details${i?'':' open'}><summary>${esc(t)}</summary><pre class="plain">${esc(c2)}</pre></details>`).join('');
     if(p.alt)Rr+=`<h3>Andere mögliche Antworten</h3><ul class="alt">${p.alt.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -937,6 +919,7 @@ $('o-asl').addEventListener('change',e=>{stop();st.asl=e.target.checked;rebuild(
 $('o-popp').addEventListener('change',e=>{stop();st.popp=e.target.checked;rebuild()});
 $('o-bb').addEventListener('change',e=>{stop();const o=(F[st.f].steps[st.i]||{})._o||0;st.bb=e.target.checked;F=view(st);const S=F[st.f].steps,j=S.findIndex(p=>p._o>=o);st.i=j<0?Math.max(0,S.length-1):j;render()});
 $('box').addEventListener('click',e=>{if(e.target.id==='aslon'){$('o-asl').checked=true;st.asl=true;rebuild();return}const g=e.target.closest('g.r');if(g){stop();go(+g.dataset.i);render()}});
+$('detail').addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('sec'))st.open[d.dataset.s]=d.open},true);
 $('detail').addEventListener('click',e=>{const b=e.target.closest('.cp');if(!b)return;const t=CP[+b.dataset.c];try{navigator.clipboard.writeText(t).then(()=>{b.textContent='Kopiert'},()=>{b.textContent='Nicht möglich'})}catch(err){b.textContent='Nicht möglich'}});
 $('b0').addEventListener('click',()=>{stop();go(0);render()});
 $('bp').addEventListener('click',()=>{stop();go(st.i-1);render()});
