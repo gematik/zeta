@@ -1,8 +1,14 @@
 # Platform specific product id for Apple Apps (iOS, macOS, iPadOS, watchOS, tvOS, etc.)
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.0.0"
+schemaVersion: "2.0.0"
 title: Apple Product ID
-description: The product identifier for Apple apps
+description: >
+  The product identifier for Apple apps.
+
+  Änderung 2.0.0 (nicht abwärtskompatibel): app_bundle_ids enthält die
+  vollständige App-ID (<App-ID-Präfix>.<Bundle-ID>), gegen die der AuthS
+  rpIdHash prüft. Einträge mit reiner Bundle-ID sind nicht mehr gültig und
+  müssen um das App-ID-Präfix ergänzt werden.
 type: object
 properties:
   platform:
@@ -12,8 +18,16 @@ properties:
     type: string
   app_bundle_ids:
     type: array
+    description: >
+      Vollständige App-IDs der App im Format "<App-ID-Präfix>.<Bundle-ID>".
+      Das App-ID-Präfix ist in der Regel die 10-stellige Team-ID. Unter macOS
+      steht statt der Bundle-ID der Code-Signing-Identifier (Apple TN3127).
+      Der AuthS prüft rpIdHash der App-Attest-Attestierung und jeder Assertion
+      gegen SHA-256 eines dieser Werte.
     items:
       type: string
+      pattern: "^[A-Z0-9]{10}\\.[A-Za-z0-9][A-Za-z0-9.-]*$"
+    example: ["A1B2C3D4E5.de.gematik.exampleapp"]
 required:
   - app_bundle_ids
   - platform_type

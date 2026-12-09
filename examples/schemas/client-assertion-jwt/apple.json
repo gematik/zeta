@@ -26,7 +26,7 @@
           "platform": "apple",
           "platform_type": "ios",
           "app_bundle_ids": [
-            "de.gematik.exampleapp"
+            "A1B2C3D4E5.de.gematik.exampleapp"
           ]
         },
         "product_id": "gematik-example-app-ios-v2",

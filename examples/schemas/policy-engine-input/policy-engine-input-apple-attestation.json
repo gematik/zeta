@@ -19,7 +19,8 @@
         "system_version": "17.4.1",
         "device_model": "iPhone15,2",
         "environment": "production",
-        "app_id": "de.gematik.exampleapp",
+        "validation_category": 4,
+        "app_id": "A1B2C3D4E5.de.gematik.exampleapp",
         "assertion_verified": true
       }
     }

@@ -30,7 +30,7 @@
 
 $schema: "http://json-schema.org/draft-07/schema#"
 type: object
-schemaVersion: "1.4.1"
+schemaVersion: "1.5.0"
 title: Policy Engine Client Data
 description: >
   Enthält die vom AuthS verifizierten Client-Registrierungsdaten sowie die
@@ -57,6 +57,11 @@ description: >
   Präzisierung 1.4.1 (nur Beschreibung): attestation_result.apple.environment
   beschreibt die App-Attest-Umgebung nach aaguid; TestFlight nutzt
   production.
+  Änderung 1.5.0 (abwärtskompatibel): Optionales Feld validation_category
+  unter attestation_result.apple ergänzt; app_id enthält die vollständige
+  App-ID (product-id-apple.yaml 2.0.0). environment und app_id stammen
+  aus dem bei der Registrierung geprüften Attestation Object, nicht aus
+  den informativen authData der Posture.
 properties:
   client_id:
     type: string
@@ -403,16 +408,41 @@ properties:
               aaguid "appattest" + 7 Null-Bytes; development = aaguid
               "appattestdevelop"). TestFlight, App Store und Enterprise-
               Verteilung nutzen immer production; development kommt nur bei
-              Entwicklungs-Builds vor. Quelle: posture-apple.yaml →
-              authData.aaguid (vom AuthS ausgewertet).
+              Entwicklungs-Builds vor. Quelle: aaguid in authData des bei der
+              Registrierung geprüften apple_attestation_object
+              (dcr-request.yaml), im Registrierungsdatensatz gespeichert;
+              nicht die informativen authData der Posture. Der AuthS lehnt
+              development nicht ab; ob Entwicklungs-Attestierungen zulässig
+              sind, entscheidet die Policy. TestFlight erkennt die Policy an
+              validation_category = 2.
             enum: [ development, production ]
+          validation_category:
+            type: integer
+            minimum: 0
+            maximum: 4294967295
+            description: >
+              Wert von apple_validation_category_01 (UInt32) aus authData.extensions
+              des Attestation Object der Registrierung (dcr-request.yaml →
+              apple_attestation_object), im Registrierungsdatensatz
+              gespeichert. Der AuthS übergibt den Wert ungeprüft; die
+              Bewertung ist Sache der Policy. Bedeutung nach Apple:
+              0 ungültig, 1 Betriebssystem, 2 TestFlight,
+              3 Entwicklungssignatur, 4 App Store, 5 Ad-hoc oder Enterprise,
+              6 Developer ID, 7–9 vom System erzeugte Binärdateien (nicht
+              geeignet), 10 sonstige Signaturidentität. Fehlt, wenn das
+              Attestation Object die Extension nicht enthält.
+            example: 4
           app_id:
             type: string
             description: >
               Verifizierte App-ID (Relying-Party-ID der
-              App-Attest-Verifikation). Quelle: posture-apple.yaml →
-              authData.rpidHash (vom AuthS ausgewertet).
-            example: "de.gematik.exampleapp"
+              App-Attest-Verifikation): der Eintrag aus app_bundle_ids
+              (product-id-apple.yaml), dessen SHA-256 rpIdHash in authData des
+              bei der Registrierung geprüften apple_attestation_object
+              entspricht, im Registrierungsdatensatz gespeichert. rpIdHash
+              jeder Assertion bestätigt ihn; die informativen authData der
+              Posture sind keine Quelle.
+            example: "A1B2C3D4E5.de.gematik.exampleapp"
           assertion_verified:
             type: boolean
             description: >
