@@ -33,6 +33,7 @@ h3{font-size:16px;margin:18px 0 6px}
 .opts{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:14px}
 .sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:700}
 .sw small{font-weight:400;color:var(--soft)}
+.aud{margin:6px 0 0;font-size:14.5px;color:var(--soft)}.aud b{color:var(--ink)}
 .sw input{appearance:none;width:46px;height:26px;border-radius:13px;background:var(--hair);position:relative;cursor:pointer;margin:0;flex:none;transition:background .2s}
 .sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0005;transition:left .2s}
 .sw input:checked{background:var(--zln)}.sw input:checked::after{left:23px}
@@ -134,7 +135,12 @@ th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--hair);vertic
 th{font-size:13px;color:var(--soft)}
 td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-space:nowrap}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin-top:26px}
-.facts div{border-left:4px solid var(--zln);padding-left:12px}
+.facts details{border:0;border-left:4px solid var(--zln);border-radius:0;margin:0;padding:2px 0 2px 12px;align-self:start}
+.facts summary{list-style:none;display:flex;align-items:baseline;gap:8px;min-height:32px}
+.facts summary::-webkit-details-marker{display:none}
+.facts summary::before{content:"▸";color:var(--zln);transition:transform .15s}
+.facts details[open]>summary::before{transform:rotate(90deg)}
+.facts summary h3{display:inline}
 .facts h3{margin:0 0 4px}.facts p{margin:0;font-size:15px}
 .ref h2{margin-top:0}
 details.ref{border:0;padding:0;margin:0}
@@ -145,6 +151,7 @@ details.ref[open]>summary::before{transform:rotate(90deg)}
 details.ref>summary h2{margin:0;display:inline}
 details.ref>summary::after{content:"aufklappen";font-size:13px;font-weight:400;color:var(--soft)}
 details.ref[open]>summary::after{content:"zuklappen"}
+details.altd{border:0;padding:0;margin:0}details.altd>summary{font-weight:400;font-size:15px;text-decoration:underline dotted;text-underline-offset:3px}details.altd>summary::marker{color:var(--zln)}details.altd .blk{margin:8px 0 4px}
 ul.chk .thr{display:block;font-size:13.5px;color:var(--soft)}
 ul.chk .thr b{font-weight:700;color:var(--ink)}
 .fine{font-size:14px;color:var(--soft);margin:22px 0 0;max-width:90ch}
@@ -162,8 +169,9 @@ ul.chk .thr b{font-weight:700;color:var(--ink)}
     <div class="opts">
       <label class="sw"><input type="checkbox" id="o-asl" role="switch"> ZETA/ASL <small>zeta_asl_use: required, Terminierung am PEP</small></label>
       <label class="sw"><input type="checkbox" id="o-popp" role="switch"> PoPP-Token <small>der Endpunkt verlangt PoPP</small></label>
-      <label class="sw"><input type="checkbox" id="o-bb" role="switch"> ZETA Guard als Black Box <small>nur Nachrichten über seine Grenze</small></label>
+      <label class="sw"><input type="checkbox" id="o-bb" role="switch" checked> ZETA Guard als Black Box <small>nur Nachrichten über seine Grenze</small></label>
     </div>
+    <p class="aud" id="aud"></p>
   </div>
 </header>
 
@@ -230,11 +238,11 @@ ul.chk .thr b{font-weight:700;color:var(--ink)}
     <table class="stack" id="glos"><thead><tr><th>Header</th><th>Bedeutung</th><th>Von → an</th><th>Afo</th></tr></thead><tbody></tbody></table>
     </details>
     <div class="facts">
-      <div><h3>Zwei Schlüssel, zwei Beweise</h3><p>PrK.Client.Sig belegt, welcher Client fragt (Client Assertion, Besitznachweis bei der Registrierung). Der DPoP-Schlüssel bindet Access und Refresh Token an die Session: cnf.jkt im Token, ath im Proof.</p></div>
-      <div><h3>aud nennt die Ressource, htu die URL</h3><p>aud ist der Ressourcenbezeichner https://&lt;host&gt;/ für alle Endpunkte des Fachdienstes (A_30705). Welche URL gemeint war, bindet der DPoP-Claim htu; der PEP prüft ihn exakt (A_29676-01).</p></div>
-      <div><h3>Außen 200, innen 401</h3><p>Mit ZETA/ASL sieht der Anbieter außerhalb des PEP nur POST an die Verbindungs-ID und Chiffrate. Den echten Status trägt die innere Antwort. zeta-error-origin: pep trennt Fehler des PEP von Fehlern des Fachdienstes (A_29850-01).</p></div>
-      <div><h3>Der Resource Server prüft kein Token</h3><p>Er bekommt die geprüfte Identität als zeta-user-info und ist nur über den PEP erreichbar (A_25445). Vermutet er einen Fehler beim PEP, meldet er das mit zeta-cause: Proxy (A_26974-01).</p></div>
-      <div><h3>Nicht gezeigt</h3><p>Ingress bzw. Load Balancer des Anbieters vor dem ZETA Guard (terminiert TLS, setzt Forwarded, A_30277). Apple-Attestierung (nur als Alternative genannt), Wiederherstellung und Ändern der E-Mail-Adresse, Step-up (nur als alternative Antwort), Abfrage der E-Mail-Adresse durch den Resource Server (5.16). Ab ZETA Stufe 3: TPM und ZAS, Fast-Path, Schlüssel-Rollover, Dienst-zu-Dienst mit Workload Identity und ZETA Guard Client.</p></div>
+      <details><summary><h3>Zwei Schlüssel, zwei Beweise</h3></summary><p>PrK.Client.Sig belegt, welcher Client fragt (Client Assertion, Besitznachweis bei der Registrierung). Der DPoP-Schlüssel bindet Access und Refresh Token an die Session: cnf.jkt im Token, ath im Proof.</p></details>
+      <details><summary><h3>aud nennt die Ressource, htu die URL</h3></summary><p>aud ist der Ressourcenbezeichner https://&lt;host&gt;/ für alle Endpunkte des Fachdienstes (A_30705). Welche URL gemeint war, bindet der DPoP-Claim htu; der PEP prüft ihn exakt (A_29676-01).</p></details>
+      <details><summary><h3>Außen 200, innen 401</h3></summary><p>Mit ZETA/ASL sieht der Anbieter außerhalb des PEP nur POST an die Verbindungs-ID und Chiffrate. Den echten Status trägt die innere Antwort. zeta-error-origin: pep trennt Fehler des PEP von Fehlern des Fachdienstes (A_29850-01).</p></details>
+      <details><summary><h3>Der Resource Server prüft kein Token</h3></summary><p>Er bekommt die geprüfte Identität als zeta-user-info und ist nur über den PEP erreichbar (A_25445). Vermutet er einen Fehler beim PEP, meldet er das mit zeta-cause: Proxy (A_26974-01).</p></details>
+      <details><summary><h3>Nicht gezeigt</h3></summary><p>Ingress bzw. Load Balancer des Anbieters vor dem ZETA Guard (terminiert TLS, setzt Forwarded, A_30277). Apple-Attestierung (nur als Alternative genannt), Wiederherstellung und Ändern der E-Mail-Adresse, Step-up (nur als alternative Antwort), Abfrage der E-Mail-Adresse durch den Resource Server (5.16). Ab ZETA Stufe 3: TPM und ZAS, Fast-Path, Schlüssel-Rollover, Dienst-zu-Dienst mit Workload Identity und ZETA Guard Client.</p></details>
     </div>
     <p class="fine">Quellen: gemSpec_ZETA 2.0.0_CC2 (Revision 1800574), gemSpec_Krypt 2.51.0 Kapitel 7 (ZETA/ASL), gemSpec_PoPP_Service 1.1.0 (PoPP-Token), gemSpec_IDP_Sek (sektoraler IDP), gemF_PushNotification (Push Gateway, verkürzt), gemSpec_Kon (ExternalAuthenticate, vereinfacht), Schemas und Beispiele im Repository zeta (src/schemas, examples, src/gRPC/hsm-proxy.proto). Farben wie in den PlantUML-Abbildungen (src/plantuml/puml-layout.txt). Alle Werte sind Beispielwerte: Hosts, IDs, Signaturen, Hashes und Chiffrate sind erfunden, Tokens werden in der Seite aus den gezeigten JSON-Objekten erzeugt. JSON-Bodys sind formatiert, Formularparameter umbrochen und nicht URL-kodiert dargestellt, lange Tokens gekürzt.</p>
   </div>
@@ -799,7 +807,7 @@ function build(o){
 }
 
 const TG=[['s','Primärsystem mit SM(C)-B'],['m','App für Versicherte'],['b','Betrieb']];
-const st={f:0,i:0,asl:false,popp:false,bb:false,open:{keys:false,hdr:false,state:true},path:'s',timer:null};
+const st={f:0,i:0,asl:false,popp:false,bb:true,open:{keys:false,hdr:false,state:true},path:'s',timer:null};
 // Black Box: AuthS, Policy Engine, NS und PEP werden zu einem Teilnehmer; Nachrichten zwischen ihnen entfallen
 const ZGK=new Set(C.filter(c=>c.g==='zg'&&c.k!=='zg').map(c=>c.k)),zgk=k=>ZGK.has(k)?'zg':k;
 // Zustand: was ZETA Client (c) und ZETA Guard (g) nach jedem Schritt halten. Je Ablauf: Anker = Beschriftung des Schritts (der Reihe nach), Änderung; 0 = entfällt
@@ -1075,13 +1083,14 @@ function render(){
     if(hs.size)Rr+=sec('hdr','Header mit ZETA-Bezug',hs.size,`<dl class="hl">${[...hs.values()].map(e=>`<dt>${esc(e[0])}</dt><dd>${esc(e[2])} <span class="sp">${esc(e[4])}</span></dd>`).join('')}</dl>`);
     const dc=decs(p);
     if(dc.length)Rr+=`<h3>Tokens und Werte im Klartext</h3>`+dc.map(([t,c2],i)=>`<details${i?'':' open'}><summary>${esc(t)}</summary><pre class="plain">${esc(c2)}</pre></details>`).join('');
-    if(p.alt)Rr+=`<h3>Andere mögliche Antworten</h3><ul class="alt">${p.alt.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+    if(p.alt)Rr+=`<h3>Andere mögliche Antworten</h3><ul class="alt">${p.alt.map(x=>{const e=errOf(p,x);return e?`<li><details class="altd"><summary>${esc(x)}</summary>${blk('Antwort des '+e.from+' an den ZETA Client',code(e.m),full(e.m))}${e.nb?'<p class="mk">Body nach zeta-error.yaml; den Fehlercode nennt die Spezifikation hier nicht.</p>':''}<p class="mk">Beispiel: Header und Body nach zeta-error.yaml und der genannten Afo; ${st.asl?'mit ZETA/ASL steht die Antwort verschlüsselt im Kanal, außen 200.':'ohne ZETA/ASL.'}</p></details></li>`:`<li>${esc(x)}</li>`}).join('')}</ul>`;
     if(p.op)Rr+=`<div class="op"><b>Hinweis zur Darstellung</b>${esc(p.op)}</div>`;
     Rr+=`<p class="src">Quelle: gemSpec_ZETA 2.0.0_CC2, Kapitel ${esc(f.kap)}, ${esc(f.abb)}${p.sp?', Schritt '+esc(p.sp):''}; ${esc(f.afo)}</p>`;
     $('detail').innerHTML=h+`<div class="dg"><div>${L}</div><div>${Rr}</div></div>`;
     $('where').textContent=`Schritt ${st.i+1} von ${S.length} · `+(p.t==='n'?c(p.at).n+': '+p.lb:c(p.fr).n+' → '+c(p.to).n+': '+p.lb);
   }
   renderLife();renderState();
+  $('aud').innerHTML=st.bb?'<b>Black Box: Sicht für Hersteller von ZETA Client, Primärsystem und App.</b> Gezeigt ist, was über die Grenze des ZETA Guard geht und was er dabei prüft. Ausschalten zeigt das Innenleben für Hersteller und Betreiber des ZETA Guard.':'<b>Innenansicht: Sicht für Hersteller und Betreiber des ZETA Guard.</b> Gezeigt sind auch die Nachrichten zwischen AuthS, Policy Engine, Notification Service und PEP. Für die Sicht des Clients die Black Box einschalten.';
   const none=!S.length,end=st.i>=S.length-1;
   $('b0').disabled=none||st.i===0;$('bp').disabled=none||st.i===0;$('bn').disabled=none||end;$('play').disabled=none;
   $('play').textContent=st.timer?'▮▮ Pause':'▶ Abspielen';
@@ -1153,8 +1162,8 @@ const TOKS=[
  ['Verwaltungs-Token',p=>p.tk.has('Verwaltungs-Token'),'AuthS','PEP, AuthS','300 s (Beispiel)','cnf.jkt, aud = …/auth/zeta/, Scope zeta:client-management; nur bei Status bound','A_30723, A_30724'],
  ['Token für den Notification Service',p=>p.tk.has('Token für den Notification Service'),'AuthS','PEP, Notification Service','300 s (Beispiel)','cnf.jkt, aud = …/notification-service/, Scopes aus Tab-ZETA-NS-Scopes','A_29979-01, A_29976'],
  ['PoPP-Token',p=>p.tk.has('PoPP-Token (Header PoPP)'),'PoPP-Service','PEP, gegen das JWKS des PoPP-Service','Alter nach Konfiguration','actorId = sub des Access Token','A_26477-01'],
- ['ID Token',p=>/"id_token":/.test(p.tx),'Sektoraler IDP, für den AuthS verschlüsselt (JWE)','AuthS','einmalig beim Code-Tausch','nonce aus dem PAR, aud = client_id des AuthS','Kapitel 5.3.2.5'],
- ['Entity Statements',p=>p.tk.has('Entity Statement des IDP')||p.tk.has('Statement des Federation Master zum IDP'),'IDP und Federation Master','AuthS, Trust Chain bis PrK.TI-FedMaster.Sig','laut exp der Statements','Entity-ID des IDP','Kapitel 5.3.2.5, gemSpec_IDP_Sek']];
+ ['ID Token',p=>/"id_token":/.test(p.tx),'Sektoraler IDP, signiert mit C.FD.SIG (Rolle oid_idpd_sek), für den AuthS verschlüsselt (JWE, ECDH-ES)','AuthS','höchstens 300 s','nonce aus dem PAR, aud = client_id des AuthS','gemSpec_IDP_Sek 3.3.0: A_22706-02, A_22655-03, A_23193-01, A_22316'],
+ ['Entity Statements',p=>p.tk.has('Entity Statement des IDP')||p.tk.has('Statement des Federation Master zum IDP'),'IDP und Federation Master','AuthS, Trust Chain bis PrK.TI-FedMaster.Sig','Entity Statement des IDP höchstens 24 h','Entity-ID des IDP','gemSpec_IDP_Sek 3.3.0: A_22643-02, A_23010; Kapitel 5.3.2.5']];
 function renderToks(){
   const use=TOKS.map(()=>new Set());
   for(const o of [{asl:false,popp:false},{asl:true,popp:true}])build(o).forEach((f,fi)=>f.steps.forEach(p=>{
@@ -1162,6 +1171,25 @@ function renderToks(){
     TOKS.forEach((t,i)=>{if(t[1](q))use[i].add(fi)})}));
   F=view(st);
   $('toks').tBodies[0].innerHTML=TOKS.map((t,i)=>`<tr><td><b>${esc(t[0])}</b></td><td>${esc(t[2])}</td><td>${esc(t[3])}</td><td>${esc(t[4])}</td><td>${esc(t[5])}</td><td>${use[i].size?[...use[i]].sort((a,b)=>a-b).map(k=>`<a href="#${F[k].id}" title="${esc(F[k].name)}">${k+1}</a>`).join(', '):'–'}</td><td>${esc(t[6])}</td></tr>`).join('');
+}
+
+// Fehlerantwort zu einer Alternative, soweit Status und Fehlercode im Text stehen
+const EDS={invalid_grant:'The provided grant is invalid',invalid_client:'Client authentication failed',invalid_dpop_proof:'The DPoP proof is invalid',access_denied:'Access denied by policy',temporarily_unavailable:'Authorization decision currently unavailable',insufficient_user_authentication:'A higher authentication level is required',insufficient_acr:'Authentication level insufficient for the requested scope',invalid_attestation:'The attestation could not be verified',invalid_client_metadata:'The client metadata is invalid',invalid_request:'The request is invalid',otp_send_limited:'Too many one-time codes requested',invalid_otp:'The one-time code is invalid',challenge_expired:'The challenge has expired',forbidden_target:'The target client is not accessible',invalid_token:'The access token is invalid'};
+const STX={304:'Not Modified',400:'Bad Request',401:'Unauthorized',403:'Forbidden',404:'Not Found',409:'Conflict',429:'Too Many Requests',500:'Internal Server Error',503:'Service Unavailable'};
+function errOf(p,x){
+  const m=x.match(/\b(304|4\d\d|5\d\d)\b(?:\s+([a-z][a-z_]+[a-z]))?/);if(!m||/^gRPC/.test(x))return null;
+  const sc=+m[1],at=p.t==='m'?(p.resp?p.fr:p.to):p.at,pep=/zeta-error-origin: pep/.test(x)||(at==='pep'&&!/ohne zeta-error-origin/.test(x)&&(sc===401||sc===403));
+  const code=m[2]&&m[2]!=='mit'&&m[2]!=='bei'&&m[2]!=='ohne'?m[2]:((x.match(/\(([a-z]+_[a-z_]+)\)/)||[])[1]);
+  const dt=((p.m&&p.m.h.find(h=>h[0]==='Date'))||[])[1]||date(0),from=pep||at==='pep'?'PEP':at==='ns'?'Notification Service':'AuthS';
+  const hv=k=>((p.m&&p.m.h.find(h=>h[0]===k))||[])[1];
+  if(sc===304)return {from,m:msg('HTTP/1.1 304 Not Modified',[hv('ETag')&&['ETag',hv('ETag')],hv('Cache-Control')&&['Cache-Control',hv('Cache-Control')],['Date',dt]])};
+  const h=[];
+  if(sc===401&&code&&code!=='invalid_client')h.push(['WWW-Authenticate',`DPoP error="${code}"`+(code==='insufficient_user_authentication'?', acr_values="gematik-ehealth-loa-high"'+(/max_age=0/.test(x)?', max_age=0':''):'')+(code==='invalid_token'?', algs="ES256"':'')]);
+  if(pep)h.push(['zeta-error-origin','pep']);
+  if(sc===429||sc===503)h.push(['Retry-After','30']);
+  h.push(['Cache-Control','no-store'],['Date',dt]);
+  if(!code)return {from,m:msg(`HTTP/1.1 ${sc} ${STX[sc]||''}`.trim(),h),nb:1};
+  return {from,m:msg(`HTTP/1.1 ${sc} ${STX[sc]||''}`.trim(),[['Content-Type','application/json'],...h],'json',{error:code,error_description:EDS[code]||code.replace(/_/g,' ')})};
 }
 
 function renderKeys(){
