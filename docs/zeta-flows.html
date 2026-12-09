@@ -123,6 +123,7 @@ td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-spa
     <div class="opts">
       <label class="sw"><input type="checkbox" id="o-asl" role="switch"> ZETA/ASL <small>zeta_asl_use: required, Terminierung am PEP</small></label>
       <label class="sw"><input type="checkbox" id="o-popp" role="switch"> PoPP-Token <small>der Endpunkt verlangt PoPP</small></label>
+      <label class="sw"><input type="checkbox" id="o-bb" role="switch"> ZETA Guard als Black Box <small>nur Nachrichten über seine Grenze</small></label>
     </div>
   </div>
 </header>
@@ -192,6 +193,7 @@ const C=[
  {k:'am',n:'Authenticator',d:'des sektoralen IDP',s:'AM',t:'x',g:'ps'},
  {k:'kon',n:'Konnektor',d:'oder TI-Gateway',s:'Kon',t:'x',g:'tz'},
  {k:'ing',n:'Ingress',d:'des Anbieters',s:'Ing',t:'p',g:'an'},
+ {k:'zg',n:'ZETA Guard',d:'als Black Box',s:'ZG',t:'z',g:'zg'},
  {k:'as',n:'AuthS',d:'PDP Authorization Server',s:'AS',t:'z',g:'zg'},
  {k:'pe',n:'Policy Engine',d:'PDP (OPA)',s:'PE',t:'z',g:'zg'},
  {k:'ns',n:'Notification Service',d:'des ZETA Guard',s:'NS',t:'z',g:'zg'},
@@ -206,7 +208,7 @@ const C=[
 const IX={};C.forEach((c,i)=>IX[c.k]=i);
 const GL={ps:['Primärsystem','PS'],tz:['TI-Zugang','TI'],an:['Anbieter TI 2.0 Dienst','Anbieter'],zg:['ZETA Guard','ZG'],ti:['TI und Föderation','TI'],pu:['Push','Push']};
 const GV={ps:'--bps',tz:'--bti',an:'--ban',zg:'--bzg',ti:'--bti',pu:'--bau'};
-const cols=f=>{const u=new Set();f.steps.forEach(p=>{if(p.t==='m'){u.add(p.fr);u.add(p.to)}else u.add(p.at)});if(!u.size)['zc','ing','pep'].forEach(k=>u.add(k));return C.filter(c=>u.has(c.k))};
+const cols=f=>{const u=new Set();f.steps.forEach(p=>{if(p.t==='m'){u.add(p.fr);u.add(p.to)}else u.add(p.at)});if(!u.size)['zc','ing',st.bb?'zg':'pep'].forEach(k=>u.add(k));return C.filter(c=>u.has(c.k))};
 const pd=(c,app)=>app&&c.k==='zc'?'in der App':app&&c.k==='fc'?'App des Fachdienstes':c.d;
 const KEYS={
  'PrK.Client.Sig':['c','Client Instance Key: signiert Client Assertion, JWT-Bearer Assertion und den Besitznachweis bei der Registrierung; PuK.Client.Sig wird bei der Registrierung gepinnt','ZETA Client; in TEE, Secure Enclave oder TPM, ohne Hardware passwortbasiert verschlüsselt; PuK in der PDP-Datenbank','Tab-ZETA-Client-Keys'],
@@ -758,10 +760,19 @@ function build(o){
 }
 
 const TG=[['s','Primärsystem mit SM(C)-B'],['m','App für Versicherte'],['b','Betrieb']];
-const st={f:0,i:0,asl:false,popp:false,timer:null};
+const st={f:0,i:0,asl:false,popp:false,bb:false,timer:null};
+// Black Box: AuthS, Policy Engine, NS und PEP werden zu einem Teilnehmer; Nachrichten zwischen ihnen entfallen
+const ZGK=new Set(C.filter(c=>c.g==='zg'&&c.k!=='zg').map(c=>c.k)),zgk=k=>ZGK.has(k)?'zg':k;
+function view(o){
+  return build(o).map(f=>{
+    const steps=f.steps.map((p,i)=>({...p,_o:i}));
+    if(!o.bb)return {...f,steps};
+    return {...f,steps:steps.filter(p=>p.t!=='m'||!(ZGK.has(p.fr)&&ZGK.has(p.to))).map(p=>p.t==='m'?{...p,fr:zgk(p.fr),to:zgk(p.to)}:{...p,at:zgk(p.at)})};
+  });
+}
 const $=id=>document.getElementById(id);
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
-let F=build(st),CP=[];
+let F=view(st),CP=[];
 
 const TRK=new Set(['PrK.PEP.TLS / PrK.AuthS.TLS','PrK.K8s.mTLS','SymK.PEP.ASL']);
 function keysOf(p){
@@ -900,7 +911,7 @@ function render(){
 function renderKeys(){
   const use={};
   for(const o of [{asl:false,popp:false},{asl:true,popp:true}])build(o).forEach((f,fi)=>f.steps.forEach(p=>keysOf(p).forEach(([id])=>{(use[id]=use[id]||new Set()).add(fi)})));
-  F=build(st);
+  F=view(st);
   $('keys').tBodies[0].innerHTML=Object.entries(KEYS).map(([id,[c,z,o,q]])=>`<tr><td><span class="kc ${c}">${esc(id)}</span></td><td>${esc(z)}</td><td>${esc(o)}</td><td>${use[id]?[...use[id]].sort((a,b)=>a-b).map(i=>`<a href="#${F[i].id}" title="${esc(F[i].name)}">${i+1}</a>`).join(', '):'–'}</td><td>${esc(q)}</td></tr>`).join('');
 }
 function stop(){clearInterval(st.timer);st.timer=null}
@@ -912,11 +923,12 @@ function play(){
   render();
 }
 function setFlow(i){stop();st.f=i;st.i=0;try{history.replaceState(null,'','#'+F[i].id)}catch(e){}render()}
-function rebuild(){const id=F[st.f].id,old=F[st.f].steps.length;F=build(st);st.f=Math.max(0,F.findIndex(x=>x.id===id));if(F[st.f].steps.length!==old)st.i=0;go(st.i);render()}
+function rebuild(){const id=F[st.f].id,old=F[st.f].steps.length;F=view(st);st.f=Math.max(0,F.findIndex(x=>x.id===id));if(F[st.f].steps.length!==old)st.i=0;go(st.i);render()}
 
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setFlow(+b.dataset.i)});
 $('o-asl').addEventListener('change',e=>{stop();st.asl=e.target.checked;rebuild()});
 $('o-popp').addEventListener('change',e=>{stop();st.popp=e.target.checked;rebuild()});
+$('o-bb').addEventListener('change',e=>{stop();const o=(F[st.f].steps[st.i]||{})._o||0;st.bb=e.target.checked;F=view(st);const S=F[st.f].steps,j=S.findIndex(p=>p._o>=o);st.i=j<0?Math.max(0,S.length-1):j;render()});
 $('box').addEventListener('click',e=>{if(e.target.id==='aslon'){$('o-asl').checked=true;st.asl=true;rebuild();return}const g=e.target.closest('g.r');if(g){stop();go(+g.dataset.i);render()}});
 $('detail').addEventListener('click',e=>{const b=e.target.closest('.cp');if(!b)return;const t=CP[+b.dataset.c];try{navigator.clipboard.writeText(t).then(()=>{b.textContent='Kopiert'},()=>{b.textContent='Nicht möglich'})}catch(err){b.textContent='Nicht möglich'}});
 $('b0').addEventListener('click',()=>{stop();go(0);render()});
