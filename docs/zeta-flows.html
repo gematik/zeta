@@ -177,7 +177,7 @@ td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-spa
     <div class="facts">
       <div><h3>Zwei Schlüssel, zwei Beweise</h3><p>PrK.Client.Sig belegt, welcher Client fragt (Client Assertion, Besitznachweis bei der Registrierung). Der DPoP-Schlüssel bindet Access und Refresh Token an die Session: cnf.jkt im Token, ath im Proof.</p></div>
       <div><h3>aud nennt die Ressource, htu die URL</h3><p>aud ist der Ressourcenbezeichner https://&lt;host&gt;/ für alle Endpunkte des Fachdienstes (A_30705). Welche URL gemeint war, bindet der DPoP-Claim htu; der PEP prüft ihn exakt (A_29676-01).</p></div>
-      <div><h3>Außen 200, innen 401</h3><p>Mit ZETA/ASL sieht der Ingress nur POST an die Verbindungs-ID und Chiffrate. Den echten Status trägt die innere Antwort. zeta-error-origin: pep trennt Fehler des PEP von Fehlern des Fachdienstes (A_29850-01).</p></div>
+      <div><h3>Außen 200, innen 401</h3><p>Mit ZETA/ASL sieht der Anbieter außerhalb des PEP nur POST an die Verbindungs-ID und Chiffrate. Den echten Status trägt die innere Antwort. zeta-error-origin: pep trennt Fehler des PEP von Fehlern des Fachdienstes (A_29850-01).</p></div>
       <div><h3>Der Resource Server prüft kein Token</h3><p>Er bekommt die geprüfte Identität als zeta-user-info und ist nur über den PEP erreichbar (A_25445). Vermutet er einen Fehler beim PEP, meldet er das mit zeta-cause: Proxy (A_26974-01).</p></div>
       <div><h3>Nicht gezeigt</h3><p>Apple-Attestierung (nur als Alternative genannt), Wiederherstellung und Ändern der E-Mail-Adresse, Step-up (nur als alternative Antwort), Abfrage der E-Mail-Adresse durch den Resource Server (5.16). Ab ZETA Stufe 3: TPM und ZAS, Fast-Path, Schlüssel-Rollover, Dienst-zu-Dienst mit Workload Identity und ZETA Guard Client.</p></div>
     </div>
@@ -192,7 +192,6 @@ const C=[
  {k:'zc',n:'ZETA Client',d:'im Primärsystem',s:'ZC',t:'z',g:'ps'},
  {k:'am',n:'Authenticator',d:'des sektoralen IDP',s:'AM',t:'x',g:'ps'},
  {k:'kon',n:'Konnektor',d:'oder TI-Gateway',s:'Kon',t:'x',g:'tz'},
- {k:'ing',n:'Ingress',d:'des Anbieters',s:'Ing',t:'p',g:'an'},
  {k:'zg',n:'ZETA Guard',d:'als Black Box',s:'ZG',t:'z',g:'zg'},
  {k:'as',n:'AuthS',d:'PDP Authorization Server',s:'AS',t:'z',g:'zg'},
  {k:'pe',n:'Policy Engine',d:'PDP (OPA)',s:'PE',t:'z',g:'zg'},
@@ -208,7 +207,7 @@ const C=[
 const IX={};C.forEach((c,i)=>IX[c.k]=i);
 const GL={ps:['Primärsystem','PS'],tz:['TI-Zugang','TI'],an:['Anbieter TI 2.0 Dienst','Anbieter'],zg:['ZETA Guard','ZG'],ti:['TI und Föderation','TI'],pu:['Push','Push']};
 const GV={ps:'--bps',tz:'--bti',an:'--ban',zg:'--bzg',ti:'--bti',pu:'--bau'};
-const cols=f=>{const u=new Set();f.steps.forEach(p=>{if(p.t==='m'){u.add(p.fr);u.add(p.to)}else u.add(p.at)});if(!u.size)['zc','ing',st.bb?'zg':'pep'].forEach(k=>u.add(k));return C.filter(c=>u.has(c.k))};
+const cols=f=>{const u=new Set();f.steps.forEach(p=>{if(p.t==='m'){u.add(p.fr);u.add(p.to)}else u.add(p.at)});if(!u.size)['zc',st.bb?'zg':'pep'].forEach(k=>u.add(k));return C.filter(c=>u.has(c.k))};
 const pd=(c,app)=>app&&c.k==='zc'?'in der App':app&&c.k==='fc'?'App des Fachdienstes':c.d;
 const KEYS={
  'PrK.Client.Sig':['c','Client Instance Key: signiert Client Assertion, JWT-Bearer Assertion und den Besitznachweis bei der Registrierung; PuK.Client.Sig wird bei der Registrierung gepinnt','ZETA Client; in TEE, Secure Enclave oder TPM, ohne Hardware passwortbasiert verschlüsselt; PuK in der PDP-Datenbank','Tab-ZETA-Client-Keys'],
@@ -220,7 +219,7 @@ const KEYS={
  'PrK.AuthS.FedSig':['z','signiert die Entity Configuration des Fachdienstes in der TI-Föderation','AuthS; mit VAU im HSM','Tab-ZETA-Guard-Keys'],
  'PrK.AuthS.RP-mTLS':['z','mTLS-Authentisierung des AuthS beim sektoralen IDP (self_signed_tls_client_auth)','AuthS; mit VAU im HSM, Nutzung über den HSM Proxy','Tab-ZETA-Guard-Keys'],
  'PrK.AuthS.IDT-Enc':['z','entschlüsselt das ID Token des sektoralen IDP','AuthS; mit VAU KEK-gewrappt in der Datenbank des AuthS','Tab-ZETA-Guard-Keys'],
- 'PrK.PEP.TLS / PrK.AuthS.TLS':['z','Internet-Identität (TLS) des Fachdienst-Hosts; in dieser Darstellung terminiert der Ingress TLS','Software-Keystore; mit VAU im HSM, falls kein ZETA/ASL-Kanal besteht','Tab-ZETA-Guard-Keys'],
+ 'PrK.PEP.TLS / PrK.AuthS.TLS':['z','Internet-Identität (TLS) des Fachdienst-Hosts','Software-Keystore; mit VAU im HSM, falls kein ZETA/ASL-Kanal besteht','Tab-ZETA-Guard-Keys'],
  'SymK.DB.Enc':['z','verschlüsselt Session-, Nutzer- und Client-Daten des AuthS at rest','mit VAU KEK-gewrappt; Übergabe nur an attestierte AuthS-Instanzen (A_28826)','Tab-ZETA-Guard-Keys'],
  'PrK.PEP.Sig':['z','Signatur-Identität des PEP aus der Komponenten-PKI; beglaubigt die ZETA/ASL-Schlüssel','mit VAU im HSM, Nutzung nur durch den PEP (A_28864)','Tab-ZETA-Guard-Keys'],
  'PrK.PEP.ASL':['z','semi-statische ZETA/ASL-Schlüssel des PEP (ECDH P-256, ML-KEM-768), höchstens einen Monat gültig','im RAM des PEP','Tab-ZETA-Guard-Keys'],
@@ -317,9 +316,9 @@ const aslReq=(inner,n)=>msg(`POST ${CID} HTTP/1.1`,[['Host',HOST],['Content-Type
 const aslRes=(inner,n,s)=>msg('HTTP/1.1 200 OK',[['Content-Type','application/octet-stream'],['Date',date(s)]],'bin',binBody(0,n,inner.size),43+12+inner.size+16);
 
 const X={
- ingAS:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet den Pfad unverändert an den PDP Authorization Server (A_28433-01, A_29675-01 Nr. 1). Daraus ermittelt der AuthS die Client-IP (A_28440).',
- ingPep:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet den Pfad unverändert an den PEP HTTP Proxy (A_29675-01 Nr. 1). Host, Authorization und DPoP reicht er unverändert durch.',
- ingPepASL:'Nach der TLS-Terminierung sieht der Ingress nur den äußeren Request: POST an die Verbindungs-ID und ein Chiffrat. Er setzt Forwarded und leitet die Route /ASL/ an den PEP (A_26560-02 Nr. 1).',
+ ingAS:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet den Pfad unverändert an den PDP Authorization Server (A_28433-01, A_29675-01 Nr. 1); daraus ermittelt der AuthS die Client-IP (A_28440).',
+ ingPep:'Der Ingress terminiert TLS, setzt Forwarded mit der Client-IP (A_30277) und leitet den Pfad unverändert an den PEP HTTP Proxy (A_29675-01 Nr. 1); Host, Authorization und DPoP reicht er unverändert durch.',
+ ingPepASL:'Nach der TLS-Terminierung sieht der Ingress nur den äußeren Request: POST an die Verbindungs-ID und ein Chiffrat; er setzt Forwarded und leitet die Route /ASL/ an den PEP (A_26560-02 Nr. 1).',
  ingPepASLas:'Nach der TLS-Terminierung sieht der Ingress nur den äußeren Request: POST an die Verbindungs-ID und ein Chiffrat. Auch Requests an den AuthS laufen bei required durch den Kanal am PEP (Tab-ZETA-ASL-Nutzung), weil issuer die Origin des Fachdienstes hat.',
  pepAS:'Der PEP terminiert ZETA/ASL: Er prüft Länge, PU-Byte, Request-Byte und KeyID, entschlüsselt mit K2_c2s_app_data (A_26480) und leitet den inneren Request an den Authorization Server weiter (A_30707 Nr. 2). Ein Token prüft er an diesen Routen nicht; das gilt nur für das Client Management (Nr. 3).',
  pepEnc:'Der PEP verschlüsselt die innere Antwort mit K2_s2c_app_data; im Header stehen Byte 3 = 2 (Response) und der Request-Counter des Requests. Der äußere Status ist immer 200, auch wenn innen ein Fehler steht.',
@@ -763,9 +762,17 @@ const TG=[['s','Primärsystem mit SM(C)-B'],['m','App für Versicherte'],['b','B
 const st={f:0,i:0,asl:false,popp:false,bb:false,timer:null};
 // Black Box: AuthS, Policy Engine, NS und PEP werden zu einem Teilnehmer; Nachrichten zwischen ihnen entfallen
 const ZGK=new Set(C.filter(c=>c.g==='zg'&&c.k!=='zg').map(c=>c.k)),zgk=k=>ZGK.has(k)?'zg':k;
+// Ohne Ingress: zc → ing → X wird zc → X, X → ing → zc wird X → zc (Nachricht des ersten Abschnitts, Sätze ohne Ingress-Bezug aus dem zweiten)
+function noIng(S){
+  const o=[];
+  for(let i=0;i<S.length;i++){const a=S[i],b=S[i+1];
+    if(a.t==='m'&&a.to==='ing'&&b&&b.t==='m'&&b.fr==='ing'){const r=(b.x||'').split(/(?<=\.\)?) (?=[A-ZÄÖÜ])/).filter(x=>x&&!/Ingress/.test(x)).join(' ');o.push({...a,to:b.to,net:'pub',x:[a.x,r].filter(Boolean).join(' ')});i++}
+    else o.push(a)}
+  return o;
+}
 function view(o){
   return build(o).map(f=>{
-    const steps=f.steps.map((p,i)=>({...p,_o:i}));
+    const steps=noIng(f.steps.map((p,i)=>({...p,_o:i})));
     if(!o.bb)return {...f,steps};
     return {...f,steps:steps.filter(p=>p.t!=='m'||!(ZGK.has(p.fr)&&ZGK.has(p.to))).map(p=>p.t==='m'?{...p,fr:zgk(p.fr),to:zgk(p.to)}:{...p,at:zgk(p.at)})};
   });
@@ -779,7 +786,7 @@ function keysOf(p){
   const m=new Map(),add=(id,u)=>{if(!m.has(id))m.set(id,u)};
   (p.ky||[]).forEach(([id,u])=>add(id,u));
   if(p.t==='m'&&p.m){
-    if(p.net==='pub'&&(p.fr==='ing'||p.to==='ing'))add('PrK.PEP.TLS / PrK.AuthS.TLS','TLS zwischen ZETA Client und Ingress');
+    if(p.net==='pub'&&[p.fr,p.to].includes('zc')&&[p.fr,p.to].some(k=>k==='zg'||ZGK.has(k)))add('PrK.PEP.TLS / PrK.AuthS.TLS','TLS zwischen ZETA Client und Fachdienst-Host');
     if(p.asl)add('SymK.PEP.ASL',p.resp?'K2_s2c_app_data verschlüsselt die innere Antwort':'K2_c2s_app_data verschlüsselt den inneren Request');
     if(p.net==='pod')add('PrK.K8s.mTLS','mTLS im Service Mesh des ZETA Guard');
     const txt=[p.m,p.inner].filter(Boolean).map(full).join('\n');
@@ -855,7 +862,7 @@ function env(p){
   if(p.net==='loc')g.push(['SDK-Aufruf oder lokaler Proxy','p']);
   else{const tr={pub:'TLS 1.3',pod:'ZETA Guard intern',int:'Transport im Anbieternetz',ti:'TLS',lan:'TLS',grpc:'mTLS'}[p.net]||'TLS';
     g.push([tr+(p.mtls&&p.net!=='grpc'?' mit Client-Zertifikat':''),'t']);g.push([(p.net==='grpc'?'gRPC ':p.net==='lan'?'SOAP ':'HTTP ')+sh(p.m),'h']);if(p.asl){g.push(['ZETA/ASL · AES-256-GCM','a']);g.push(['HTTP innen: '+sh(p.inner),'i'])}}
-  const v=p.net==='loc'?'Bleibt im Primärsystem bzw. in der App.':p.net==='pod'?'Bleibt innerhalb des ZETA Guard.':p.net==='grpc'?'Im Netz des Anbieters. Der HSM Proxy authentisiert den Aufrufer per mTLS und prüft, ob er diese Operation mit dieser key_id nutzen darf (A_28830-01).':p.net==='lan'?'Im Netz der Institution zwischen Primärsystem und Konnektor.':p.net==='ti'?'Verbindung zu einem Dienst außerhalb des Anbieters.'+(p.mtls?' Der Aufrufer authentisiert sich mit Client-Zertifikat.':''):p.asl?(p.net==='pub'?'TLS schützt die Leitung. Nach der TLS-Terminierung sieht der Ingress nur den äußeren Teil; den inneren lesen nur ZETA Client und PEP.':'Im Anbieternetz läuft nur das Chiffrat; den Inhalt kennen nur ZETA Client und PEP.'):(p.net==='pub'?'TLS schützt die Leitung. Ab der TLS-Terminierung am Ingress liegt die Nachricht im Klartext vor.':p.mtls?'Im Netz des Anbieters, mit Client-Zertifikat des Aufrufers.':'Ohne ZETA/ASL kann jede Komponente auf diesem Weg die Nachricht lesen.');
+  const v=p.net==='loc'?'Bleibt im Primärsystem bzw. in der App.':p.net==='pod'?'Bleibt innerhalb des ZETA Guard.':p.net==='grpc'?'Im Netz des Anbieters. Der HSM Proxy authentisiert den Aufrufer per mTLS und prüft, ob er diese Operation mit dieser key_id nutzen darf (A_28830-01).':p.net==='lan'?'Im Netz der Institution zwischen Primärsystem und Konnektor.':p.net==='ti'?'Verbindung zu einem Dienst außerhalb des Anbieters.'+(p.mtls?' Der Aufrufer authentisiert sich mit Client-Zertifikat.':''):p.asl?(p.net==='pub'?'TLS schützt die Leitung. Nach der TLS-Terminierung sieht der Anbieter nur den äußeren Teil; den inneren lesen nur ZETA Client und PEP.':'Im Anbieternetz läuft nur das Chiffrat; den Inhalt kennen nur ZETA Client und PEP.'):(p.net==='pub'?'TLS schützt die Leitung. Ab der TLS-Terminierung liegt die Nachricht im Klartext vor.':p.mtls?'Im Netz des Anbieters, mit Client-Zertifikat des Aufrufers.':'Ohne ZETA/ASL kann jede Komponente auf diesem Weg die Nachricht lesen.');
   return `<div class="env">${g.map(([t,c])=>`<span class="seg ${c}">${esc(t)}</span>`).join('<span class="sep">›</span>')}</div><p class="cap">${esc(v)}</p>`;
 }
 function decs(p){
@@ -883,7 +890,7 @@ function render(){
       :`<div class="why"><b>${p.resp?'←':'→'} ${sp}${esc(p.lb)}</b>${esc(p.x||'')}</div><p class="side">${esc(c(p.fr).n)} → ${esc(c(p.to).n)} · ${esc(NET[p.net]||'')}</p>`+env(p);
     let L='';
     if(p.m){
-      if(p.asl){L+=blk(p.resp?'Äußere Antwort: das sieht der Ingress':'Äußerer Request: das sieht der Ingress',code(p.m,p.mk),full(p.m));L+=blk(p.resp?'Innere Antwort: nur PEP und ZETA Client':'Innerer Request: nur ZETA Client und PEP',code(p.inner),full(p.inner))}
+      if(p.asl){L+=blk(p.resp?'Äußere Antwort: das sieht der Anbieter':'Äußerer Request: das sieht der Anbieter',code(p.m,p.mk),full(p.m));L+=blk(p.resp?'Innere Antwort: nur PEP und ZETA Client':'Innerer Request: nur ZETA Client und PEP',code(p.inner),full(p.inner))}
       else L+=blk(p.resp?'HTTP-Antwort auf diesem Abschnitt':'HTTP-Request auf diesem Abschnitt',code(p.m,p.mk),full(p.m));
       if(p.mk)L+='<p class="mk">+ neu auf diesem Abschnitt · ~ auf diesem Abschnitt geändert</p>';
     }
