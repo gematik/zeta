@@ -97,6 +97,31 @@ details.sec{border:0;border-top:1px solid var(--hair);border-radius:0;margin:14p
 details.sec>summary{font-size:16px}
 details.sec .cnt{font-weight:400;color:var(--soft);font-size:14px}
 details.sec>ul,details.sec>dl{margin-top:6px}
+.life{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 16px;padding:10px 12px;border:1px solid var(--hair);border-radius:10px;background:var(--card)}
+.life .ll{font-size:13px;font-weight:700;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+.lp{font:700 14px Helvetica,Arial,sans-serif;min-height:36px;padding:4px 12px;border-radius:18px;border:1.5px solid var(--hair);background:var(--card);color:var(--ink);cursor:pointer}
+.lp[aria-pressed=true]{border-color:var(--zln);background:var(--zbg)}
+.lr{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}
+.lc{font:14px Helvetica,Arial,sans-serif;min-height:36px;padding:4px 10px;border-radius:6px;border:1.5px solid var(--zln);background:var(--card);color:var(--ink);cursor:pointer}
+.lc.on{background:var(--zbg);font-weight:700;border-width:3px;padding:2.5px 8.5px}
+.lc.opt{border-style:dashed;opacity:.7}
+.la{color:var(--soft)}.lx{color:var(--soft);font-size:14px;margin-left:10px}
+.ln2{flex-basis:100%;margin:2px 0 0;font-size:13px;color:var(--soft)}
+.panel.st{padding:4px 20px 14px}.panel.st:empty{display:none}
+.panel.st details.sec{border-top:0;margin:0}
+.zg{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}
+@media (max-width:760px){.zg{grid-template-columns:1fr}}
+.zg h3{margin:8px 0 4px;font-size:14.5px;color:var(--soft)}
+.zs{list-style:none;margin:0;padding:0;font-size:14px}
+.zs li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:4px 8px;border-left:3px solid transparent;border-radius:2px}
+.zs li.old{opacity:.55}
+.zs li.now{border-left-color:var(--pln);background:color-mix(in srgb,var(--pln) 14%,transparent)}
+.zs li.chg{border-left-color:var(--zln);background:color-mix(in srgb,var(--zln) 14%,transparent)}
+.zs li.gone{border-left-color:#c0392b;text-decoration:line-through;opacity:.8}
+.zs .sn{font:700 13px "JetBrains Mono",ui-monospace,monospace}
+.zs .sm{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--soft)}
+.zs .sv{flex-basis:100%;color:var(--ink)}
+.zs .so{font-size:12px;color:var(--soft);border:1px solid var(--hair);border-radius:4px;padding:0 5px}
 .op{background:var(--note);border:1px dashed var(--zln);border-radius:4px;padding:8px 12px;margin:14px 0 0;font-size:14.5px}.op b{display:block}
 ul.keys{list-style:none;margin:0;padding:0}ul.keys li{margin:5px 0;font-size:14.5px}
 .kc{display:inline-block;font:700 12.5px "JetBrains Mono",ui-monospace,monospace;padding:1px 7px;border-radius:4px;border:1px solid var(--hair);margin-right:7px;white-space:nowrap}
@@ -122,7 +147,7 @@ td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-spa
 <header class="band top">
   <div class="wrap">
     <h1>Was ZETA Client und ZETA Guard sich schicken</h1>
-    <p class="lead">Ablauf wählen, abspielen oder Schritt für Schritt durchgehen. Jede Zeile im Diagramm ist ein Abschnitt einer HTTP-Nachricht oder ein Arbeitsschritt einer Komponente. Darunter steht die Nachricht genau so, wie sie auf diesem Abschnitt aussieht: mit allen Headern, die ZETA festlegt, mit JSON, mit den Tokens im Klartext und mit den Schlüsseln, die dabei wirken. Die Abläufe 1, 2 und 5 bis 7 gelten für Primärsysteme und Apps gleichermaßen; gezeigt sind sie mit SM(C)-B.</p>
+    <p class="lead">Ablauf wählen, abspielen oder Schritt für Schritt durchgehen. Jede Zeile im Diagramm ist ein Abschnitt einer HTTP-Nachricht oder ein Arbeitsschritt einer Komponente. Darunter steht die Nachricht genau so, wie sie auf diesem Abschnitt aussieht: mit allen Headern, die ZETA festlegt, mit JSON, mit den Tokens im Klartext und mit den Schlüsseln, die dabei wirken. Die Abläufe 1, 2 und 5 bis 7 gelten für Primärsysteme und Apps gleichermaßen; gezeigt sind sie mit SM(C)-B. Die Leiste über dem Diagramm zeigt, in welcher Reihenfolge die Abläufe eine Session bilden; unter dem Diagramm steht, was ZETA Client und ZETA Guard nach jedem Schritt halten.</p>
     <div class="tabs" id="tabs" role="group" aria-label="Ablauf wählen"></div>
     <div class="opts">
       <label class="sw"><input type="checkbox" id="o-asl" role="switch"> ZETA/ASL <small>zeta_asl_use: required, Terminierung am PEP</small></label>
@@ -134,6 +159,7 @@ td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-spa
 
 <section class="band">
   <div class="wrap">
+    <nav class="life" id="life" aria-label="Lebenslauf einer Session"></nav>
     <p class="fl" id="fl"></p>
     <p class="pre" id="pre"></p>
     <div class="box" id="box">
@@ -159,6 +185,10 @@ td:first-child{font:700 13.5px "JetBrains Mono",ui-monospace,monospace;white-spa
       <span><svg viewBox="0 0 38 14"><g fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="9" cy="7" r="3.6"/><path d="M12.6 7H24M21 7V10.5M23.5 7V9.5"/></g></svg>Schlüssel signiert, prüft oder entschlüsselt</span>
     </p>
   </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap"><div class="panel st" id="state"></div></div>
 </section>
 
 <section class="band" style="padding-top:0">
@@ -748,14 +778,152 @@ function build(o){
 }
 
 const TG=[['s','Primärsystem mit SM(C)-B'],['m','App für Versicherte'],['b','Betrieb']];
-const st={f:0,i:0,asl:false,popp:false,bb:false,open:{keys:false,hdr:false},timer:null};
+const st={f:0,i:0,asl:false,popp:false,bb:false,open:{keys:false,hdr:false,state:true},path:'s',timer:null};
 // Black Box: AuthS, Policy Engine, NS und PEP werden zu einem Teilnehmer; Nachrichten zwischen ihnen entfallen
 const ZGK=new Set(C.filter(c=>c.g==='zg'&&c.k!=='zg').map(c=>c.k)),zgk=k=>ZGK.has(k)?'zg':k;
+// Zustand: was ZETA Client (c) und ZETA Guard (g) nach jedem Schritt halten. Je Ablauf: Anker = Beschriftung des Schritts (der Reihe nach), Änderung; 0 = entfällt
+const NB='200 · Nonce (text/plain)';
+const nonceGet=w=>[NB,{c:{nonce:['Nonce','für '+w+', einmal verwendbar']},g:{nonce:['Nonce','ausgegeben, einmal verwendbar (A_30515)','AuthS']}}];
+const ZS={
+ hsm:[
+  ['200 · Schlüssel',{g:{db:['SymK.DB.Enc','entwrappt im RAM der VAU; verschlüsselt die Datenbank','AuthS']}}],
+  ['200 · Schlüssel',{g:{sig:['PrK.AuthS.Sig','Token-Signaturschlüssel; Variante 1 im RAM, Variante 2 nur im HSM','AuthS']}}],
+  ['ZETA/ASL-Schlüssel erzeugen',{g:{asls:['PrK.PEP.ASL','semi-statische ZETA/ASL-Schlüssel, höchstens einen Monat gültig','PEP']}}],
+  ['200 · Zertifikat + Kette',{g:{cert:['C.PEP.Sig','Zertifikat mit Kette für /CertData','PEP']}}],
+  ['200 · Schlüssel',{g:{dek:['DEK des NS','und Pseudonymisierungsschlüssel, im RAM','NS']}}],
+  ['Policy-Bundle prüfen',{g:{pol:['Policy-Bundle','Policies und Daten, doppelt signiert und geprüft','PE']}}]],
+ discovery:[
+  ['200 · Protected Resource Metadata',{c:{prm:['Protected Resource Metadata','resource, issuer, zeta_asl_use; im Cache bis max-age']}}],
+  ['200 · Authorization Server Metadata',{c:{asm:['Authorization Server Metadata','Endpunkte, Verfahren, api_versions_supported; im Cache']}}]],
+ 'asl-kanal':[
+  ['Ephemere Schlüssel erzeugen',{c:{asle:['Ephemere ZETA/ASL-Schlüssel','ECDH P-256 und ML-KEM-768, nur für diesen Kanal']}}],
+  ['Kapseln, Verbindungs-ID vergeben',{g:{asl:['ZETA/ASL-Kanal','Verbindungs-ID vergeben, Kanal im Aufbau','PEP']}}],
+  ['200 · Nachricht 2 + ZETA-ASL-CID',{c:{asl:['ZETA/ASL-Kanal','Verbindungs-ID; noch keine Kanalschlüssel']}}],
+  ['Server-Identität prüfen',{c:{asle:0,asl:['ZETA/ASL-Kanal','Verbindungs-ID, K2_c2s und K2_s2c, KeyID; noch unbestätigt']}}],
+  ['Key Confirmation prüfen',{g:{asl:['ZETA/ASL-Kanal','Verbindungs-ID, K2_c2s und K2_s2c, Request-Counter','PEP']}}],
+  ['Kanal steht',{c:{asl:['ZETA/ASL-Kanal','Verbindungs-ID, K2_c2s und K2_s2c, KeyID, Request-Counter; bestätigt']}}]],
+ registrierung:[
+  ['Client Instance Key liegt vor',{c:{cik:['PrK.Client.Sig','Client Instance Key; ohne Hardware passwortbasiert verschlüsselt']}}],
+  nonceGet('den Besitznachweis'),
+  ['POST /auth/register',{c:{nonce:0}}],
+  ['Nonce, Besitznachweis, Pinning',{g:{nonce:0,reg:['Registrierung','cid-win-sw-7hq2xk · registered; PuK.Client.Sig, attestation_type, platform, product_id gepinnt','AuthS']}}],
+  ['201 · client_id',{c:{cid:['client_id','cid-win-sw-7hq2xk · registered']}}]],
+ 'token-exchange':[
+  ['DPoP-Schlüsselpaar erzeugen',{c:{dpop:['PrK.DPoP.Sig','DPoP-Schlüssel dieser Session']}}],
+  nonceGet('Posture und Subject Token'),
+  ['POST /auth/token',{c:{nonce:0}}],
+  ['Assertion, DPoP, Subject Token, OCSP',{g:{nonce:0}}],
+  ['Token ausstellen',{g:{reg:['Registrierung','cid-win-sw-7hq2xk · active (A_30709)','AuthS'],ses:['Session','sid; Telematik-ID der SM(C)-B; gebunden an cnf.jkt','AuthS'],rt:['Refresh Token','der Session, an cnf.jkt gebunden','AuthS']}}],
+  ['200 · Token Response',{c:{at:['Access Token','aud = Fachdienst, 300 s, cnf.jkt'],rt:['Refresh Token','an den DPoP-Schlüssel gebunden']}}]],
+ ressource:[
+  [/^Token, DPoP(, PoPP)? prüfen$/,{g:{jti:['jti der DPoP Proofs','gegen Replay gemerkt, je Instanz (A_30003-01)','PEP']}}]],
+ refresh:[
+  ['401 · invalid_token',{c:{at:['Access Token','abgelaufen']}}],
+  ['Refresh Token Rotation',{g:{rt:['Refresh Token','neu; das alte gilt als verwendet (A_25662-01)','AuthS']}}],
+  ['200 · neue Tokens',{c:{at:['Access Token','neu, 300 s, cnf.jkt'],rt:['Refresh Token','neu (Rotation)']}}]],
+ abmelden:[
+  ['Client prüfen, Session beenden',{g:{ses:0,rt:0,rev:['Widerruf','Session terminiert, Access Tokens der sid widerrufen (A_30734)','AuthS']}}],
+  ['Sperre sid (intern)',{g:{revp:['Gesperrte sid','Access Tokens der Session werden abgelehnt','PEP']}}],
+  ['Lokal aufräumen',{c:{at:0,rt:0,dpop:0}}]],
+ 'registrierung-app':[
+  ['Schlüssel im TEE erzeugen',{c:{cik:['PrK.Client.Sig','Client Instance Key im TEE, mit Key Attestation']}}],
+  nonceGet('den Besitznachweis'),
+  ['POST /auth/register',{c:{nonce:0}}],
+  ['Nonce, Kette, App-Identität, Pinning',{g:{nonce:0,reg:['Registrierung','zeta-client-android-7k2m9q · pending_user_binding; Schlüssel und App-Identität gepinnt','AuthS']}}],
+  ['201 · client_id',{c:{cid:['client_id','zeta-client-android-7k2m9q · pending_user_binding']}}]],
+ 'anmeldung-idp':[
+  ['PKCE und state erzeugen',{c:{pkce:['code_verifier, state_app','für den Code des ZETA Guard']}}],
+  ['Request prüfen und speichern',{g:{par:['PAR-Request','request_uri, code_challenge, state_app; kurzlebig','AuthS']}}],
+  ['PKCE, state und nonce für den IDP',{g:{idp:['Anfrage an den IDP','eigener code_verifier, state und nonce','AuthS']}}],
+  ['Trust Chain prüfen',{g:{tc:['Trust Chain des IDP','aus der TI-Föderation geprüft','AuthS']}}],
+  ['ID Token entschlüsseln und prüfen',{g:{idp:0,usr:['Nutzer-Identität','KVNR aus dem ID Token, acr loa-high','AuthS']}}],
+  ['AUTH_CODE_AS erzeugen',{g:{code:['AUTH_CODE_AS','einmalig, kurzlebig','AuthS']}}],
+  ['302 · Code an app_redirect_uri',{c:{code:['AUTH_CODE_AS','aus dem Rücksprung, state_app geprüft']}}],
+  ['DPoP-Schlüssel erzeugen',{c:{dpop:['PrK.DPoP.Sig','DPoP-Schlüssel dieser Session']}}],
+  nonceGet('die Posture'),
+  ['POST /auth/token (Code)',{c:{nonce:0,code:0,pkce:0}}],
+  ['Code, PKCE, DPoP, Assertion, Posture',{g:{nonce:0,code:0,par:0}}],
+  ['Bindungsstatus: pending_user_binding',{g:{ses:['Session','sid; KVNR; noch ohne gebundene E-Mail-Adresse','AuthS']}}],
+  ['200 · E-Mail-Binding-Token',{c:{at:['E-Mail-Binding-Token','aud = …/auth/zeta/, höchstens 15 min, kein Refresh Token (A_30714)']}}]],
+ 'email-binden':[
+  ['Token prüfen, Code erzeugen',{g:{chal:['E-Mail-Challenge','Einmalcode für die eingegebene Adresse','AuthS']}}],
+  ['Code prüfen, F1 binden',{g:{chal:0,mail:['E-Mail-Adresse F1','an die KVNR gebunden (A_30715)','AuthS'],reg:['Registrierung','zeta-client-android-7k2m9q · bound','AuthS']}}],
+  ['204 · bound',{c:{cid:['client_id','zeta-client-android-7k2m9q · bound']}}],
+  ['Token ausstellen',{g:{rt:['Refresh Token','der Session, an cnf.jkt gebunden','AuthS']}}],
+  ['200 · volle Token',{c:{at:['Access Token','aud = Fachdienst, cnf.jkt'],rt:['Refresh Token','an den DPoP-Schlüssel gebunden']}}]],
+ 'ohne-nutzer':[
+  ['DPoP-Schlüssel erzeugen',{c:{dpop:['PrK.DPoP.Sig','DPoP-Schlüssel dieser Session']}}],
+  nonceGet('die JWT-Bearer Assertion'),
+  ['POST /auth/token (jwt-bearer)',{c:{nonce:0}}],
+  ['Assertion und DPoP prüfen',{g:{nonce:0}}],
+  ['Token ausstellen',{g:{reg:['Registrierung','zeta-client-android-anon-3hx5vd · active (A_30709)','AuthS'],ses:['Session','sid; sub = client_id, keine Nutzer-Claims','AuthS'],rt:['Refresh Token','der Session, an cnf.jkt gebunden','AuthS']}}],
+  ['200 · Token Response',{c:{at:['Access Token','aud = Fachdienst, sub = client_id'],rt:['Refresh Token','an den DPoP-Schlüssel gebunden']}}]],
+ verwaltung:[
+  ['Refresh, resource, Scope prüfen',{g:{rt:['Refresh Token','neu (Rotation)','AuthS']}}],
+  ['200 · Verwaltungs-Token',{c:{atcm:['Verwaltungs-Token','aud = …/auth/zeta/, Scope zeta:client-management'],rt:['Refresh Token','neu (Rotation)']}}],
+  ['Objektprüfung',{g:{reg:['Registrierung','zeta-client-android-7k2m9q · bound; client_name geändert','AuthS']}}]],
+ push:[
+  ['Refresh, resource, Scopes',{g:{rt:['Refresh Token','neu (Rotation)','AuthS']}}],
+  ['200 · Token für den NS',{c:{atns:['Token für den NS','aud = …/notification-service/'],rt:['Refresh Token','neu (Rotation)']}}],
+  ['Pusher und Push-Schlüssel',{c:{pk:['Push-Schlüssel','entschlüsselt die Push-Payload']}}],
+  ['Token prüfen, Pusher speichern',{g:{push:['Pusher','pushkey und Push-Schlüssel; Nutzer nur pseudonymisiert (A_29960)','NS']}}],
+  ['200 · Channel aktiv',{g:{chan:['Channel','epa.documents.new aktiv','NS']}}]]
+};
+// Ausgangszustand, der in keinem gezeigten Ablauf entsteht
+const ZI={'ohne-nutzer':{c:{cik:['PrK.Client.Sig','Client Instance Key im TEE'],cid:['client_id','zeta-client-android-anon-3hx5vd · registered']},g:{reg:['Registrierung','zeta-client-android-anon-3hx5vd · registered, identitätslos (Form 2)','AuthS']}}};
+// Vorgeschichte je Ablauf: daraus stammt der Zustand zu Beginn
+const PS_=['hsm','discovery','asl-kanal'],PSP=[...PS_,'registrierung','token-exchange','ressource','refresh','abmelden'],APP=[...PS_,'registrierung-app','anmeldung-idp','email-binden'];
+const PRE={};[PSP,APP].forEach(L=>L.forEach((id,i)=>PRE[id]=PRE[id]||L.slice(0,i)));PRE.verwaltung=APP;PRE.push=APP;PRE['ohne-nutzer']=PS_;
+// Lebenslauf einer Session je Gerät
+const LIFE={s:{n:'Primärsystem mit SM(C)-B',m:PSP},m:{n:'App mit Nutzer',m:[...APP,'ressource','refresh','abmelden'],x:['verwaltung','push']},o:{n:'App ohne Nutzer',m:[...PS_,'ohne-nutzer','ressource','refresh']}};
+function anchor(f){
+  const A=f.steps.length?ZS[f.id]||[]:[],hit=(a,lb)=>a instanceof RegExp?a.test(lb):a===lb;let j=0;
+  for(const [lb,d] of A){while(j<f.steps.length&&!hit(lb,f.steps[j].lb))j++;
+    if(j>=f.steps.length){console.warn('Zustand: Anker fehlt',f.id,lb);break}
+    const p=f.steps[j];p.zs=p.zs?{c:{...p.zs.c,...d.c},g:{...p.zs.g,...d.g}}:{c:{...d.c},g:{...d.g}};j++}
+}
+function stateAt(fi,i){
+  const f=F[fi],S={c:new Map(),g:new Map()},cur={c:new Set(),g:new Set()},now={c:new Map(),g:new Map()};
+  const ap=(d,mark,step)=>{if(!d)return;for(const s of ['c','g'])for(const [k,v] of Object.entries(d[s]||{})){
+    if(step)now[s].set(k,v?(S[s].has(k)?'~':'+'):'-');
+    if(step&&!v&&S[s].has(k))now[s].set(k,['-',S[s].get(k)]);
+    if(v)S[s].set(k,v);else S[s].delete(k);if(mark)cur[s].add(k)}};
+  for(const id of PRE[f.id]||[]){const p=F.find(x=>x.id===id);if(p)p.steps.forEach(q=>ap(q.zs))}
+  ap(ZI[f.id],1);
+  f.steps.slice(0,i+1).forEach((q,k)=>ap(q.zs,1,k===i));
+  return {S,cur,now};
+}
+function renderState(){
+  const f=F[st.f],el=$('state');
+  if(!f.steps.length){el.innerHTML='';return}
+  const {S,cur,now}=stateAt(st.f,st.i);
+  const col=(s,t)=>{
+    const rows=[...S[s]].map(([k,[n,v,o]])=>{const m=now[s].get(k),cl=m==='+'?'now':m==='~'?'chg':cur[s].has(k)?'':'old';
+      return `<li class="${cl}"><span class="sn">${esc(n)}</span>${m==='+'?'<span class="sm">neu</span>':m==='~'?'<span class="sm">geändert</span>':''}<span class="sv">${esc(v)}</span>${o&&!st.bb?`<span class="so">${esc(C[IX[o==='PE'?'pe':o==='NS'?'ns':o==='PEP'?'pep':'as']].n)}</span>`:''}</li>`});
+    for(const [k,m] of now[s])if(Array.isArray(m)){const [n]=m[1];rows.push(`<li class="gone"><span class="sn">${esc(n)}</span><span class="sm">entfällt</span></li>`)}
+    return `<div><h3>${esc(t)}</h3>${rows.length?`<ul class="zs">${rows.join('')}</ul>`:'<p class="pre">nichts</p>'}</div>`};
+  el.innerHTML=`<details class="sec" data-s="state"${st.open.state?' open':''}><summary>Zustand nach Schritt ${st.i+1} <span class="cnt">was Client und Guard jetzt halten · blass: aus früheren Abläufen</span></summary><div class="zg">${col('c',F[st.f].dev==='app'?'ZETA Client in der App':'ZETA Client')}${col('g','ZETA Guard')}</div></details>`;
+}
+function renderLife(){
+  const f=F[st.f];
+  if(LIFE[st.path].m.concat(LIFE[st.path].x||[]).indexOf(f.id)<0)st.path=f.id==='ohne-nutzer'?'o':f.dev==='app'||APP.includes(f.id)&&!PSP.includes(f.id)?'m':'s';
+  const L=LIFE[st.path],chip=id=>{const i=F.findIndex(x=>x.id===id),x=F[i],opt=id==='asl-kanal'&&!st.asl,shared=st.path!=='s'&&PSP.includes(id)&&!PS_.includes(id);
+    return `<button type="button" class="lc${i===st.f?' on':''}${opt?' opt':''}" data-i="${i}" title="${esc(x.name+(opt?' (nur mit ZETA/ASL)':'')+(shared?' (gezeigt mit SM(C)-B)':''))}">${i+1} ${esc(id==='hsm'?'Start ZETA Guard':x.name)}${shared?'*':''}</button>`};
+  $('life').innerHTML=`<span class="ll">Session</span>`+Object.entries(LIFE).map(([k,v])=>`<button type="button" class="lp" data-p="${k}" aria-pressed="${k===st.path}">${esc(v.n)}</button>`).join('')+
+    `<div class="lr">${L.m.map(chip).join('<span class="la">→</span>')}${L.x?`<span class="lx">jederzeit danach:</span>${L.x.map(chip).join('')}`:''}</div>`+
+    (st.path!=='s'?'<p class="ln2">* gezeigt mit SM(C)-B; für Apps gilt derselbe Ablauf.</p>':'');
+}
 function view(o){
   return build(o).map(f=>{
-    const steps=f.steps.map((p,i)=>({...p,_o:i}));
-    if(!o.bb)return {...f,steps};
-    return {...f,steps:steps.filter(p=>p.t!=='m'||!(ZGK.has(p.fr)&&ZGK.has(p.to))).map(p=>p.t==='m'?{...p,fr:zgk(p.fr),to:zgk(p.to)}:{...p,at:zgk(p.at)})};
+    const g={...f,steps:f.steps.map((p,i)=>({...p,_o:i}))};anchor(g);
+    if(!o.bb)return g;
+    const out=[];let carry=null;
+    for(const p of g.steps){
+      if(p.t==='m'&&ZGK.has(p.fr)&&ZGK.has(p.to)){if(p.zs)carry=carry?{c:{...carry.c,...p.zs.c},g:{...carry.g,...p.zs.g}}:p.zs;continue}
+      const q=p.t==='m'?{...p,fr:zgk(p.fr),to:zgk(p.to)}:{...p,at:zgk(p.at)};
+      if(carry){q.zs=q.zs?{c:{...carry.c,...q.zs.c},g:{...carry.g,...q.zs.g}}:carry;carry=null}
+      out.push(q)}
+    return {...g,steps:out};
   });
 }
 const $=id=>document.getElementById(id);
@@ -892,6 +1060,7 @@ function render(){
     $('detail').innerHTML=h+`<div class="dg"><div>${L}</div><div>${Rr}</div></div>`;
     $('where').textContent=`Schritt ${st.i+1} von ${S.length} · `+(p.t==='n'?c(p.at).n+': '+p.lb:c(p.fr).n+' → '+c(p.to).n+': '+p.lb);
   }
+  renderLife();renderState();
   const none=!S.length,end=st.i>=S.length-1;
   $('b0').disabled=none||st.i===0;$('bp').disabled=none||st.i===0;$('bn').disabled=none||end;$('play').disabled=none;
   $('play').textContent=st.timer?'▮▮ Pause':'▶ Abspielen';
@@ -915,6 +1084,8 @@ function setFlow(i){stop();st.f=i;st.i=0;try{history.replaceState(null,'','#'+F[
 function rebuild(){const id=F[st.f].id,old=F[st.f].steps.length;F=view(st);st.f=Math.max(0,F.findIndex(x=>x.id===id));if(F[st.f].steps.length!==old)st.i=0;go(st.i);render()}
 
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setFlow(+b.dataset.i)});
+$('life').addEventListener('click',e=>{const p=e.target.closest('.lp');if(p){st.path=p.dataset.p;const L=LIFE[st.path];if(!L.m.concat(L.x||[]).includes(F[st.f].id))setFlow(F.findIndex(x=>x.id===L.m.find(id=>!PS_.includes(id))));else render();return}const b=e.target.closest('.lc');if(b)setFlow(+b.dataset.i)});
+$('state').addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('sec'))st.open[d.dataset.s]=d.open},true);
 $('o-asl').addEventListener('change',e=>{stop();st.asl=e.target.checked;rebuild()});
 $('o-popp').addEventListener('change',e=>{stop();st.popp=e.target.checked;rebuild()});
 $('o-bb').addEventListener('change',e=>{stop();const o=(F[st.f].steps[st.i]||{})._o||0;st.bb=e.target.checked;F=view(st);const S=F[st.f].steps,j=S.findIndex(p=>p._o>=o);st.i=j<0?Math.max(0,S.length-1):j;render()});
