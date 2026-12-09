@@ -8,7 +8,8 @@ description: >
   Änderung 2.0.0 (nicht abwärtskompatibel): app_bundle_ids enthält die
   vollständige App-ID (<App-ID-Präfix>.<Bundle-ID>), gegen die der AuthS
   rpIdHash prüft. Einträge mit reiner Bundle-ID sind nicht mehr gültig und
-  müssen um das App-ID-Präfix ergänzt werden.
+  müssen um das App-ID-Präfix ergänzt werden. app_bundle_ids enthält
+  mindestens einen und höchstens 50 Einträge.
 type: object
 properties:
   platform:
@@ -18,6 +19,8 @@ properties:
     type: string
   app_bundle_ids:
     type: array
+    minItems: 1
+    maxItems: 50
     description: >
       Vollständige App-IDs der App im Format "<App-ID-Präfix>.<Bundle-ID>".
       Das App-ID-Präfix ist in der Regel die 10-stellige Team-ID. Unter macOS
@@ -26,6 +29,7 @@ properties:
       gegen SHA-256 eines dieser Werte.
     items:
       type: string
+      maxLength: 255
       pattern: "^[A-Z0-9]{10}\\.[A-Za-z0-9][A-Za-z0-9.-]*$"
     example: ["A1B2C3D4E5.de.gematik.exampleapp"]
 required:
