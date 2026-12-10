@@ -2,6 +2,13 @@
 
 # Release Notes des Produkthandbuchs
 
+## Release 1.2.8
+
+### added
+
+- Release Notes der Komponenten ergänzt:
+  [Release Notes ZETA Guard Komponenten](ReleaseNotes/ZetaGuard/ReleaseNotes.md)
+
 ## Release 1.2.7
 
 ### added
