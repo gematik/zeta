@@ -9,6 +9,15 @@
 
 ## Keycloak Authserver (ZETA PDP)
 
+### Release 1.2.6
+
+#### changed:
+
+- BouncyCastle dependencies for Keycloak bumped to version 1.87 via override of Jar-Files in the OCI image
+- Netty dependencies for Keycloak bumped to version 4.1.139 via override of Jar-Files in the OCI image
+- MariaDB dependencies for Keycloak bumped to version 3.5.9 via override of Jar-Files in the OCI image
+- Jackson dependencies for Keycloak bumped to version 2.21.7 via override of Jar-Files in the OCI image
+
 ### Release 1.2.5
 
 #### changed:
@@ -204,6 +213,15 @@
 - Prototype of the ZETA PDP added
 
 ## PEP Proxy (ZETA PEP)
+
+### Release 1.2.4
+
+#### fixed
+
+- DPoP: a `Forwarded` or `Host` value with a path and `#:<port>` made the PEP compare the proof's
+  `htu` with another address than the request's, so a proof for one path was accepted for others.
+  The address is built from its parts now; a host or scheme that cannot be part of an address is
+  refused (nginx's 500 page), and paths written differently (`|` or `%7C`) compare equal.
 
 ### Release 1.2.3
 
@@ -482,6 +500,12 @@
 - processing of policy signer certs
 
 ## ZETA Guard Helm Charts
+
+### Release 1.2.8
+
+#### changed:
+
+- updates PostgreSQL-Image to postgresql:17.12-standard-trixie
 
 ### Release 1.2.7
 
