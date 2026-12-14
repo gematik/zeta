@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: OAuth 2.0 Token Revocation Endpoint (RFC 7009)
-  version: 1.0.0
+  version: 1.1.0
   description: |
-    Revocation endpoint of the ZETA Guard Authorization Server (A_29996 – A_30000,
+    Revocation endpoint of the ZETA Guard Authorization Server (gemSpec_ZETA 5.8.2.4,
     Abb-ZETA-Token-Revocation). The URL is published as `revocation_endpoint` in
     `as-well-known.yaml`.
 servers:
@@ -14,24 +14,36 @@ paths:
       operationId: revokeToken
       summary: Revoke a refresh token and terminate its session
       description: |
-        A client revokes one of its own refresh tokens, e.g. on logout (A_30002). The
-        request is authenticated in the same way as a token request: `private_key_jwt`
-        client assertion (RFC 7523) and DPoP proof (RFC 9449) (A_29997). The DPoP proof
-        needs no nonce (Abb-ZETA-Token-Revocation, step (02)). A client can only revoke
-        its own tokens.
+        A client revokes one of its own refresh tokens, e.g. on logout. The request is
+        authenticated in the same way as a token request: `private_key_jwt` client
+        assertion (RFC 7523) and DPoP proof (RFC 9449). The DPoP proof needs no nonce
+        (Abb-ZETA-Token-Revocation, step (02)). A client can only revoke its own tokens
+        that are bound to the key of its DPoP proof.
 
         On success the Authorization Server invalidates the presented refresh token and
         all refresh tokens of the same session, including rotated ones, terminates the
-        session and logs the event (A_29998, A_29857). Subsequent refresh requests are
-        rejected with `400 invalid_grant`.
+        session, triggers the rejection of the session's access tokens at the PEP and
+        logs the event. Subsequent refresh requests are rejected with `400 invalid_grant`.
 
         After successful client authentication the endpoint answers `200 OK` regardless of
-        whether the token is valid, already invalid, unknown or belongs to another client
-        (RFC 7009 section 2.2, A_29999). A token of another client has no effect (deliberate
-        deviation from RFC 7009 section 2.1). An access token is answered with `200 OK`
-        without server-side effect, independent of `token_type_hint`; `unsupported_token_type`
-        is never returned (A_30000). The client deletes its tokens and DPoP keys locally
-        whatever the response (A_30002).
+        whether the token is valid, already invalid or unknown (RFC 7009 section 2.2).
+        The body of the `200` response is not defined and may contain an error object.
+
+        The following tokens have no effect and are answered with `200` or `400`; the
+        `error` code is not fixed:
+        - an access or refresh token of another client (deliberate deviation from
+          RFC 7009 section 2.1),
+        - an access or refresh token bound to a DPoP key other than the key of the
+          DPoP proof (`cnf.jkt`),
+        - a token issued by the Authorization Server that is neither an access token
+          nor a refresh token (e.g. `unsupported_token_type`).
+
+        An access token of the client itself is answered with `200 OK`, independent of
+        `token_type_hint`; session and refresh tokens are not affected, and
+        `unsupported_token_type` is never returned for an access token.
+
+        The client deletes its tokens and DPoP keys locally whatever the response; it
+        evaluates only the status code, not the body of a `200` response.
       parameters:
         - name: DPoP
           in: header
@@ -50,7 +62,9 @@ paths:
               properties:
                 token:
                   type: string
-                  description: The refresh token to be revoked.
+                  description: >-
+                    The refresh token to be revoked. An empty value is treated as an
+                    unknown token (`200`).
                 token_type_hint:
                   type: string
                   description: >-
@@ -77,18 +91,22 @@ paths:
       responses:
         '200':
           description: >-
-            The request was processed. The response has no body and does not reveal
-            whether the token existed.
+            The request was processed. The body is not defined and may contain an
+            error object (e.g. `{"error": "invalid_token"}` for an invalid or unknown
+            token); clients MUST NOT evaluate it.
         '400':
           description: >-
-            Malformed request (`invalid_request`) or invalid DPoP proof
-            (`invalid_dpop_proof`, A_29997).
+            Parameter `token` missing (`invalid_request`), invalid or missing DPoP proof
+            (`invalid_dpop_proof`), client authentication failed (`invalid_client`,
+            401 preferred), or a token without effect: token of another client or
+            bound to another DPoP key (error not fixed, e.g. `invalid_token`), or a
+            token of another type (error not fixed, e.g. `unsupported_token_type`).
           content:
             application/json:
               schema:
                 $ref: '../schemas/zeta-error.yaml'
         '401':
-          description: Client authentication failed (`invalid_client`, A_29997).
+          description: Client authentication failed (`invalid_client`; 400 is also allowed).
           content:
             application/json:
               schema:

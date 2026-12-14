@@ -47,8 +47,14 @@
 # ohne Step-up-Möglichkeit trägt authentication_level_insufficient. denial_reason
 # ist nicht mehr mit error insufficient_scope zulässig. Das Enum bleibt offen; ein
 # Client, der einen entfallenen Wert erhält, reagiert weiter nach HTTP-Status und error.
+#
+# 1.10.0 (abwärtskompatibel, offenes Enum): unsupported_token_type (RFC 7009 §2.2.1)
+# ergänzt. Am Revocation-Endpunkt bleiben ohne Wirkung und werden mit 200 oder 400
+# ohne festgelegten error beantwortet: Token eines anderen Clients, Token mit anderer
+# DPoP-Bindung (z. B. invalid_token) und Token anderen Typs (z. B.
+# unsupported_token_type). Der Client beendet den Widerruf dann mit lokaler Bereinigung.
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.9.0"
+schemaVersion: "1.10.0"
 title: HTTP ZETA Error Response
 description: Schema for transmitting error information for HTTP ZETA error response.
 type: object
@@ -280,6 +286,8 @@ definitions:
           - invalid_client_metadata
 
           # --- Bearer Token / geschützte Ressource (RFC 6750 §3.1) ------------
+          # Auch am Revocation-Endpunkt (400, ohne Wirkung): Token eines anderen
+          # Clients oder an einen anderen DPoP-Schlüssel gebunden.
           - invalid_token
           - insufficient_scope
 
@@ -289,6 +297,11 @@ definitions:
           # es gibt keinen DPoP-Nonce-Header. Nur zur
           # Interoperabilität mit generischen RFC-9449-Clients gelistet.
           - use_dpop_nonce
+
+          # --- Token Revocation (RFC 7009 §2.2.1) -----------------------------
+          # Revocation-Endpunkt (400, ohne Wirkung): Token des Authorization
+          # Server, das weder Access noch Refresh Token ist. Nie für Access Token.
+          - unsupported_token_type
       - description: >-
           Weiterer, hier nicht enumerierter Fehlercode (Forward-Compatibility).
         type: string

@@ -1,0 +1,107 @@
+# Schema für die Zuordnungsliste der Kostenträger im ZETA Guard Provisioning Image
+#
+# Ablage im Provisioning Image: /insurer-ids/*.json (Dateiname dynamisch, keine
+# festen Dateinamen). Das Verzeichnis ist optional. Die gematik erzeugt die Dateien aus
+# den Meldungen der Anbieter sektoraler IDP (gemSpec_IDP_Sek 3.3.0 A_22567-01).
+# Der Authorization Server nutzt sie
+#   - bei der Übernahme der IK-Nummer aus dem ID-Token (Aussteller passt zur IK),
+#   - bei Anlage und Nachweis einer Freigabe durch die Krankenkasse (WV4)
+#     (Telematik-ID der SMC-B passt zur IK-Nummer der Identität).
+$schema: "http://json-schema.org/draft-07/schema#"
+schemaVersion: "1.0.0"
+title: ZETA Zuordnungsliste Kostenträger
+description: >-
+  Von der gematik bereitgestellte Zuordnung der IK-Nummern der Kostenträger zu
+  den Telematik-IDs ihrer SMC-B und zu den sektoralen IDP, die für sie
+  Versicherte authentisieren. Das Provisioning Image ist umgebungsspezifisch
+  (prod/test); die Liste enthält nur die Einträge der jeweiligen Umgebung.
+
+  Das Verzeichnis kann mehrere Dateien enthalten; sie gelten zusammen.
+
+  Nicht in draft-07 ausdrückbare Regeln, die zusätzlich gelten:
+  (1) Eine IK-Nummer kommt über alle Dateien des Verzeichnisses zusammen
+  höchstens einmal als ik vor.
+  (2) Eine Telematik-ID ist über alle Dateien zusammen höchstens einer
+  IK-Nummer zugeordnet.
+
+  Verletzt eine Datei dieses Schema oder eine der Regeln, ist die gesamte Liste
+  nicht auswertbar. Der Authorization Server lehnt die Anlage einer Freigabe
+  dann mit 503 temporarily_unavailable ab und übernimmt keine IK-Nummer
+  (fail closed).
+type: object
+additionalProperties: false
+properties:
+  issued_at:
+    type: string
+    format: date-time
+    description: >-
+      Erstellungszeitpunkt dieser Datei nach RFC 3339 (UTC, Suffix Z). Dient
+      der Nachvollziehbarkeit; maßgeblich für den Stand des Provisioning
+      Images bleibt dessen .revision.
+    pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$'
+  entries:
+    type: array
+    description: Einträge je Kostenträger.
+    minItems: 1
+    items:
+      $ref: "#/definitions/entry"
+required:
+  - issued_at
+  - entries
+
+definitions:
+  entry:
+    type: object
+    additionalProperties: false
+    properties:
+      ik:
+        type: string
+        description: >-
+          IK-Nummer (Institutionskennzeichen) des Kostenträgers, 9 Ziffern.
+          Gleicher Wert wie im Claim urn:telematik:claims:organization des
+          ID-Tokens des sektoralen IDP (gemSpec_IDP_Sek 3.3.0, 4.3).
+        pattern: '^[0-9]{9}$'
+      telematik_ids:
+        type: array
+        description: >-
+          Telematik-IDs der SMC-B des Kostenträgers, die Freigaben für
+          Versicherte mit dieser IK-Nummer anlegen dürfen. Der Authorization
+          Server vergleicht exakt mit der Telematik-ID aus dem SMC-B Subject
+          Token (subject-token-smb.yaml).
+        minItems: 1
+        uniqueItems: true
+        items:
+          $ref: "#/definitions/telematikId"
+      idp_issuers:
+        type: array
+        description: >-
+          Entity Identifier der sektoralen IDP, die Versicherte dieses
+          Kostenträgers authentisieren. Der Authorization Server übernimmt die
+          IK-Nummer aus einem ID-Token nur, wenn dessen iss hier eingetragen
+          ist (exakter String-Vergleich).
+        minItems: 1
+        uniqueItems: true
+        items:
+          $ref: "#/definitions/entityIdentifier"
+    required:
+      - ik
+      - telematik_ids
+      - idp_issuers
+
+  telematikId:
+    type: string
+    description: >-
+      Telematik-ID nach gemSpec_PKI: Präfix aus Ziffern, Bindestrich, danach
+      druckbare ASCII-Zeichen ohne Leerzeichen; höchstens 128 Zeichen.
+    minLength: 3
+    maxLength: 128
+    pattern: '^[0-9]+-[!-~]+$'
+
+  entityIdentifier:
+    type: string
+    format: uri
+    description: >-
+      Entity Identifier nach OpenID Federation 1.0: HTTPS-URL ohne Query und
+      Fragment.
+    maxLength: 2048
+    pattern: '^https://[^/?#\s]+(/[^?#\s]*)?$'

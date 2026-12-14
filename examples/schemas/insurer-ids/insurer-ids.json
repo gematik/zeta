@@ -1,0 +1,15 @@
+{
+  "issued_at": "2026-12-10T06:00:00Z",
+  "entries": [
+    {
+      "ik": "109500969",
+      "telematik_ids": ["8-01-0000000001"],
+      "idp_issuers": ["https://idp.kasse-a.example"]
+    },
+    {
+      "ik": "101575519",
+      "telematik_ids": ["8-01-0000000002", "8-01-0000000003"],
+      "idp_issuers": ["https://sek-idp.example/kasse-b"]
+    }
+  ]
+}

@@ -1606,10 +1606,10 @@ Bei einer Abmeldung widerruft der Client das Refresh Token serverseitig nach RFC
 - *(01) Abmeldung:* Der Nutzer meldet sich ab.
 - *(02)–(03) DPoP Proof und Client Assertion:* DPoP Proof ohne Nonce, Client Assertion ohne Attestierungsdaten.
 - *(04) POST /revoke:* `revocation_endpoint` aus dem AS-Well-known-Dokument; `DPoP`-Header und im Body `client_assertion_type`, `client_assertion`, `token=<Refresh Token>` und `token_type_hint=refresh_token`.
-- *(05) Client-Authentisierung:* wie am Token-Endpunkt; ein Client widerruft nur eigene Token.
-- *(06) Token eines anderen Clients:* `200 OK` oder `400`, ohne Wirkung.
-- *(07)–(09) Eigenes Refresh Token:* Der AuthS widerruft das übergebene und alle (auch rotierten) Refresh Token der Session, terminiert die Session, löst den Widerruf ihrer Access Token aus (A_29998-01), protokolliert revisionssicher und antwortet mit `200 OK`, auch für abgelaufene oder unbekannte Token (A_29999-01).
-- *(10) Access Token übergeben:* `200 OK` ohne Wirkung (A_30000-01).
+- *(05) Client-Authentisierung:* wie am Token-Endpunkt; ein Client widerruft nur eigene Token, die an den Schlüssel seines DPoP Proofs gebunden sind.
+- *(06) Token eines anderen Clients, an einen anderen DPoP-Schlüssel gebunden oder weder Access noch Refresh Token:* `200 OK` oder `400` mit nicht festgelegtem `error`, ohne Wirkung (A_29997-01, A_29999-01).
+- *(07)–(09) Eigenes Refresh Token:* Der AuthS widerruft das übergebene und alle (auch rotierten) Refresh Token der Session, terminiert die Session, löst den Widerruf ihrer Access Token aus (A_29998-01), protokolliert revisionssicher und antwortet mit `200 OK`, auch für abgelaufene oder unbekannte Token (A_29999-01). Der Body der Antwort ist nicht festgelegt und kann ein Fehlerobjekt enthalten; der Client wertet ihn nicht aus.
+- *(10) Access Token übergeben:* `200 OK`; Session und Refresh Token bleiben bestehen (A_30000-01).
 - *(11)–(12) Fehler:* `400 invalid_dpop_proof` bzw. `invalid_client` mit `401` (400 zulässig, A_29997-01).
 - *(13)–(14) Lokale Bereinigung:* Nach Abschluss des Widerrufs (bei R02/R03 einmal Wiederholung nach W1, bei 429/5xx einmal Wiederholung, A_30510) löscht der Client Refresh Token, Access Token und DPoP-Schlüssel und meldet die Abmeldung.
 
@@ -1687,12 +1687,13 @@ Die Fehlerfälle T20–T24 der Workload Identity Federation gelten ab ZETA Stufe
 
 | Nr | Fehlerfall | Status | `error` | Reaktion des ZETA Clients |
 | --- | --- | --- | --- | --- |
-| R01 | Parameter `token` fehlt | 400 | `invalid_request` | Abbruch, lokale Bereinigung |
+| R01 | Parameter `token` fehlt (ein leerer Wert gilt als unbekanntes Token, R04) | 400 | `invalid_request` | Abbruch, lokale Bereinigung |
 | R02 | DPoP Proof fehlerhaft | 400 | `invalid_dpop_proof` | W1 (ohne Nonce), dann lokale Bereinigung |
 | R03 | Client-Authentisierung fehlgeschlagen | 401 (400 zulässig) | `invalid_client` | W1 (ohne Nonce), dann lokale Bereinigung |
-| R04 | Refresh Token gültig, ungültig oder unbekannt | 200 | – | lokale Bereinigung |
-| R05 | Token einem anderen Client zugeordnet (ohne Wirkung) | 200 oder 400 | nicht festgelegt | lokale Bereinigung |
-| R06 | Access Token übergeben | 200 | – | lokale Bereinigung |
+| R04 | Refresh Token gültig, ungültig oder unbekannt | 200 | nicht festgelegt (Body wird nicht ausgewertet) | lokale Bereinigung |
+| R05 | Access oder Refresh Token einem anderen Client zugeordnet oder an einen anderen DPoP-Schlüssel gebunden (ohne Wirkung) | 200 oder 400 | nicht festgelegt | lokale Bereinigung |
+| R06 | Access Token übergeben: Session und Refresh Token bleiben bestehen | 200 | nicht festgelegt (Body wird nicht ausgewertet) | lokale Bereinigung |
+| R07 | Token des Authorization Server, das weder Access noch Refresh Token ist (ohne Wirkung) | 200 oder 400 | nicht festgelegt | lokale Bereinigung |
 
 Auf jede andere Antwort außer 429 und 5xx sowie nach einer erfolglosen Wiederholung bei 429 oder 5xx beendet der Client den Widerruf mit lokaler Bereinigung.
 

@@ -33,7 +33,7 @@ Client -> AuthS++: POST /revoke  dpop: dpop_proof\n{client_assertion (JWT, PrK.C
 AuthS -> AuthS : Client-Authentifizierung prüfen\n(Client Assertion [RFC7523], DPoP Proof [RFC9449]) — wie am Token-Endpunkt
 
 alt Client-Authentifizierung erfolgreich
-  alt Token einem anderen Client zugeordnet
+  alt Token eines anderen Clients, an anderen DPoP-Schlüssel gebunden\noder weder Access noch Refresh Token
     note right of AuthS
       ohne Wirkung
     end note
@@ -51,10 +51,11 @@ alt Client-Authentifizierung erfolgreich
     note right of AuthS
       Access Token sind kurzlebig und DPoP-gebunden;
       ihr Widerruf ist nicht Zweck dieses Endpunkts.
+      Session und Refresh Token bleiben bestehen.
       Access Token terminierter Sessions lehnt der PEP ab.
       Antwort unabhängig von token_type_hint.
     end note
-    AuthS --> Client: 200 OK (ohne Wirkung)
+    AuthS --> Client: 200 OK
   end
 else DPoP Proof fehlerhaft
   AuthS --> Client: 400 Bad Request {"error": "invalid_dpop_proof"}
@@ -73,9 +74,11 @@ deactivate Client
 note over AuthS, Client
   Endpunkt POST /revoke gemäß [RFC7009], bekanntgegeben im
   as-well-known-Dokument (revocation_endpoint*, [RFC8414] / [as-well-known.yaml]).
-  Client-Authentifizierung wie am Token-Endpunkt; ein Client kann nur eigene Token widerrufen.
+  Client-Authentifizierung wie am Token-Endpunkt; ein Client kann nur eigene Token
+  widerrufen, die an den Schlüssel seines DPoP Proofs gebunden sind.
   Fehler-Body gemäß [zeta-error.yaml].
-  Ein ungültiges oder unbekanntes Token wird ohne Wirkung mit 200 OK beantwortet.
+  Ein ungültiges oder unbekanntes Token wird ohne Wirkung mit 200 OK beantwortet;
+  der Body ist nicht festgelegt.
 end note
 
 @enduml
