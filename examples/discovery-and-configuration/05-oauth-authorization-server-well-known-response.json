@@ -39,6 +39,7 @@
     "S256"
   ],
   "zeta_asl_use": "required",
+  "zeta_client_assertion_aud": "issuer",
   "dpop_signing_alg_values_supported": [
     "ES256"
   ],

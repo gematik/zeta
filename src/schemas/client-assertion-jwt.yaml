@@ -1,6 +1,6 @@
 # Schema for the Client Assertion JWT
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.0.3"
+schemaVersion: "1.0.4"
 title: Client Assertion JWT
 description: >-
   Schema for the payload of a Client Assertion JWT used in ZETA, as
@@ -18,6 +18,13 @@ description: >-
   delayed re-binding and its status route are removed
   (zeta-guard-client-management.yaml 2.0.0-draft); the assertion is used for
   read and self-deregistration, rollover nonce and rollover only.
+
+  Clarification 1.0.4 (description only, valid instances unchanged): `aud`
+  follows the signal `zeta_client_assertion_aud` in the Authorization Server
+  metadata (as-well-known.yaml 1.4.0): the issuer if the signal is present,
+  otherwise the token endpoint URL, which the Authorization Server accepts
+  only until the cut-off date. For own-registration operations `aud` is
+  always the issuer. The examples show the issuer.
 type: object
 properties:
   header:
@@ -81,10 +88,18 @@ properties:
         type: array
         items:
           type: string
-          description: Audience for the JWT. It MUST identify the Authorization Server;
-            for OAuth requests the Authorization Server's token endpoint URL, for
-            own-registration operations the issuer of the Authorization
-            Server.
+          description: Audience for the JWT, exactly one value identifying the
+            Authorization Server. For OAuth requests (token, PAR and revocation
+            endpoints, jwt-bearer assertion) the issuer of the Authorization
+            Server if its metadata contain `zeta_client_assertion_aud` =
+            `issuer`, otherwise the token endpoint URL (accepted by the
+            Authorization Server only until the cut-off date). For
+            own-registration operations always the issuer of the
+            Authorization Server. The schema does not restrict the array to
+            one item, because the Authorization Server tolerates (and logs)
+            several values only at the token, PAR and revocation endpoints
+            until the cut-off date; the jwt-bearer assertion and
+            own-registration operations require exactly one value.
         minItems: 1
       exp:
         type: integer

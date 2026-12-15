@@ -36,7 +36,7 @@ alt Kein ZETA Guard Attestation Token
 
     else Hardware Attestation: macOS (Apple App Attest)
         Client -> AuthS: POST /register\n{attestation_type="apple", Apple_Attestation_Object,\nPuK.Client.Sig, nonce, signed_Hash_PuK.Client.Sig}
-        AuthS -> AuthS: Validiere Apple_Attestation_Object; prüfe und verbrauche nonce;\nprüfe signed_Hash_PuK.Client.Sig über SHA-256(PuK.Client.Sig || nonce)\n(ohne nonce Legacy-Form über SHA-256(PuK.Client.Sig) bis 01.01.2028, A_30193)
+        AuthS -> AuthS: Validiere Apple_Attestation_Object; prüfe und verbrauche nonce;\nprüfe signed_Hash_PuK.Client.Sig über SHA-256(PuK.Client.Sig || nonce)\n(ohne nonce Legacy-Form über SHA-256(PuK.Client.Sig) bis zum Stichtag nach A_30193)
         note right of AuthS: AuthS verifiziert Apple App Attest Root CA.\nPuK.AK.Sig = Schlüssel aus x5c[0] des Objekts.\nnonce vom nonce_endpoint (GET /nonce, nicht dargestellt);\nclientDataHash bleibt SHA-256(PuK.Client.Sig).
 
     else Software Attestation (Legacy OIDC DCR)
@@ -62,7 +62,7 @@ else ZETA Attestation Token vorhanden (Fast-Path)
       erzeugt vom Client selbst (keine ZAS-Beteiligung); bei "tpm" eine
       TPM-Signatur mit PrK.AK.Sig, die der ZAS erstellt.
       Ohne nonce prüft der AuthS bei "apple" abwärtskompatibel über
-      SHA-256(PuK.Client.Sig), nur bis zum Stichtag 01.01.2028 (A_30193);
+      SHA-256(PuK.Client.Sig), nur bis zum Stichtag nach A_30193;
       bei "tpm" ist nonce Pflicht.
     end note
 end

@@ -1,9 +1,15 @@
 # Schema for the Authorization Server .well-known JSON object
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.3.0"
+schemaVersion: "1.4.0"
 title: Authorization Server .well-known JSON Object
 description: >-
   Schema for the .well-known JSON object used by Authorization Servers.
+  Changes 1.3.0 -> 1.4.0 (backward compatible, no required field added):
+  zeta_client_assertion_aud is added as optional field (only value issuer).
+  At the token, PAR and revocation endpoints and in the jwt-bearer assertion,
+  a client sets aud = issuer in Client Assertions only if this field is
+  present with the value issuer (see the field description for the
+  self-authenticated registration routes).
   Changes 1.2.0 -> 1.3.0 (backward compatible, no required field added):
   zeta_asl_use is added as optional field (values not_supported and required;
   absent means not_supported). It states whether the endpoints of this
@@ -164,6 +170,21 @@ properties:
       - not_supported
       - required
     default: not_supported
+  zeta_client_assertion_aud:
+    type: string
+    description: >-
+      Signals that this Authorization Server accepts its `issuer` as `aud` in
+      Client Assertions and in the assertion of the grant
+      `urn:ietf:params:oauth:grant-type:jwt-bearer`. An Authorization Server
+      always publishes this field with the value `issuer`.
+      At the token, PAR and revocation endpoints and in the jwt-bearer
+      assertion, the client sets `aud` to exactly the `issuer` if the field is
+      present, and to the URL of the token endpoint if it is absent. The client
+      does not switch on a date. At the self-authenticated registration routes
+      (`/register/{client_id}`, from ZETA stage 3 also `/zeta/rollover-nonce`)
+      the client always sets `aud` to the `issuer`, independent of this field.
+    enum:
+      - issuer
   # --- Token-Issuance Contract Versioning ---
   api_versions_supported:
     type: array

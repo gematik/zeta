@@ -13,7 +13,7 @@
     "iss": "cid-ios-67890",
     "sub": "cid-ios-67890",
     "aud": [
-      "https://auth-server.zeta.gematik.de/token"
+      "https://auth-server.zeta.gematik.de"
     ],
     "exp": 1678887310,
     "jti": "unique-jwt-id-ios-456",

@@ -13,7 +13,7 @@
     "iss": "cid-lin-sw-12345",
     "sub": "cid-lin-sw-12345",
     "aud": [
-      "https://auth-server.zeta.gematik.de/token"
+      "https://auth-server.zeta.gematik.de"
     ],
     "exp": 1678890310,
     "jti": "unique-jwt-id-lin-sw-101",

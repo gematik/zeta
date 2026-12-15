@@ -1,5 +1,5 @@
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "2.0.3"
+schemaVersion: "2.0.4"
 title: RegistrationRequest
 description: >-
   Payload Schema für den DCR POST /register Body.
@@ -112,6 +112,11 @@ description: >-
   Präzisierung 2.0.3 (nur Beschreibung, gültige Instanzen unverändert):
   Die Beschreibung von definitions/user_email nennt die Endpunkte der
   Wiederherstellung statt der entfallenen Neubindung.
+
+  Präzisierung 2.0.4 (nur Beschreibung, gültige Instanzen unverändert):
+  Die Beschreibungen nennen kein Datum mehr, sondern den Stichtag nach
+  A_30193; die gematik legt ihn fest (nicht vor dem 01.01.2028). Die
+  Einträge 1.2.2 bis 1.2.4 nennen das frühere Datum als Historie.
 
   Auswahl des Zweigs: attestation_type lesen; fehlt das Feld, gilt "software"
   (Requests nach Schema 1.0.0). tpm | apple | android | zeta_attestation_token
@@ -354,8 +359,8 @@ definitions:
 
           Der signierte Hash ist SHA-256(puk_client_sig || nonce), sofern das
           Feld nonce gesetzt ist, andernfalls SHA-256(puk_client_sig)
-          (Legacy-Form). Der AuthS akzeptiert bis zum Stichtag (Vorschlag:
-          01.01.2028, wie die übrigen Legacy-Formen in A_30193) beide Formen
+          (Legacy-Form). Der AuthS akzeptiert bis zum Stichtag (wie die
+          übrigen Legacy-Formen in A_30193) beide Formen
           und wählt anhand der An-/Abwesenheit von nonce. Ohne nonce ist die
           Signatur statisch und von jedem wiederverwendbar, der einen
           Registrierungs-Request gesehen hat (client_key_binding =
@@ -436,8 +441,8 @@ definitions:
 
           Der signierte Hash ist SHA-256(puk_client_sig || nonce), sofern das
           Feld nonce gesetzt ist, andernfalls SHA-256(puk_client_sig)
-          (Legacy-Form). Der AuthS akzeptiert bis zum Stichtag (Vorschlag:
-          01.01.2028, wie die übrigen Legacy-Formen in A_30193) beide Formen
+          (Legacy-Form). Der AuthS akzeptiert bis zum Stichtag (wie die
+          übrigen Legacy-Formen in A_30193) beide Formen
           und wählt anhand der An-/Abwesenheit von nonce. Ohne nonce ist die
           Signatur statisch und von jedem wiederverwendbar, der einen
           Registrierungs-Request gesehen hat (client_key_binding =
@@ -500,7 +505,7 @@ definitions:
           Der signierte Hash ist SHA-256(puk_client_sig || nonce), sofern das
           Feld nonce gesetzt ist, andernfalls SHA-256(puk_client_sig)
           (Legacy-Form, client_key_binding = pop_static). Der AuthS akzeptiert
-          bis zum Stichtag 01.01.2028 (A_30193) beide Formen und wählt anhand
+          bis zum Stichtag nach A_30193 beide Formen und wählt anhand
           der An-/Abwesenheit von nonce; dieselbe nonce geht in
           attestation_pop ein. Trägt das zeta_attestation_token
           attestation_type tpm, gibt es keine Legacy-Form: ohne nonce lehnt
@@ -517,7 +522,7 @@ definitions:
           Der signierte Hash ist SHA-256(puk_client_sig || nonce), sofern
           das Feld nonce gesetzt ist, andernfalls SHA-256(puk_client_sig)
           (Legacy-Form nach Schema 1.0.0). Der AuthS akzeptiert bis zum
-          Stichtag 01.01.2028 (A_30193) beide Formen und wählt anhand der
+          Stichtag nach A_30193 beide Formen und wählt anhand der
           An-/Abwesenheit von nonce; ab dem Stichtag lehnt er Requests ohne
           nonce ab. Ohne nonce ist der Nachweis nicht challenge-gebunden und
           ein mitgeschnittener Request bleibt wiedereinlösbar (Restrisiko
@@ -652,7 +657,7 @@ definitions:
         ein fehlendes Feld, ein leeres Array, "refresh_token" allein und
         Werte, die kein ZETA-Grant sind. Das gilt für jeden attestation_type:
         bis Schema 1.1.3 war das Feld nicht eingeschränkt. Ab dem Stichtag
-        (Vorschlag: 01.01.2028, wie die übrigen Legacy-Formen in A_30193)
+        (wie die übrigen Legacy-Formen in A_30193)
         lehnt der AuthS alles ab, was keiner der drei Formen entspricht.
       - Registrierung OHNE das Feld oder mit leerem Array: Sie darf bis zum
         Stichtag token-exchange und "refresh_token" nutzen, nicht jwt-bearer

@@ -13,7 +13,7 @@
     "iss": "cid-win-sw-pqrst",
     "sub": "cid-win-sw-pqrst",
     "aud": [
-      "https://auth-server.zeta.gematik.de/token"
+      "https://auth-server.zeta.gematik.de"
     ],
     "exp": 1678890310,
     "jti": "unique-jwt-id-win-sw-101",

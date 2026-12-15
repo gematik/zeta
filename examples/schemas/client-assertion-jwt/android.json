@@ -13,7 +13,7 @@
     "iss": "cid-android-12345",
     "sub": "cid-android-12345",
     "aud": [
-      "https://auth-server.zeta.gematik.de/token"
+      "https://auth-server.zeta.gematik.de"
     ],
     "exp": 1678886710,
     "jti": "unique-jwt-id-android-123",
