@@ -12,9 +12,13 @@
 
 # JWT Payload:
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.0.0"
+schemaVersion: "1.0.1"
 title: SM(C)-B ID Token JWT Payload
-description: Schema for the SM(C)-B ID Token JWT
+description: >-
+  Schema for the SM(C)-B ID Token JWT.
+  Changes 1.0.0 -> 1.0.1 (description only): aud is exactly one value and
+  follows the signal zeta_client_assertion_aud of the Authorization Server
+  metadata (as-well-known.yaml), like the Client Assertion.
 type: object
 properties:
   header:
@@ -65,7 +69,16 @@ properties:
         type: array
         items:
           type: string
-          description: The audience of the JWT (the Authorization Server).
+          description: >-
+            The audience of the JWT: exactly one value. The client sets the
+            `issuer` of the Authorization Server if its metadata
+            (as-well-known.yaml) contains `zeta_client_assertion_aud` = `issuer`,
+            otherwise the URL of the token endpoint. The Authorization Server
+            expects the `issuer`; during the transition period it accepts other
+            values if one of them has the origin of its `issuer`. The schema
+            does not restrict the array to one item, because the Authorization
+            Server tolerates (and logs) several values during the transition
+            period.
       exp:
         type: integer
         description: The expiration time of the JWT (Short-lived).

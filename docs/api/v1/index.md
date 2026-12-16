@@ -750,7 +750,7 @@ Der Token Exchange (A_29376-01) ist für alle stationären Clients gleich. Er ve
 Phase 1 – Vorbereitung, Schritte (01)–(05):
 
 - *(01) DPoP Key Pair:* Der Client erzeugt das Schlüsselpaar `PrK.DPoP.Sig` / `PuK.DPoP.Sig` für die Session. Es muss vor dem Subject Token vorliegen, weil dessen Thumbprint in das Subject Token eingeht.
-- *(02)–(04) Subject Token:* Der Client erstellt das Subject Token nach [subject-token-smb.yaml](../../../src/schemas/subject-token-smb.yaml) und lässt es über Konnektor bzw. TI-Gateway mit der SM(C)-B signieren. Header: `alg`, `typ` = `JWT` und `x5c` mit dem Zertifikat der SM(C)-B (Pflicht; fehlt `x5c`, folgt `400 invalid_grant`). Payload: `iss` = `client_id`, `sub` = Telematik-ID, `aud` = URL des Token-Endpunkts, `exp` − `iat` höchstens 300 Sekunden, `nonce`, `client_key.jkt` (Thumbprint von `PuK.Client.Sig`) und `dpop_key.jkt` (Thumbprint von `PuK.DPoP.Sig`).
+- *(02)–(04) Subject Token:* Der Client erstellt das Subject Token nach [subject-token-smb.yaml](../../../src/schemas/subject-token-smb.yaml) und lässt es über Konnektor bzw. TI-Gateway mit der SM(C)-B signieren. Header: `alg`, `typ` = `JWT` und `x5c` mit dem Zertifikat der SM(C)-B (Pflicht; fehlt `x5c`, folgt `400 invalid_grant`). Payload: `iss` = `client_id`, `sub` = Telematik-ID, `aud` = genau ein Wert nach derselben Regel wie bei der Client Assertion: der `issuer`, wenn das AS-Well-known-Dokument `zeta_client_assertion_aud` = `issuer` enthält, sonst die URL des Token-Endpunkts (A_30835, A_30643), `exp` − `iat` höchstens 300 Sekunden, `nonce`, `client_key.jkt` (Thumbprint von `PuK.Client.Sig`) und `dpop_key.jkt` (Thumbprint von `PuK.DPoP.Sig`).
 - *(05) DPoP Proof:* Der Client signiert den DPoP Proof mit `PrK.DPoP.Sig`; er enthält dieselbe Nonce.
 
 Phase 2 – Token Request, Schritt (06):
@@ -816,7 +816,7 @@ grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange
     "iss": "zeta-client-sw-fallback-x9y8z7",
     "sub": "5-2-KH-Musterpraxis-01",
     "aud": [
-      "https://auth.example.com/token"
+      "https://auth.example.com/auth/realms/zeta-guard"
     ],
     "iat": 1765197000,
     "exp": 1765197060,
@@ -1609,7 +1609,7 @@ Bei einer Abmeldung widerruft der Client das Refresh Token serverseitig nach RFC
 - *(04) POST /revoke:* `revocation_endpoint` aus dem AS-Well-known-Dokument; `DPoP`-Header und im Body `client_assertion_type`, `client_assertion`, `token=<Refresh Token>` und `token_type_hint=refresh_token`.
 - *(05) Client-Authentisierung:* wie am Token-Endpunkt; ein Client widerruft nur eigene Token, die an den Schlüssel seines DPoP Proofs gebunden sind.
 - *(06) Token eines anderen Clients, an einen anderen DPoP-Schlüssel gebunden oder weder Access noch Refresh Token:* `200 OK` oder `400` mit nicht festgelegtem `error`, ohne Wirkung (A_29997-01, A_29999-01).
-- *(07)–(09) Eigenes Refresh Token:* Der AuthS widerruft das übergebene und alle (auch rotierten) Refresh Token der Session, terminiert die Session, löst den Widerruf ihrer Access Token aus (A_29998-01), protokolliert revisionssicher und antwortet mit `200 OK`, auch für abgelaufene oder unbekannte Token (A_29999-01). Der Body der Antwort ist nicht festgelegt und kann ein Fehlerobjekt enthalten; der Client wertet ihn nicht aus.
+- *(07)–(09) Eigenes Refresh Token:* Der AuthS widerruft das übergebene und alle (auch rotierten) Refresh Token der Session, terminiert die Session, löst den Widerruf ihrer Access Token aus (A_29998-01), protokolliert den Widerruf mit Zeitpunkt, Session-Id und client_id und antwortet mit `200 OK`, auch für abgelaufene oder unbekannte Token (A_29999-01). Der Body der Antwort ist nicht festgelegt und kann ein Fehlerobjekt enthalten; der Client wertet ihn nicht aus.
 - *(10) Access Token übergeben:* `200 OK`; Session und Refresh Token bleiben bestehen (A_30000-01).
 - *(11)–(12) Fehler:* `400 invalid_dpop_proof` bzw. `invalid_client` mit `401` (400 zulässig, A_29997-01).
 - *(13)–(14) Lokale Bereinigung:* Nach Abschluss des Widerrufs (bei R02/R03 einmal Wiederholung nach W1, bei 429/5xx einmal Wiederholung, A_30510) löscht der Client Refresh Token, Access Token und DPoP-Schlüssel und meldet die Abmeldung.
