@@ -123,6 +123,16 @@ Begründung und der Sonderfall eines vorgelagerten vertrauenswürdigen Proxys
 stehen in
 [Client-seitige Forwarding-Header verwerfen](Wie_Sie_ZETA_Guard_in_Kubernetes_konfigurieren.md#client-seitige-forwarding-header-verwerfen).
 
+Außerdem verwirft die Direktive `Sec-WebSocket-Key1` und `Sec-WebSocket-Key2`,
+die Schlüssel des veralteten WebSocket-Handshakes nach Hixie-76. Der
+HTTP-Server des Authservers erwartet bei einem `GET` mit beiden Headern
+8 Byte Body, die nie kommen. Hält der Ingress Verbindungen zum Authserver
+offen (Keepalive), verliert die nächste Anfrage auf dieser Verbindung ihre
+ersten 8 Byte und scheitert mit `400`, auch wenn sie von einem anderen Client
+stammt. Ein Angreifer kann so ohne Anmeldung Token-Anfragen anderer
+Institutionen scheitern lassen. Aktuelle WebSockets nach RFC 6455 nutzen
+`Sec-WebSocket-Key` ohne Ziffer und sind davon nicht betroffen.
+
 ### Revocation-Endpunkt nach außen sperren
 
 Am NIC umgesetzt durch ein `nginx.org/location-snippets` an den `/auth`-Minions,
@@ -235,7 +245,8 @@ Beim Umstieg auf einen eigenen Ingress-Controller:
    einrichten — oder beide Komponenten auf `replicaCount: 1` belassen.
 3. WebSocket-Upgrade für die WebSocket-Pfade konfigurieren, sofern genutzt.
 4. Bei aktiviertem Authserver-TLS: HTTPS zum Authserver-Upstream konfigurieren.
-5. Eingehende Forwarding- und Client-Adress-Header verwerfen.
+5. Eingehende Forwarding- und Client-Adress-Header sowie
+   `Sec-WebSocket-Key1` und `Sec-WebSocket-Key2` verwerfen.
 6. `^/auth/realms/[^/]+/zeta-guard-revocation` auf allen öffentlichen Hostnamen
    sperren.
 7. TLS-Parameter und HSTS gemäß der Tabelle unter
