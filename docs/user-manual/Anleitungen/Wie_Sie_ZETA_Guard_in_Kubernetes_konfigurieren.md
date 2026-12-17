@@ -945,6 +945,12 @@ entscheidend:
       technische Rolle
       `oid_zeta-guard`
     * `issuer-cert`: Zugehöriges KOMP-CA-Zertifikat
+    * `ocsp-signer-cert` (optional): Zertifikat, mit dem der OCSP-Responder
+      seine Antworten zum Signatur-Zertifikat signiert. Nur erforderlich, wenn
+      der Responder weder mit dem KOMP-CA-Zertifikat noch mit einem von dieser
+      CA für das OCSP-Signing ausgestellten Zertifikat signiert; dazu den
+      Value `pepproxy.aslOcspSignerCert: true` setzen, siehe
+      [ASL-Values](../Referenzen/Referenz_des_Helm_Charts.md#asl-values).
     * Wenn Sie für ASL ein HSM nutzen möchten, verwenden Sie statt des
       Signer-Keys im Secret den Value `pepproxy.asl_hsm_key`. Geben Sie im
       Value `pepproxy.asl_hsm_key` die zum Signaturzertifikat passende

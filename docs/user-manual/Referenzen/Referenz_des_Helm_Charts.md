@@ -1061,16 +1061,26 @@ werden.
 
 Diese Values liegen direkt unter `pepproxy` (nicht unter `nginxConf`) und
 wirken nur bei `pepproxy.asl_enabled: true`. Die Pfade zu Signer-Identität und
-roots.json setzt das Chart selbst; die folgenden drei Values schreibt es nur in
-die nginx.conf, wenn sie gesetzt sind — andernfalls gelten die Standardwerte des
-PEP-Moduls. Leere Strings sind nicht erlaubt (Schema: `minLength: 1`).
+roots.json setzt das Chart selbst; die Values `aslRootCA`, `aslOcsp` und
+`aslOcspTtl` schreibt es nur in die nginx.conf, wenn sie gesetzt sind —
+andernfalls gelten die Standardwerte des PEP-Moduls. Leere Strings sind nicht
+erlaubt (Schema: `minLength: 1`).
 
-| Value                  | Beschreibung                                                                                                                                                 | Standard                         |
-|------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|
-| `pepproxy.asl_enabled` | Aktiviert ASL im PEP: mountet die Signer-Identität und schreibt die `pep_asl_*`-Direktiven in die nginx.conf. Steuert außerdem `zeta_asl_use` im Well-Known. | `false`                          |
-| `pepproxy.aslRootCA`   | CN einer anderen Root-CA aus roots.json anstelle von GEM.RCA7 (`pep_asl_root_ca`). Nur für Testumgebungen, z. B. `GEM.RCA7 TEST-ONLY`.                       | nicht gesetzt (GEM.RCA7)         |
-| `pepproxy.aslOcsp`     | OCSP Stapling für das ASL-Signer-Zertifikat (`pep_asl_ocsp`): `cert`, `off` oder eine Responder-URL als Override.                                            | nicht gesetzt (wirkt wie `cert`) |
-| `pepproxy.aslOcspTtl`  | Maximale Cache-Gültigkeit einer OCSP-Antwort (`pep_asl_ocsp_ttl`), z. B. `5m` oder `24h`. Standardeinheit ohne Suffix: Minuten.                              | nicht gesetzt (wirkt wie `24h`)  |
+| Value                        | Beschreibung                                                                                                                                                 | Standard                         |
+|------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|
+| `pepproxy.asl_enabled`       | Aktiviert ASL im PEP: mountet die Signer-Identität und schreibt die `pep_asl_*`-Direktiven in die nginx.conf. Steuert außerdem `zeta_asl_use` im Well-Known. | `false`                          |
+| `pepproxy.aslRootCA`         | CN einer anderen Root-CA aus roots.json anstelle von GEM.RCA7 (`pep_asl_root_ca`). Nur für Testumgebungen, z. B. `GEM.RCA7 TEST-ONLY`.                       | nicht gesetzt (GEM.RCA7)         |
+| `pepproxy.aslOcsp`           | OCSP Stapling für das ASL-Signer-Zertifikat (`pep_asl_ocsp`): `cert`, `off` oder eine Responder-URL als Override.                                            | nicht gesetzt (wirkt wie `cert`) |
+| `pepproxy.aslOcspTtl`        | Maximale Cache-Gültigkeit einer OCSP-Antwort (`pep_asl_ocsp_ttl`), z. B. `5m` oder `24h`. Standardeinheit ohne Suffix: Minuten.                              | nicht gesetzt (wirkt wie `24h`)  |
+| `pepproxy.aslOcspSignerCert` | Vertraut den Zertifikaten unter dem Key `ocsp-signer-cert` im Secret `asl-identity` als Signer der OCSP-Antwort (`pep_asl_ocsp_signer_cert`).                | `false`                          |
+
+Der PEP sendet eine OCSP-Antwort nur mit, wenn sie vom Aussteller-Zertifikat
+(`issuer-cert`) oder von einem Zertifikat signiert ist, das dieser Aussteller
+für das OCSP-Signing ausgestellt hat. Signiert der Responder mit einem anderen
+Zertifikat, legen Sie dieses im PEM-Format unter dem Key `ocsp-signer-cert` im
+Secret `asl-identity` ab (mehrere Zertifikate hintereinander sind möglich) und
+setzen `pepproxy.aslOcspSignerCert: true`. Fehlt der Key bei gesetztem Value,
+startet der PEP-Pod nicht.
 
 Zur Bedeutung der erzeugten Direktiven und zur Alle-oder-keine-Regel der
 Datei-Direktiven siehe
