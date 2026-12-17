@@ -202,6 +202,16 @@ ab Chart 2.0.7 nicht mehr: Der Event-Listener `jboss-logging` ist im Realm nicht
 mehr registriert, weil er IP-Adresse, Nutzer-, Client- und Sitzungs-ID auf die
 Standardausgabe schrieb (A_25744).
 
+Das HTTP-Access-Log des Authorization Servers (eine Zeile pro Request, Logger
+`org.keycloak.http.access-log`) ist ab Chart 2.0.8 standardmäßig aus, weil es mit
+dem Keycloak-Standardmuster Remote-Adresse und Query-String auf die
+Standardausgabe schrieb (A_25744, A_27260). Schalten Sie es im Produktivbetrieb
+nicht ein, denn die Standardausgabe lesen Sie mit `kubectl logs`. In
+Entwicklungs- und Testumgebungen ohne echte Nutzerdaten können Sie es mit
+`authserver.accessLog.enabled: true` einschalten, etwa um den Status hinter
+einem PEP-401 oder -403 zu sehen. Der Telemetriedaten-Service leitet diese
+Zeilen auch dann nicht an das Observability-Backend weiter.
+
 ### Policy Engine (OPA)
 
 Jede Policy-Entscheidung erzeugt ein Decision-Log; es enthält die Ein- und
@@ -215,12 +225,14 @@ gesetzt (siehe [Telemetrie-Attribute](../Referenzen/Telemetrie-Attribute.md)).
 
 ### HTTP Proxy
 
-* Access-Log: eine Zeile pro Request (Format `main`, inklusive Client-IP,
-  Status, Antwortzeiten). Die nginx-eigenen Logs
-  (Access- und Error-Log) gehen per Syslog an das Telemetry-Gateway. Zum
-  Observability-Backend des Betreibers schwärzt der Telemetriedaten-Service das
-  Ziel der Anfragezeile (Access-Log) bzw. Anfragezeile, Upstream-URL und
-  Referrer (Error-Log); auf der Standardausgabe bleiben beide ungekürzt.
+* Access-Log: eine Zeile pro Request (Format `zeta_access`: Absender, Zeitpunkt,
+  Methode, Status, Antwortzeiten, ggf. Trace-ID; ohne Pfad, Client-IP,
+  User-Agent und Referer). Die nginx-eigenen Logs (Access- und Error-Log) gehen
+  per Syslog an das Telemetry-Gateway. Vom Error-Log erscheinen auf der
+  Standardausgabe nur Meldungen ab Level `crit`, ungekürzt. Zum
+  Observability-Backend des Betreibers schwärzt der Telemetriedaten-Service im
+  Error-Log Anfragezeile, Upstream-URL, Referrer und Client-IP; zu TI-SIM bleibt
+  die Client-IP erhalten.
 * Modul-Logs: Ereignisse des Proxy-Moduls (`ngx_pep`), z. B. JWKS- und
   OCSP-Cache-Update (INFO), fehlgeschlagene Updates (WARN, bei Überschreiten der
   Karenzzeit ERROR), ablaufendes ASL-Signaturzertifikat (WARN) sowie interne
@@ -238,8 +250,7 @@ gesetzt (siehe [Telemetrie-Attribute](../Referenzen/Telemetrie-Attribute.md)).
 Auf den Standard-Log-Leveln (INFO und höher) enthalten Logs und Telemetrie
 (Traces, Decision-Logs) folgende personenbeziehbare Daten:
 
-* **Client-IP-Adressen**: im Access-Log des HTTP Proxy (`$remote_addr`,
-  `X-Forwarded-For`), im Attribut `attackDetection.clientIP` der
+* **Client-IP-Adressen**: im Error-Log des HTTP Proxy (`client:`), im Attribut `attackDetection.clientIP` der
   Attack-Detection-Events, in den Eingabedaten der OPA Decision-Logs sowie im
   Trace-Attribut `zeta.client.ip`.
 * **Client-IDs**: in den Security-Events, in den Eingabedaten der OPA
@@ -303,10 +314,10 @@ Filtern der Log-Meldungen in einem Observability-Backend.
 2026-07-30T09:15:04Z  INFO ngx_pep::jwk_cache: meta="@2026-07-30T09:15:04Z" kids=["puk_idp_sig"] JWKS refreshed
 ```
 
-**Access-Log des HTTP Proxy (Format `main`):**
+**Access-Log des HTTP Proxy (Format `zeta_access`):**
 
 ```text
-203.0.113.10 - - [30/Jul/2026:09:15:04 +0000] "POST /api/resource HTTP/1.1" 200 512 0.042s (0.001,0.020,0.041) "-" "zeta-sdk/1.2" "203.0.113.10"
+10.244.0.12 - - [30/Jul/2026:09:15:04 +0000] "POST - HTTP/1.1" 200 512 0.042s (0.001,0.020,0.041) trace_id=4bf92f3577b34da6a3ce929d0e0e4736 span_id=00f067aa0ba902b7
 ```
 
 **WARN — Attack-Detection-Event des Authorization Servers:**

@@ -41,8 +41,13 @@ Die Umsetzung auf Client-Seite beschreibt
    Registrierungsstatus des Clients:
    - Status `CONFIRMED` → OPA-Autorisierung, danach der vollwertige Token-Satz.
    - sonst → ein **reduziertes E-Mail-Binding-Token**: 300 s Lebensdauer, kein
-     Refresh-Token, Audience `zeta-guard-as`, Scope `zeta:email-verify` und —
-     nur bei einer Identität ohne verifizierte Adresse — `zeta:email-binding`.
+     Refresh-Token, Audience `<pepproxy.wellKnownBase>/email-binding` (Suffix
+     über `pepproxy.emailBindingResourceSuffix` konfigurierbar, siehe
+     [Referenz des Helm Charts](../Referenzen/Referenz_des_Helm_Charts.md)),
+     Scope `zeta:email-verify` und — nur bei einer Identität ohne verifizierte
+     Adresse — `zeta:email-binding`. Die Audience ist bewusst nicht die des
+     vollwertigen Tokens: Nur die drei `bind-email`-Endpunkte des PEP
+     akzeptieren das reduzierte Token, Fachdienste lehnen es mit `401` ab.
      Die Token-Antwort enthält `binding_mode`
      (`collect_email` oder `verify_otp`) und bei `verify_otp` einen `email_hint`;
      in diesem Fall wird sofort ein OTP an die bereits gebundene Adresse gemailt.
@@ -73,13 +78,13 @@ Nutzer-Daten der Session. Von dort gelangen sie ins Access-Token und über den
 PEP in den Header `ZETA-User-Info` (siehe
 [Inhalt des `ZETA-User-Info`-Headers](../Referenzen/Konfiguration_des_PEP_Http_Proxy.md#inhalt-des-zeta-user-info-headers)).
 
-| ID-Token-Claim                      | Access-Token-Claim   | `ZETA-User-Info`   | Fehlt der Claim                       |
-|-------------------------------------|----------------------|--------------------|---------------------------------------|
-| `urn:telematik:claims:id` (KVNR)    | `sub`                | `identifier`       | Anmeldung wird abgelehnt              |
-| `urn:telematik:claims:profession`   | `profession_oid`     | `professionOID`    | Claim entfällt                        |
-| `urn:telematik:claims:organization` | `organization_name`  | `organizationName` | Claim entfällt                        |
-| `urn:telematik:claims:display_name` | `common_name`        | `commonName`       | Anmeldung wird abgelehnt              |
-| `birthdate`                         | `birthdate`          | `birthdate`        | Claim entfällt — kein Fehler          |
+| ID-Token-Claim                      | Access-Token-Claim  | `ZETA-User-Info`   | Fehlt der Claim              |
+|-------------------------------------|---------------------|--------------------|------------------------------|
+| `urn:telematik:claims:id` (KVNR)    | `sub`               | `identifier`       | Anmeldung wird abgelehnt     |
+| `urn:telematik:claims:profession`   | `profession_oid`    | `professionOID`    | Claim entfällt               |
+| `urn:telematik:claims:organization` | `organization_name` | `organizationName` | Claim entfällt               |
+| `urn:telematik:claims:display_name` | `common_name`       | `commonName`       | Anmeldung wird abgelehnt     |
+| `birthdate`                         | `birthdate`         | `birthdate`        | Claim entfällt — kein Fehler |
 
 - `commonName` ist der vollständige Anzeigename des Versicherten inklusive Titel
   und Namenszusätzen, nicht mehr die KVNR. Denselben Wert erhält die
@@ -151,9 +156,21 @@ liegen hinter dem PEP. Der PEP prüft Access-Token, DPoP-Bindung, den Scope
 No-Travel und Sperrliste, aber kein PoPP-Token. Der Authserver übernimmt den
 Aufrufer aus dem vom PEP gesetzten Header `zeta-client-data` und prüft selbst
 kein Token; Fehler beantwortet er als `application/problem+json`. Die Routen
-gibt es nur bei `authserver.config.oidcFlowEnabled: true`. Die
-Authserver-Pfade `/auth/realms/zeta-guard/zeta/clients` und
-`…/zeta/identity/email` sind von außen gesperrt und antworten mit 404.
+gibt es nur bei `authserver.config.oidcFlowEnabled: true`.
+
+Den Header `zeta-client-data` glaubt der Authserver nur zusammen mit einem
+Shared Secret, das der PEP im Header `zeta-pep-auth` mitschickt. Fehlt es oder
+stimmt es nicht, antworten die Endpunkte mit 401 — auch bei Anfragen, die den
+Authserver unter Umgehung des PEP erreichen. Das Helm-Chart erzeugt das Secret
+selbst, siehe
+[Shared Secret zwischen PEP und Authserver](Wie_Sie_ZETA_Guard_in_Kubernetes_konfigurieren.md#shared-secret-zwischen-pep-und-authserver).
+
+Die Authserver-Pfade `/auth/realms/{realm}/zeta/clients` und
+`…/zeta/identity` sind von außen gesperrt und antworten mit 404, und zwar in
+jedem Realm und in jeder Schreibweise. Auf dem Admin-Hostnamen
+(`authserver.adminHostname`) gilt das für alle Pfade unter
+`/auth/realms/{realm}/zeta`. Die `zeta`-Endpunkte gibt es ohnehin nur im Realm
+`zeta-guard`; in allen anderen Realms antwortet der Authserver mit 404.
 
 - `GET /zeta/clients` — listet die Clients (Geräte) der Identität mit
   `client_id` und `name`.

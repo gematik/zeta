@@ -23,7 +23,7 @@ worker_processes  auto;
 
 load_module modules/libngx_pep.so;
 
-error_log  /dev/stdout debug;
+error_log  /dev/stdout crit;
 pid        /run/nginx.pid;
 
 
@@ -37,9 +37,10 @@ http {
     include       /etc/nginx/mime.types;
     default_type  application/octet-stream;
 
-    log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
-                      '$status $body_bytes_sent "$http_referer" '
-                      '"$http_user_agent" "$http_x_forwarded_for"';
+    # Das Access-Log trägt weder Client-IP, User-Agent und Referer noch den Pfad der
+    # Anfrage (A_28960, A_25744); als Absender erscheint der Ingress.
+    log_format  zeta_access  '$remote_addr - $remote_user [$time_local] "$request_method - $server_protocol" '
+                             '$status $body_bytes_sent ${request_time}s';
 
     # ASL: Der PEP leitet die entschlüsselte innere Anfrage per Loopback an sich selbst
     # weiter und markiert sie mit dem Header zeta-asl-inner. Ihre Anfragezeile (Pfad und
@@ -49,7 +50,7 @@ http {
         default 1;
     }
 
-    access_log  /dev/stdout  main  if=$log_access;
+    access_log  /dev/stdout  zeta_access  if=$log_access;
 
     sendfile    on;
     aio         threads;
@@ -260,6 +261,16 @@ Dekodiertes Beispiel für ein Versicherten-Token (Nutzer hat der Freigabe des Ge
       prüft. Erforderlich, sobald auf irgendeiner Location
       `pep_require_popp on;` gesetzt ist. Ein leerer Wert wird beim Start
       abgelehnt.
+
+      Die im Entity Statement angegebene `signed_jwks_uri` muss auf derselben
+      Origin (Schema, Host, Port) wie `pep_popp_issuer` liegen, darf keine
+      Zugangsdaten enthalten und nicht leer sein. Eine relative URI wird gegen
+      den Issuer aufgelöst. Ein `http`-Ziel ist nur zulässig, wenn der Issuer
+      selbst `http` verwendet. Liegt die `signed_jwks_uri` auf einer anderen
+      Origin, ruft der PEP den Schlüsselsatz nicht ab und beantwortet
+      PoPP-Tokens mit Status 403. Beim Abruf von Entity Statement und
+      Schlüsselsatz folgt der PEP keinen Redirects; `pep_popp_issuer` muss
+      daher die endgültige Adresse sein.
     * Pflichtfeld: Nein (aber siehe Beschreibung)
     * Context: `http`
     * Standardwert: nicht gesetzt
@@ -482,6 +493,15 @@ Moduls. Weiterhin gilt für alle ASL-Direktiven:
 
       Einen leeren Wert oder eine nicht interpretierbare URL lehnt der PEP beim
       Start ab.
+
+      Der PEP prüft jede OCSP-Antwort, bevor er sie zwischenspeichert und an
+      den ASL-Handshake anhängt: die Signatur, die Berechtigung des Responders
+      und den Gültigkeitszeitraum (`thisUpdate`, `nextUpdate`). Als Responder
+      gelten die CA aus `pep_asl_ca_cert`, ein von dieser CA für das
+      OCSP-Signing ausgestelltes Zertifikat und die Zertifikate aus
+      `pep_asl_ocsp_signer_cert`. Eine Antwort, die diese Prüfung nicht
+      besteht, verwirft der PEP; er sendet dann keine OCSP-Antwort mit und
+      ruft nach einer Minute erneut ab.
     * Pflichtfeld: Nein
     * Context: `http`
     * Standardwert: `cert`
@@ -494,6 +514,17 @@ Moduls. Weiterhin gilt für alle ASL-Direktiven:
     * Pflichtfeld: Nein
     * Context: `http`
     * Standardwert: `"24h"`
+* `pep_asl_ocsp_signer_cert`
+    * Typ: string
+    * Beschreibung: PEM-Datei mit einem oder mehreren Zertifikaten, denen der
+      PEP als Signer der OCSP-Antwort zusätzlich vertraut. Erforderlich, wenn
+      der OCSP-Responder weder mit der CA aus `pep_asl_ca_cert` noch mit einem
+      von ihr für das OCSP-Signing ausgestellten Zertifikat signiert. Ohne die
+      Direktive verwirft der PEP die Antworten eines solchen Responders. Eine
+      Datei ohne Zertifikat lehnt der PEP beim Start ab.
+    * Pflichtfeld: Nein (aber siehe Beschreibung)
+    * Context: `http`
+    * Standardwert: nicht gesetzt
 * `pep_asl_session_cache_size`
     * Typ: size
     * Beschreibung: Größe des Shared-Memory-Bereichs für den ASL-Session-Cache

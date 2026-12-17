@@ -172,8 +172,12 @@ die Provider-Konfiguration und Provisioner-Umgebungen.
 
 - Terraform ist installiert, **Version 1.11 oder neuer**. Die Variablen für die
   Keycloak-Admin-Zugangsdaten sind `ephemeral` deklariert (ab Terraform 1.10),
-  und das Client-Secret des SMC-B-Identity-Providers nutzt ein write-only-Argument
-  (ab Terraform 1.11).
+  und das Client-Secret des SMC-B-Identity-Providers sowie das SMTP-Passwort des
+  Realms nutzen ein Write-only-Argument (ab Terraform 1.11).
+- Der Terraform-Provider `keycloak/keycloak` wird in **Version 5.11.0 oder
+  neuer** benötigt. Enthält Ihre `.terraform.lock.hcl` eine ältere
+  Provider-Version, folgen Sie den Schritten in
+  [Besonderheiten beim Update auf 2.0.x](Wie_Sie_ZETA_Guard_aktualisieren.md#besonderheiten-beim-update-auf-20x).
 - `curl` und `jq` sind verfügbar (werden vom Policy-Management-Skript benötigt).
 - Netzwerkzugang zur Keycloak-Instanz vom ausführenden Rechner.
 
@@ -220,7 +224,11 @@ Insbesondere werden folgende Rechte vorausgesetzt:
 > dennoch nötig: Es braucht jetzt `scripts/kc-admin-env.sh` statt Terraform.
 >
 > Client-Secrets enthält der State ebenfalls keine mehr: die letzten stammten
-> aus dem Fake-SekIDP-Testrealm, der entfallen ist. Der State beschreibt aber
+> aus dem Fake-SekIDP-Testrealm, der entfallen ist. Auch das SMTP-Passwort des
+> Realms (`smtp_auth_password`) steht ab 2.0.8 nicht mehr im State; ältere
+> Stände und Sicherungen enthalten es noch, siehe
+> [Besonderheiten beim Update auf 2.0.x](Wie_Sie_ZETA_Guard_aktualisieren.md#besonderheiten-beim-update-auf-20x).
+> Der State beschreibt aber
 > weiterhin die vollständige Realm-Konfiguration — behandeln Sie
 > `tfstate-<workspace>-state` also als schützenswert und vergeben Sie die obigen
 > Secret-Rechte eng.

@@ -729,8 +729,9 @@ Policy ausstellt. Die Standardwerte passen zur Default-Policy (`86400` Sekunden)
 * Terraform **1.11 oder neuer** wird benötigt: Die Variablen
   `keycloak_username` und `keycloak_password` sind `ephemeral` deklariert (ab
   1.10), damit die Admin-Zugangsdaten nicht im Terraform-State landen, und das
-  Client-Secret des SMC-B-Identity-Providers nutzt ein write-only-Argument (ab
-  1.11). Beide Zugangsdaten-Variablen sind in beiden Betriebsmodi erforderlich,
+  Client-Secret des SMC-B-Identity-Providers sowie das SMTP-Passwort des Realms
+  (`smtp_auth_password`) nutzen ein Write-only-Argument (ab 1.11). Beide
+  Zugangsdaten-Variablen sind in beiden Betriebsmodi erforderlich,
   müssen bei jedem Terraform-Aufruf erneut bereitgestellt werden und landen auch
   nicht in einer mit `terraform plan -out=…` gespeicherten Plandatei. Terraform
   liest das Secret `authserver-admin` nicht selbst; `scripts/kc-admin-env.sh`
@@ -751,6 +752,53 @@ Policy ausstellt. Die Standardwerte passen zur Default-Policy (`86400` Sekunden)
       existiert genau ein Audience-Scope — der hier gesetzte Name ist der einzige, der
       angelegt wird.
 
+##### Shared Secret zwischen PEP und Authserver
+
+Die Client-Management- und E-Mail-Endpunkte des Authorization Servers
+übernehmen den Aufrufer aus dem Header `zeta-client-data`, den der PEP nach der
+Token-Prüfung setzt. Damit eine Anfrage, die den Authserver am PEP vorbei
+erreicht, diesen Header nicht selbst vorgeben kann, glaubt ihn der Authserver
+nur zusammen mit einem Shared Secret im Header `zeta-pep-auth`.
+
+Das Helm-Chart erzeugt dieses Secret selbst. Bei einem Deployment mit
+`helm install` und `helm upgrade` ist nichts zu konfigurieren:
+
+* Bei der ersten Installation legt das Chart das Kubernetes-Secret
+  `pep-authserver-shared-secret` mit einem zufälligen Wert (48 Zeichen) an.
+  Bei jedem Upgrade liest es den vorhandenen Wert per `lookup` und behält ihn
+  bei.
+* Der Authserver erhält den Wert als Umgebungsvariable
+  `KC_SPI_REALM_RESTAPI_EXTENSION__ZETA__PEP_SHARED_SECRET`, der PEP als
+  eingebundene nginx-Datei `pep-auth.conf`. Der PEP schickt den Header nur an
+  den Authserver, nicht an die Fachdienste.
+* Der Ingress verwirft einen von außen mitgeschickten `zeta-pep-auth`-Header.
+
+Ohne Secret oder mit falschem Secret antworten die Endpunkte mit `401`; das
+Startlog des Authservers warnt dann mit
+`No PEP shared secret configured (pepSharedSecret)`.
+
+**Helm-Chart und Authserver-Image gehören zusammen:** Ein Authserver-Image mit
+dieser Prüfung lehnt ohne das Secret jede Client-Management- und
+E-Mail-Anfrage ab. Aktualisieren Sie Helm-Chart und Image deshalb gemeinsam,
+und setzen Sie die Umgebungsvariable selbst, wenn Sie den Authserver ohne das
+Chart betreiben.
+
+**Rotation:** Setzen Sie in `authserver.pepSharedSecret` einen neuen Wert oder
+löschen Sie das Secret `pep-authserver-shared-secret`, führen Sie ein
+Helm-Upgrade aus und starten Sie Authserver und PEP neu. Beide lesen den Wert
+nur beim Start. Bei einem selbst verwalteten Secret
+(`authserver.pepSharedSecretRef`) ändern Sie dort beide Keys und starten danach
+beide neu.
+
+> **Hinweis für GitOps-Werkzeuge:** `lookup` liefert ohne Cluster-Zugriff
+> (`helm template`, `--dry-run`, GitOps-Werkzeuge wie Argo CD) kein Ergebnis.
+> Das Chart erzeugt dann bei jedem Rendern einen neuen Wert. Authserver und PEP
+> erhalten zwar denselben Wert, laufende Pods behalten aber den alten, bis sie
+> neu starten. Geben Sie das Secret in diesem Fall selbst vor: als Wert in
+> `authserver.pepSharedSecret` oder als Verweis auf ein selbst verwaltetes
+> Secret in `authserver.pepSharedSecretRef` — siehe
+> [Referenz des Helm-Charts](../Referenzen/Referenz_des_Helm_Charts.md#shared-secret-zwischen-pep-und-authserver).
+
 ##### Admin-API absichern
 
 Die Keycloak-Admin-REST-API (`/auth/admin/*`) muss vor öffentlichem Zugriff
@@ -759,12 +807,16 @@ Admin-Access-Token ausgestellt wird. Das Helm-Chart bietet eine integrierte
 Absicherung über einen separaten Admin-Hostnamen (`authserver.adminHostname`):
 Nur die Pfade `/auth/admin` und `/auth/realms/master` werden auf dem
 Haupthostnamen an den PEP-Proxy geroutet und dort mit `403` gesperrt — alle
-übrigen `/auth/*`-Pfade, darunter der gesamte `zeta-guard`-Realm, gehen
-unverändert direkt an den Authserver. Ein dedizierter Admin-Ingress ermöglicht
-Terraform und CI/CD-Pipelines den Zugang über den Admin-Hostnamen; die
-Authserver-Konfiguration heftet zusätzlich die Frontend-URL des `master`-Realms
-an diesen Hostnamen, damit der Browser-Login der Admin Console nicht auf den
-gesperrten Pfad läuft.
+übrigen `/auth/*`-Pfade, darunter der `zeta-guard`-Realm, gehen direkt an den
+Authserver. Ausgenommen sind dort die Client-Management- und E-Mail-Pfade der
+`zeta`-Ressource, die über den PEP laufen. Ein dedizierter Admin-Ingress
+ermöglicht Terraform und CI/CD-Pipelines den Zugang über den Admin-Hostnamen;
+die Authserver-Konfiguration heftet zusätzlich die Frontend-URL des
+`master`-Realms an diesen Hostnamen, damit der Browser-Login der Admin Console
+nicht auf den gesperrten Pfad läuft. Die `zeta`-Ressource (Client-Management,
+E-Mail-Bindung und -Änderung, `userinfo/email`) ist auf dem Admin-Hostnamen in
+allen Realms gesperrt; sie dient keinem Admin-Zweck. Die Pfadtabellen stehen in
+[Wie Sie einen eigenen Ingress-Controller verwenden](Wie_Sie_einen_eigenen_Ingress_Controller_verwenden.md#f5-spezifische-struktur).
 
 Die Lösung ist ingress-controller-unabhängig und funktioniert mit F5 NIC,
 nginx-Ingress, OpenShift Routes und GKE Ingress, da sie nur
@@ -980,6 +1032,12 @@ entscheidend:
       technische Rolle
       `oid_zeta-guard`
     * `issuer-cert`: Zugehöriges KOMP-CA-Zertifikat
+    * `ocsp-signer-cert` (optional): Zertifikat, mit dem der OCSP-Responder
+      seine Antworten zum Signatur-Zertifikat signiert. Nur erforderlich, wenn
+      der Responder weder mit dem KOMP-CA-Zertifikat noch mit einem von dieser
+      CA für das OCSP-Signing ausgestellten Zertifikat signiert; dazu den
+      Value `pepproxy.aslOcspSignerCert: true` setzen, siehe
+      [ASL-Values](../Referenzen/Referenz_des_Helm_Charts.md#asl-values).
     * Wenn Sie für ASL ein HSM nutzen möchten, verwenden Sie statt des
       Signer-Keys im Secret den Value `pepproxy.asl_hsm_key`. Geben Sie im
       Value `pepproxy.asl_hsm_key` die zum Signaturzertifikat passende

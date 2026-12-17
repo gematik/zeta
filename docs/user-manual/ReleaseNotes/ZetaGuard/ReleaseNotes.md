@@ -10,6 +10,104 @@
 
 ## Keycloak Authserver (ZETA PDP)
 
+### Release 2.0.5
+
+#### Breaking Changes
+- The database has to be dropped and recreated before the upgrade, there is no migration path. With PostgreSQL:
+  ```sql
+  DROP SCHEMA public CASCADE;
+  CREATE SCHEMA public AUTHORIZATION "zeta-guard";
+  ```
+  Afterwards the realm has to be configured again.
+
+- The client management and e-mail endpoints behind the PEP (`zeta/clients`, `zeta/identity/email`, `zeta/identity/bind-email`)
+  believe `zeta-client-data` only from the PEP: it presents a shared secret in the header `zeta-pep-auth`, configured on the
+  authorization server as `KC_SPI_REALM_RESTAPI_EXTENSION__ZETA__PEP_SHARED_SECRET` (at least 32 characters; the Helm chart generates it).
+  Without it these endpoints answer 401. Before, a forged `zeta-client-data` header was enough to act as any client.
+
+#### added:
+
+- Client rate limit for the e-mail OTP endpoints: a client may send at most 5 requests per hour that mail a code
+  (token endpoint in the `verify_otp` binding mode, `bind-email`, `identity/email` and their `resend`) and at most 5
+  requests per hour that verify a code (`bind-email/verify`, `identity/email/verify`). Further requests are answered
+  with HTTP 429 (`too_many_requests`, problem code `tooManyRequests` on the `identity/email` paths) and reported as
+  attack detection event CAPEC-125 "Flooding". Limit and window are configurable, see
+  `docs/reference/Environment_variables.md` of the authserver sources
+- E-mail rate limit: the new provider `zeta-guard-email-rate-limit` of the SPI `zeta-guard-rate-limit` grants an
+  e-mail address at most 10 requests per hour and service, whichever client sends them; addresses are compared
+  case-insensitively and only their hash is stored and reported. It applies to the requests that mail a code (token
+  endpoint in the `verify_otp` binding mode, `bind-email`, `identity/email` and their `resend`), after the client rate
+  limit. Limit and window are configurable, see
+  `docs/reference/Environment_variables.md` of the authserver sources
+- E-mail OTP: the number of attempts per code (default 3) and the lifetime of a code (default 300 seconds) are
+  configurable via the SPI options of the new provider `zeta-guard-email-otp`, see
+  `docs/reference/Environment_variables.md` of the authserver sources
+- SekIDP federation trust: Auth Server now only accepts an `idp_iss` the Federation Master lists as a
+  sectoral identity provider, and only in that role. The issuer must appear in the Federation Master's signed
+  IdP list, and its entity statement must describe an IDP. In particular, it must state the IDP role, and be
+  self-signed with the keys that the FM vouches for. If any of these requirements are not met, the Guard does
+  not accept the issuer, and remembers the repudiation (`SEKIDP_REJECTION_CACHE_SECONDS`, default 300 s).
+
+#### changed:
+- The Spree Integrity Provider (SIP) has been updated to 2.0.13. This includes adaptions to KC 26.8.3 and more protected resources
+- The `zeta` realm resource exists only in the `zeta-guard` realm, compared exactly with the realm segment of the request
+  path; in `master`, any other realm or another spelling (e.g. `ZETA-GUARD` with a case-insensitive database) it answers 404
+- Loading the truststores (TPM, SMC-B, OCSP, Apple, Google) no longer runs BouncyCastle's Miller-Rabin
+  primality test over the RSA modulus of every certificate. BouncyCastle's PKCS12 implementation derives a
+  subject key identifier for each entry, which triggered that test once per certificate — the dominant cost
+  when loading the TPM truststore with its ~2000 certificates, and it blocked readiness at startup. The check
+  is switched off only for the thread performing the load and only for this provisioning material; certificates
+  supplied by clients are still validated in full. As a side effect the load no longer draws roughly 360 bytes
+  of randomness per certificate from the configured `securerandom.source`
+- SekIDP discovery: the trust lookup and the fetch of entity statements and signed JWK sets no longer run
+  under a JVM-wide lock, so an unresponsive `idp_iss` only holds up requests naming that issuer, not every stage-2
+  login on the pod. An issuer the Federation Master does not vouch for — its fetch endpoint answers 404 `not_found` or
+  400 `invalid_request`, or its valid statement about the issuer vouches for no key — is rejected for 300 s without
+  asking it again (configurable via `SEKIDP_REJECTION_CACHE_SECONDS`, see
+  `docs/reference/Environment_variables.md` of the authserver sources). Timeouts, 401/403, 408, 429, 5xx, statements
+  that do not verify (invalid signature, unknown kid, expired, malformed) and failures of the Federation Master's own entity statement are not remembered; the next login
+  asks again. Federation documents answered with any status other than 200 are rejected.
+  The federation caches are Caffeine caches bounded to 1000 issuers each. Federation documents are cached for at most
+  2 h (or their own earlier `exp`), configurable via `SEKIDP_DOCUMENT_CACHE_SECONDS`
+- SekIDP: `idp_iss` must be a syntactically valid `http`/`https` URI with a non-empty host and without query, fragment
+  or userinfo. The outer PAR rejects any other value with `invalid_request`, and the Federation Master is never asked
+  about it
+- Keycloak's default HTTP client, and with it every outbound HTTP client sharing its configuration (e.g. SekIDP), uses a
+  connect timeout of 5000 ms instead of Keycloak's unbounded default (-1). Set in the image via
+  `KC_SPI_CONNECTIONS_HTTP_CLIENT__DEFAULT__ESTABLISH_CONNECTION_TIMEOUT_MILLIS`; in the Helm chart via
+  `authserver.httpClient.establishConnectionTimeoutMillis`, see
+  `docs/reference/Environment_variables.md` of the authserver sources
+- Upgrade to Keycloak 26.8.3
+- Refresh tokens of the `zeta-guard` realm are issued by the refresh token provider (Keycloak SPI
+  `refresh-token`) instead of a custom `TokenManager`. Behavior is unchanged: PDP TTLs, session end (A_25662) and
+  additional scopes in the refresh token grant (A_29843) work as before.
+- Hardening: all required actions are disabled in the `zeta-guard` realm, none is used by 𝝵-Guard (provisioning script
+  `22-disable-unused-required-actions.sh`). Clients can no longer trigger them via `kc_action`, e.g. `UPDATE_PASSWORD`.
+- Spree integrity provider: the session data of persistent user and client sessions (column `DATA` of
+  `OFFLINE_USER_SESSION`, online and offline sessions) is stored encrypted. The session
+  tables (`OFFLINE_CLIENT_SESSION`, etc.) are not covered by integrity checks
+- Spree integrity provider: the session data of clients (`ZETA_CLIENT_DATA.SESSION_DATA`, A_26586) and the admin event
+  log entries (`ADMIN_EVENT_LOG.EVENT_DATA`) are stored encrypted. Both tables are not covered by integrity checks;
+  `ADMIN_EVENT_LOG` remains protected by its hash chain. With the Spree integrity provider enabled, `EVENT_DATA` is
+  stored as text instead of a PostgreSQL large object
+- Entity statement (`.well-known/openid-federation`): the signed statement is kept in Keycloak's single-use object store
+  (shared by all nodes) for `ENTITY_STATEMENT_CACHE_SECONDS` (default 300, `0` disables the cache, at most 3599)
+  instead of being signed anew — with the HSM key that also signs the access tokens — and collecting the redirect URIs
+  of all SekIDP clients on every unauthenticated request, so a flood of requests can no longer block token issuance.
+  Failures (e.g. an unavailable HSM key) are not cached. A cached statement is served only to requests with the entity
+  id (`iss`, derived from the frontend URL) it was issued for, so a request with a forged host name can't plant its
+  statement for others. Redirect URIs of newly registered SekIDP clients, rotated keys
+  and changed configuration appear in the statement only after the cache period. Keycloak does not start with a
+  value that is not a number, a negative value or one of 3600 (the statement's lifetime) or more
+- The SAML login protocol is disabled in the Keycloak image (`KC_SPI_LOGIN_PROTOCOL__SAML__ENABLED=false`), so
+  `/realms/{realm}/protocol/saml` returns 404. ZETA does not use SAML; the endpoint parsed unauthenticated SAML
+  documents and allowed an anonymous denial of service.
+
+#### fixed:
+- A_25744: a failed signature or certificate chain validation (Apple/Android attestation, TPM, SMC-B token exchange) no
+  longer writes the full certificate or chain and the exception to the log. Only the issuer (trust anchor and its serial
+  number for chain validation), the chain length and the error class are logged
+
 ### Release 2.0.4
 
 #### Breaking Changes
@@ -88,7 +186,7 @@
 - The e-mail-binding token exchange requires a DPoP proof of the key its subject token is bound to
 - The well-known configuration announces `response_types_supported` `code` only
 - TPM attestation is disabled until the expected protocol update.
-- Removed the compromised emSign/eMudhra root CAs (CVE-2026-114406 / CVE-2026-91403) from the hardened Keycloak image's 
+- Removed the compromised emSign/eMudhra root CAs (CVE-2026-114406 / CVE-2026-91403) from the hardened Keycloak image's
   Java truststore (cacerts) and OS trust bundles
 - The entity statement at `.well-known/openid-federation` is served with Content-Type `application/entity-statement+jwt`
   as OpenID Federation requires, instead of `application/jwt`. Requests with `Accept: application/entity-statement+jwt`
@@ -460,6 +558,34 @@ of their own, not the `default` HTTP provider. However, they all share the same 
 - updated spree integrity provider (SPI) to version 2.0.3
 - bump BouncyCastle to 1.85
 
+### Release 1.2.6
+
+#### changed:
+
+- BouncyCastle dependencies for Keycloak bumped to version 1.87 via override of Jar-Files in the OCI image
+- Netty dependencies for Keycloak bumped to version 4.1.139 via override of Jar-Files in the OCI image
+- MariaDB dependencies for Keycloak bumped to version 3.5.9 via override of Jar-Files in the OCI image
+- Jackson dependencies for Keycloak bumped to version 2.21.7 via override of Jar-Files in the OCI image
+
+### Release 1.2.5
+
+#### changed:
+
+- OpenJDK of the hardened Keycloak image updated to 21.0.13.1 (`java-21-openjdk-headless-21.0.13.1.2-1.2.el9`)
+  because of CVE-2026-114938 ("java4shell", heap out-of-bounds write in the AVX-512 Base64 decoder of HotSpot on x86-64) and other CVEs
+
+### Release 1.2.4
+
+#### changed:
+- **Hardened Dynamic Client Registration against privilege escalation (CVE-2026-15572).**
+  Keycloak's native client-registration endpoints (`default`, `install`,
+  `saml2-entity-descriptor`) are disabled, and the RFC 7592 update/delete operations
+  (`PUT`/`DELETE`) are removed from the OIDC registration — only `POST`/`GET` on
+  `/clients-registrations/openid-connect` remain. This closes the mapper type-swap on
+  update (an allowed mapper type could be swapped to a disallowed one such as
+  `oidc-hardcoded-role-mapper` via the update endpoint, injecting privileged roles) and
+  the broad `ClientRepresentation` registration surface it relied on.
+
 ### Release 1.2.3
 
 #### changed:
@@ -636,6 +762,85 @@ of their own, not the `default` HTTP provider. However, they all share the same 
 - Prototype of the ZETA PDP added
 
 ## PEP Proxy (ZETA PEP)
+
+### Release 2.0.3
+
+#### Breaking Changes
+
+- ASL: an inner request is refused if it announces a body other than the one it carries. With
+  a `Transfer-Encoding` header the answer is status 501 with the new ASL error code 105
+  ("not implemented"); the PEP does not decode inner bodies, and such a body used to reach
+  the upstream still encoded. With a `Content-Length` that is not the length of the bytes
+  after the inner head, the answer is status 400 with ASL error code 101 ("bad request");
+  the header used to be dropped and the request forwarded. Clients must send the inner body
+  unencoded and either state its exact length or omit `Content-Length`.
+- PoPP: the `signed_jwks_uri` of the entity statement must be on the origin (scheme, host,
+  port) of `pep_popp_issuer`, otherwise the key set is not fetched and a PoPP token is
+  answered with status 403. Move the key set to the issuer's host or point `pep_popp_issuer`
+  at its host. Redirects are no longer followed for the entity statement and the key set, so
+  `pep_popp_issuer` must be the final address. (CWE-918)
+
+#### fixed
+
+- ASL: an OCSP response is stapled only if its signature and validity period verify; it was
+  cached and stapled unchecked, so one substituted response broke the handshakes of verifying
+  clients for up to `pep_asl_ocsp_ttl`. The responder must sign with the CA from
+  `pep_asl_ca_cert` or a certificate that CA issued for OCSP signing; any other responder
+  certificate must be listed in the new directive `pep_asl_ocsp_signer_cert` (CWE-347).
+- PoPP: an error for an entity statement or key set that is not a signed document no longer
+  contains the response body, only its size, and neither do the `kid` of a key set nor the
+  message of a header that cannot be parsed. An empty `signed_jwks_uri` is refused.
+- An empty PoPP response, and a PoPP or PDP key set with a key without `kid`, are errors now
+  instead of crashing the worker.
+- PoPP: the cached entity statement and signed JWKS are no longer used past their signed `exp`
+  (previously up to `pep_jwks_max_lifetime` plus grace).
+- The ASL handshake no longer draws its server-side randomness (ephemeral ECDH key, ML-KEM
+  encapsulation randomness, handshake IV) from a generator whose state nginx workers inherited
+  from the master. All workers, including those restarted after a crash or reload, previously
+  replayed the same random stream; the randomness now comes from the operating system.
+- A PoPP token whose `actorId` differs from the `sub` of the access token no longer writes
+  either value (Telematik-ID or KVNR) to the logs, traces, error response and attack-detection
+  event. (A_25744, A_28960)
+- The security event `zeta.attack_detected` was also recorded as a span event of the request span
+  `pep::request` (`attackDetection.*`, with client IP and error text). It is now exported as an
+  OTLP log record only; log record and metrics are unchanged. Other events of the request remain
+  part of the trace. (A_28960, A_28964)
+- ASL: the inner response no longer carries the framing of the PEP-internal hop it was read
+  from. A response of unknown length (e.g. a chunked answer of the upstream) was returned with
+  `Transfer-Encoding: chunked` and `Connection: keep-alive` although its body is not
+  chunk-encoded, so clients that honour the header failed to read it. The inner response now
+  states its body length in exactly one `Content-Length` and omits the hop-by-hop headers
+  `Connection`, `Keep-Alive`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding` and
+  `Upgrade`. Responses without a body (HEAD, 1xx, 204, 304) keep the length they came with.
+- ASL: the hop-by-hop headers `Connection`, `Keep-Alive`, `Proxy-Connection`, `TE`, `Trailer`,
+  `Upgrade` and `Expect` of an inner request are no longer forwarded. An inner
+  `Connection: close` made the PEP open a new internal connection for every request.
+- The legacy WebSocket headers `Sec-WebSocket-Key1` and `Sec-WebSocket-Key2` (Hixie-76) are
+  no longer forwarded to upstreams, neither from direct nor from ASL inner requests. An upstream
+  on Netty read an 8-byte body for them that the request did not have and took it from the next
+  client's request on the pooled connection, which then failed (CWE-444).
+- `ossl_hsm`: a signature from the HSM proxy is used only if it is exactly two components of
+  the key's field size, each below the curve order, and fits the buffer OpenSSL provided.
+  An oversized signature was copied past that buffer and corrupted the nginx worker's memory.
+- A WebSocket location forwarded every `Upgrade` request, not only `websocket`. With an upstream
+  that accepts another protocol (for example `h2c` on Jetty or Undertow), a client with a valid
+  token got a tunnel to the upstream on which the PEP checks nothing.
+  - The `$connection_upgrade` map in `http_common.conf` yields `upgrade` only for
+    `Upgrade: websocket`, so no other upgrade is offered to the upstream.
+  - `proxy_headers.conf` no longer forwards `HTTP2-Settings`.
+  - Configurations with their own WebSocket locations should also reject other protocols there,
+    see the example in `misc/docker/nginx.conf`:
+    `if ($http_upgrade !~* "^(websocket)?$") { return 400; }`
+- Log records on stdout and the `attackDetection.detail` of the security event escape control
+  characters and Unicode line separators (`\n`, `\r`, `\u{1b}`, `\u{2028}` …). A client could put
+  a line break into a value that reaches an error text, such as the unsigned `kid` of an access
+  token, and so add log records of its own wording (CWE-117).
+
+#### changed
+
+- bumps
+  - nginx to 1.31.11
+  - nginx-ingress to 5.8.2
 
 ### Release 2.0.2
 
@@ -1035,10 +1240,54 @@ of their own, not the `default` HTTP provider. However, they all share the same 
 - To fulfill A_25669-01 the authorization, dpop and popp headers are forwarded
   to the upstream and not overridden by PEP. In future versions this will be configurable.
 
-### Release 1.2.1
+### Release 1.2.4
 
 #### fixed
-- bugfix
+
+- DPoP: a `Forwarded` or `Host` value with a path and `#:<port>` made the PEP compare the proof's
+  `htu` with another address than the request's, so a proof for one path was accepted for others.
+  The address is built from its parts now; a host or scheme that cannot be part of an address is
+  refused (nginx's 500 page), and paths written differently (`|` or `%7C`) compare equal.
+
+### Release 1.2.3
+
+#### fixed:
+
+- ASL (hardening, CWE-444, HTTP request smuggling): `/CertData.*` and non-`POST` requests to
+  `/ASL` discard an unread request body instead of leaving it on the connection for nginx to
+  parse as the next request. The PEP's own connections to nginx are not pooled on this branch,
+  so a client cannot reach another client's requests through the ASL relay. The change matters
+  when a front proxy or load balancer reuses its connections to the PEP for several clients.
+- OpenSSL prefers the default provider for software keys; with a newer OpenSSL in the base image
+  the ASL signer key could end up in the HSM provider and the PEP failed to start with
+  `asl init: failed to sign ASL keys`
+
+#### changed:
+
+- Bumps:
+  - rust 1.100.0
+  - nginx 1.31.9 (NOTE: image ref changes from nginxinc/nginx-unprivileged to
+    nginx/nginx-unprivileged due to an upstream naming scheme change)
+  - nginx-ingress 5.8.0
+  - headers-more-nginx-module v0.42
+
+### Release 1.2.2
+
+#### fixed:
+
+- ASL: the inner request's `Host` header is no longer forwarded on the loopback hop; the outer
+  request's `Host` is used instead. The loopback hop targets `127.0.0.1`, never follows
+  redirects and never uses a proxy (with thanks to Machine Spirits UG)
+- ASL: inner request targets are only accepted in origin-form (`/path?query`) and always stay on
+  the PEP's own listener; a path like `/http://host/…` no longer redirects the inner request to
+  that host (with thanks to Machine Spirits UG)
+
+### Release 1.2.1
+
+#### fixed:
+
+- harden ASL subrequest target URL handling
+  (with thanks to Machine Spirits UG)
 
 ### Release 1.2.0
 
@@ -1558,6 +1807,94 @@ Initial release of the ZETA Notification Service.
 - processing of policy signer certs
 
 ## ZETA Guard Helm Charts
+
+### Release 2.0.8
+
+#### added:
+
+- `authserver.accessLog.enabled` (default `false`) and `authserver.accessLog.pattern` to switch the Keycloak HTTP access
+  log on for diagnosis and choose its pattern.
+- `ingressAuthAnnotations` (default `{}`) adds annotations to the `/auth` minion Ingress (`zeta-guard-auth`), which was
+  the only minion without such a value. Separate from `ingressMinionAnnotations` (PEP and WebSocket minions), so the
+  default rate limit there does not reach the realm endpoints. `nginx.org/location-snippets` cannot be set through it:
+  the chart sets that annotation itself (`ssl-client-cert` header, revocation and admin denials) and wins over a value
+  given here.
+- `authserver.httpClient.establishConnectionTimeoutMillis` (default `5000`): connect timeout of Keycloak's default HTTP
+  client, used for all outbound requests of the authserver. Before, Keycloak's default of -1 applied, so a
+  request to an unresponsive host (e.g. a sectoral IDP named via `idp_iss`) waited for the operating system's TCP
+  timeout.
+- `pepproxy.emailBindingResourceSuffix` (default `/email-binding`) and the Terraform variable
+  `email_binding_resource_suffix` (same default): path suffix that forms the audience of the reduced e-mail-binding
+  token (`pepproxy.wellKnownBase` + suffix). Both must match; they are not wired together.
+- SBOM: images used only by `helm test` hooks are marked with `scope: excluded` and the property `zeta:helm-hook: test`.
+- `pepproxy.aslOcspSignerCert` (default `false`): trusts the certificates under the key `ocsp-signer-cert` of the
+  `asl-identity` secret as signers of the OCSP response for the ASL signer certificate. Needed with a PEP image that
+  verifies the response before stapling it, if the responder signs neither with the issuer certificate nor with a
+  certificate that issuer issued for OCSP signing; without it such a PEP staples no response.
+
+#### changed:
+
+- **BREAKING** No upgrade of an existing installation: the authserver 2.0.5 (Keycloak 26.8) cannot migrate the
+  Keycloak database of an earlier version. Install this release with an empty Keycloak database and an empty
+  notification-service database, delete the Terraform state and apply the Terraform configuration again.
+- A_28960, A_25744: PEP and NIC access logs, the PEP `error_log` and the operator traces no longer carry client
+  identifiers (client IP, user agent, referer, request target, client_id, user id). The PEP access log uses its own
+  `log_format zeta_access` and the PEP `error_log` on stdout is limited to `crit`.
+- Terraform: the realm's SMTP password (`smtp_auth_password`) is no longer persisted in the state. It is ephemeral and
+  written through the provider's write-only argument; set it via `TF_VAR_smtp_auth_password` and increment the new
+  variable `smtp_auth_password_version` to push a rotated password. **Requires keycloak provider `>= 5.11.0`.** Earlier
+  state versions still contain the password, so rotate it once after the upgrade.
+- The Keycloak HTTP access log of the authserver is off by default (A_25744, A_27260). Before, every request
+  wrote a line with the client address and the request line including the query string (`client_id`, `login_hint`,
+  `state`) to stdout, and the same line was exported through OTLP to the Diensthersteller's backend. Enabling it again:
+  `authserver.accessLog.enabled: true`, preferably with a `pattern` without `%h` and `%r`. Even when enabled, the
+  telemetry-gateway drops these lines in `filter/dienst_hersteller`, so they never reach the Diensthersteller's backend.
+- updates PostgreSQL-Image to postgresql:17.12-standard-trixie
+- The Secrets `ti-sim-token` and `ti-siem-token` are rendered without `data`, like `opa-gcp-token` (ANFTI2-1069): the
+  chart no longer writes `data.token`, the new Job `token-renewer-initial-<revision>` fills the Secrets after every
+  install and upgrade. An Argo CD `ignoreDifferences` entry for these Secrets is no longer needed.
+- `mailcatcher`, `push-gateway` (with its PostgreSQL and Artemis) and `sekidp` (gsi-server, fedmaster) set a
+  container security context that fits the `restricted` Pod Security Standard by default (`runAsUser: 1000`; on
+  OpenShift set `runAsUser: null`).
+- `cloud-sdk`, `busybox`, `python` (now 3.12.16), `prometheus` and `prometheus-config-reloader` images are pulled from
+  the gematik registry.
+- bumps nginx-ingress-controller chart to 2.9.2
+- updates keycloak-zeta to 2.0.5, ngx_pep and nginx-ingress to 2.0.3, keychain-generator to 2.0.13
+- test environment: updates hsm_sim to 2.0.3
+
+#### fixed:
+
+- WebSocket locations generated from `pepproxy.nginxConf.proxyLocations` (`websocket: true`) answer a request whose
+  `Upgrade` header names another protocol than `websocket` with HTTP 400. Before, every `Upgrade` was forwarded: with an
+  upstream that accepts another protocol (for example `h2c` on Jetty or Undertow), a client with a valid token got a
+  tunnel to the upstream on which the PEP checks nothing. WebSocket locations written by hand in
+  `pepproxy.nginxConf.locations` need the same line, see `values.yaml`:
+  `if ($http_upgrade !~* "^(websocket)?$") { return 400; }`
+- The authserver's client management and e-mail endpoints (`/auth/realms/<realm>/zeta/...`) are only reachable through
+  the PEP: closed on `authserver.adminHostname`, in the `master` realm and in every other realm or spelling; the
+  ingress also clears client-supplied `ZETA-Client-Data`, `ZETA-User-Info`, `ZETA-PoPP-Token-Content` and
+  `ZETA-Access-Token-Content` headers. Before, a forged `zeta-client-data` header was enough there.
+- Terraform disables all required actions of the `zeta-guard` realm, ZETA Guard uses none of them. Before, a client
+  could start e.g. `UPDATE_PASSWORD` via `kc_action` and give a SekIDP identity a local password.
+- The PEP authenticates to the authserver with a generated shared secret (Secret `pep-authserver-shared-secret`, header
+  `zeta-pep-auth`); the authserver believes `zeta-client-data` only together with it. Needs an authserver image that
+  reads `KC_SPI_REALM_RESTAPI_EXTENSION__ZETA__PEP_SHARED_SECRET`. Set `authserver.pepSharedSecret` or
+  `authserver.pepSharedSecretRef` when the chart is rendered without cluster access (`helm template`, Argo CD).
+- The reduced e-mail-binding token (scope `zeta:email-verify`, issued before the e-mail binding and without an OPA
+  decision) no longer carries the Guard audience. Since 2.0.2 it did, so the PEP accepted it at every Fachdienst
+  location without `pep_require_scope` and PoPP, as the identity of the KVNR. Its audience is now
+  `wellKnownBase` + `emailBindingResourceSuffix`, and only the three bind-email locations require it
+  (`pep_require_aud`). Upgrade: apply the Terraform configuration together with the chart, otherwise the
+  bind-email endpoints reject the token (audience mismatch). Running clients hold a binding token for at most 300 s.
+- `gematik.tiSiem.idTokenAudience` now defaults to the client ID of the TI-SIEM endpoint; with the previous default (the
+  TI-SIM client ID) TI-SIEM could reject all telemetry with `Invalid JWT audience`
+- The ingress clears client-supplied `Sec-WebSocket-Key1` and `Sec-WebSocket-Key2` headers. Before, one anonymous
+  request carrying both left a pooled connection to the authserver waiting for an 8-byte body, so the next client's
+  request on it failed with 400. Operators with their own ingress must clear both headers there as well.
+- `pepproxyMetricsExporterImage` defaults to the gematik registry again. Resolves ANFTI2-1122
+- updates the ZETA SDK images (testdriver, nativedriver, android-testdriver) to 2.0.10: client registration against
+  ZETA Guard 1.2.x/1.3.x works again (HTTP 400 since 2.0.9); `platform`, `product_id` and `product_version` are sent
+  only if the guard supports API 2.x (`api_versions_supported`).
 
 ### Release 2.0.7
 
@@ -2539,6 +2876,34 @@ Initial release of the ZETA Notification Service.
 - dead values `opa.workloadIdentityFederation.sts.{audience,tokenUrl,iamUrl,scope}` and
   `…gar.host` from schema/examples — never read by any template; the schema now rejects
   unknown `sts` keys.
+
+### Release 1.2.8
+
+#### changed:
+
+- updates PostgreSQL-Image to postgresql:17.12-standard-trixie
+
+### Release 1.2.7
+
+#### fixed:
+
+- bumped pep and nginx-ingress controller image to `1.2.3` to include ASL
+  hardening against HTTP request smuggling and updated nginx/nginx-ingress base
+  images (NIC 5.8.0, matching the nginx-ingress chart 2.9.0).
+- bumped authserver version to `1.2.5` to include the OpenJDK 21.0.13.1 security
+  update (CVE-2026-114938).
+- bumped keychain-generator image to `1.3.0-1`, rebuilt on the current JDK base
+  image because of CVE-2026-114938.
+
+#### changed:
+
+- updates nginx-ingress chart to 2.9.0 (NIC 5.8.0)
+
+### Release 1.2.6
+
+#### fixed:
+
+- bumped pep version to `1.2.2` to include important security hotfix.
 
 ### Release 1.2.5
 

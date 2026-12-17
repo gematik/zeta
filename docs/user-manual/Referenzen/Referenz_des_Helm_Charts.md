@@ -13,6 +13,7 @@ helm show values oci://europe-west3-docker.pkg.dev/gematik-pt-zeta-prod/zeta-hel
 - [Ingress](#ingress)
 - [Authserver](#authserver)
     - [Initiale Secrets (Genesis-Hash und SMC-B-Pepper)](#initiale-secrets-genesis-hash-und-smc-b-pepper)
+    - [Shared Secret zwischen PEP und Authserver](#shared-secret-zwischen-pep-und-authserver)
     - [ServiceAccount](#serviceaccount)
     - [Replicas und PodDisruptionBudget](#replicas-und-poddisruptionbudget)
     - [Ressourcen](#ressourcen)
@@ -32,6 +33,7 @@ helm show values oci://europe-west3-docker.pkg.dev/gematik-pt-zeta-prod/zeta-hel
     - [Client-IP-Ermittlung und Forwarding-Header](#client-ip-ermittlung-und-forwarding-header)
     - [Security Context](#security-context)
     - [Well-Known-Discovery-Dokument](#well-known-discovery-dokument)
+    - [Audience des reduzierten E-Mail-Binding-Tokens](#audience-des-reduzierten-e-mail-binding-tokens)
     - [PoPP-Token-Validierung](#popp-token-validierung)
     - [nginx-Konfiguration (Fachdienst-Routing)](#nginx-konfiguration-fachdienst-routing)
     - [HSM-Konfiguration (TLS)](#hsm-konfiguration-tls)
@@ -171,6 +173,49 @@ authserver:
 | `authserver.smcbHashingPepper`          | Pepper für SMC-B-Nutzer-Hashes. Empfohlenes Format: UUID (`uuidgen`)                                      | `null`   |
 | `authserver.genesisHashSecretRef`       | Name eines selbst verwalteten Secrets mit dem Key `hash`. Leer: Das Chart erzeugt `genesis-hash`          | `""`     |
 | `authserver.smcbHashingPepperSecretRef` | Name eines selbst verwalteten Secrets mit dem Key `pepper`. Leer: Das Chart erzeugt `smcb-hashing-pepper` | `""`     |
+
+### Shared Secret zwischen PEP und Authserver
+
+Das Secret, mit dem sich der PEP gegenüber dem Authserver ausweist (Header
+`zeta-pep-auth`), erzeugt das Chart selbst und behält es bei Upgrades per
+`lookup` bei — siehe
+[Shared Secret zwischen PEP und Authserver](../Anleitungen/Wie_Sie_ZETA_Guard_in_Kubernetes_konfigurieren.md#shared-secret-zwischen-pep-und-authserver).
+
+Wird das Chart ohne Cluster-Zugriff gerendert (`helm template`,
+GitOps-Werkzeuge wie Argo CD), gibt es kein `lookup`, und jedes Rendern erzeugt
+einen neuen Wert. Geben Sie das Secret dann selbst vor, als Wert oder als
+Verweis auf ein selbst verwaltetes Secret:
+
+```yaml
+authserver:
+    # mindestens 32 Zeichen aus A-Z, a-z, 0-9, "-" und "_", z. B. $(openssl rand -hex 32)
+    pepSharedSecret: "<wert>"
+    # oder: Name eines selbst verwalteten Secrets
+    pepSharedSecretRef: "zeta-pep-shared-secret"
+```
+
+Ein selbst verwaltetes Secret enthält denselben Wert in zwei Formen: `secret`
+für den Authserver und `pep-auth.conf` als nginx-Zeile für den PEP. Das Chart
+legt dann kein eigenes Secret an; `pepSharedSecret` bleibt ohne Wirkung:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+    name: zeta-pep-shared-secret
+stringData:
+    secret: "<wert>"
+    pep-auth.conf: |
+        proxy_set_header zeta-pep-auth "<wert>";
+```
+
+Authserver und PEP lesen den Wert nur beim Start. Starten Sie nach einer
+Änderung beide gemeinsam neu.
+
+| Value                           | Beschreibung                                                                                                                                                     | Standard |
+|---------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------|
+| `authserver.pepSharedSecret`    | Shared Secret zwischen PEP und Authserver. Mindestens 32 Zeichen aus `A-Z`, `a-z`, `0-9`, `-`, `_`. Leer: Das Chart erzeugt den Wert und behält ihn per `lookup` | `null`   |
+| `authserver.pepSharedSecretRef` | Name eines selbst verwalteten Secrets mit den Keys `secret` und `pep-auth.conf`. Leer: Das Chart erzeugt `pep-authserver-shared-secret`                          | `""`     |
 
 ### ServiceAccount
 
@@ -378,13 +423,20 @@ Schutzschichten:
    erhält dort mangels Token ein `401` — genau wie `/auth/admin` sich seit jeher
    etwa gegenüber `/auth/administration` verhält.
    Alle anderen `/auth/*`-Pfade (Token-Exchange, Nonce, Client-Registration,
-   Well-Known-Endpunkte und der gesamte `zeta-guard`-Realm) werden über den
-   Ingress `zeta-guard-auth` **direkt** an den Authserver geroutet und erreichen
-   den PEP nie.
+   Well-Known-Endpunkte und der `zeta-guard`-Realm) werden über den Ingress
+   `zeta-guard-auth` **direkt** an den Authserver geroutet. Ausgenommen sind die
+   Client-Management- und E-Mail-Pfade der `zeta`-Ressource; sie laufen auf
+   jeder Stage über den PEP (siehe
+   [Wie der mobile Client-Flow funktioniert](../Anleitungen/Wie_der_mobile_Client-Flow_funktioniert.md#client-management-endpunkte)).
 2. **Separater Admin-Ingress** — für den Admin-Hostnamen werden zwei zusätzliche
    Ingress-Ressourcen erzeugt, die `/auth` direkt an den Authserver routen
    (unter Umgehung des PEP-Proxy-Blocks). Terraform und CI/CD-Runner verwenden
-   ausschließlich diesen Hostnamen.
+   ausschließlich diesen Hostnamen. Nur die `zeta`-Ressource
+   (`/auth/realms/zeta-guard/zeta`, `/auth/realms/master/zeta`) geht auch hier an
+   den PEP, der sie mit `404` beantwortet; mit F5 NIC sperrt ein
+   `location-snippets`-Block sie zusätzlich in jedem Realm. Ihre
+   Client-Management- und E-Mail-Endpunkte übernehmen den Aufrufer aus einem vom
+   PEP gesetzten Header und dürfen den Authserver nicht am PEP vorbei erreichen.
 
 Die Aufteilung funktioniert, weil überlappende Pfad-Prefixe nach dem längsten
 Treffer aufgelöst werden — unabhängig von der Reihenfolge, in der sie deklariert
@@ -1149,6 +1201,24 @@ Ingress Controller ein, müssen Sie dasselbe sicherstellen. Außerdem darf den
 Authserver nichts unter Umgehung des Ingress mit einem gefälschten Header
 erreichen (NetworkPolicies, `proxy-trusted-addresses`).
 
+### HTTP-Access-Log
+
+Das HTTP-Access-Log des Authservers (eine Zeile pro Request) ist ab Chart 2.0.8
+standardmäßig aus (A_25744, A_27260). Das Keycloak-Standardmuster `common`
+schreibt Remote-Adresse und die Anfragezeile mit Query-String
+(`client_id`, `login_hint`, `state`) auf die Standardausgabe, die der Betreiber
+mit `kubectl logs` liest. Schalten Sie das Log im Produktivbetrieb nicht ein; es
+ist für Entwicklungs- und Testumgebungen ohne echte Nutzerdaten gedacht.
+
+| Wert                           | Beschreibung                                                                                                                                                                                                         | Standard |
+|--------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------|
+| `authserver.accessLog.enabled` | Setzt `--http-access-log-enabled=true`                                                                                                                                                                               | `false`  |
+| `authserver.accessLog.pattern` | Setzt `--http-access-log-pattern`; leer bedeutet das Keycloak-Muster `common` (`%h %l %u %t "%r" %s %b`). Empfohlen: ein Muster ohne `%h` und `%r`, z. B. `%t %m %U %s %D`; der Pfad kann weiterhin Kennungen tragen | `""`     |
+
+Der Telemetriedaten-Service verwirft die Zeilen des Access-Logs für das
+Observability-Backend des Betreibers auch dann, wenn Sie das Log einschalten;
+sie stehen nur auf der Standardausgabe des Authservers.
+
 ## PEP-Proxy
 
 ### ServiceAccount
@@ -1266,6 +1336,36 @@ ausführlich in
 [Konfiguration der Well-Known-Endpunkte](Konfiguration_der_Well-Known_Endpunkte.md)
 beschrieben.
 
+### Audience des reduzierten E-Mail-Binding-Tokens
+
+Das reduzierte E-Mail-Binding-Token des mobilen Client-Flows wird vor der
+E-Mail-Bindung und ohne OPA-Entscheidung ausgestellt, siehe
+[Wie der mobile Client-Flow funktioniert](../Anleitungen/Wie_der_mobile_Client-Flow_funktioniert.md).
+Seine Audience ist deshalb nicht die des vollwertigen Tokens, sondern
+`pepproxy.wellKnownBase` + `pepproxy.emailBindingResourceSuffix`. Der PEP
+verlangt sie ausschließlich auf den drei `bind-email`-Locations (`bind-email`,
+`bind-email/resend`, `bind-email/verify`). Fachdienst-Locations verlangen
+weiterhin die Audience des vollwertigen Tokens (`requiredAudience`) und weisen
+das reduzierte Token mit `401` ab.
+
+| Value                                 | Beschreibung                                                                                                                                                                      | Standard         |
+|---------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------|
+| `pepproxy.emailBindingResourceSuffix` | Pfad-Suffix, der an `pepproxy.wellKnownBase` angehängt die Audience des reduzierten Tokens ergibt. Beginnt mit genau einem `/`, `/` allein und ein Beginn mit `//` sind ungültig. | `/email-binding` |
+
+> **Achtung:** Den Wert dieser Audience stellt der Authserver aus. Sie muss
+> mit dem Wert übereinstimmen, den der PEP verlangt, also in beiden Teilen:
+>
+> | PEP (Helm-Chart)                            | Authserver (Terraform)                                                                    |
+> |---------------------------------------------|-------------------------------------------------------------------------------------------|
+> | `pepproxy.wellKnownBase`                    | `audience`; ist sie leer, `keycloak_url` ohne den Pfad `/auth`                            |
+> | `pepproxy.emailBindingResourceSuffix`       | `email_binding_resource_suffix` (Standard `/email-binding`)                               |
+>
+> Chart und Terraform sind nicht miteinander verknüpft. Weicht einer der beiden
+> Teile ab, lehnt der PEP das reduzierte Token auf den `bind-email`-Locations ab.
+> Wer die nginx-Konfiguration selbst bereitstellt (`generateConfigMap: false`),
+> muss auf den drei Locations `pep_require_aud <wellKnownBase><Suffix>;` selbst
+> setzen.
+
 ### PoPP-Token-Validierung
 
 Steuert die Validierung des PoPP-Tokens am PEP (A_26477). Ist
@@ -1291,23 +1391,23 @@ Das Chart kann die nginx-ConfigMap des PEP-Proxy aus Values generieren
 wie eingehende Requests an den Resource Server (Fachdienst) weitergeleitet
 werden.
 
-| Value                                             | Beschreibung                                                                                                                                                                                                                                                                                                                                                   | Standard         |
-|---------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------|
-| `pepproxy.nginxConf.generateConfigMap`            | Wenn `true`, generiert das Chart die nginx-ConfigMap aus den untenstehenden Values. Bei `false` muss eine ConfigMap mit dem Namen `configMapName` extern bereitgestellt werden; alle weiteren `nginxConf.*`-Values werden dann ignoriert.                                                                                                                      | `false`          |
-| `pepproxy.nginxConf.configMapName`                | Name der ConfigMap, die in den PEP-Pod gemountet wird — unabhängig davon, ob das Chart sie generiert oder sie extern existiert.                                                                                                                                                                                                                                | `pep-nginx-conf` |
-| `pepproxy.nginxConf.pepIssuer`                    | Öffentlicher OIDC-Issuer des Authorization Servers. Immer der `iss`, den der PEP in Access-Tokens erwartet (`pep_pdp_issuer`). Solange `pepInternalUrl` nicht gesetzt ist, dient er zusätzlich als Basis-URL für OIDC-Discovery und JWKS-Abruf.                                                                                                                | `""`             |
-| `pepproxy.nginxConf.pepInternalUrl`               | Clusterinterne Adresse des Authservers, ausschließlich für OIDC-Discovery und JWKS-Abruf (`pep_pdp_url`). Standardmäßig leer: Beide Abrufe laufen über den öffentlichen `pepIssuer` und damit durch die vorgelagerte Infrastruktur. Empfohlen ist `http://authserver/auth/realms/zeta-guard` (PEP-Image ab 2.0.0). Muss die Pfadstruktur des Issuers spiegeln. | `""`             |
-| `pepproxy.nginxConf.requiredAudience`             | Audience, die ein gültiges Access-Token enthalten muss (`pep_require_aud`).                                                                                                                                                                                                                                                                                    | `""`             |
-| `pepproxy.nginxConf.requiredScopes`               | Liste der geforderten Scopes (`pep_require_scope`).                                                                                                                                                                                                                                                                                                            | `[]`             |
-| `pepproxy.nginxConf.proxyLocations`               | Strukturierte Definition der Fachdienst-Pfade (siehe unten). Kann nicht zusammen mit `locations` verwendet werden.                                                                                                                                                                                                                                             | `[]`             |
-| `pepproxy.nginxConf.locations`                    | **Deprecated und zur Entfernung vorgesehen.** Roher nginx-Location-Block als Go-Template-String. Schließt sich mit `proxyLocations` aus (siehe Hinweis unten).                                                                                                                                                                                                 | `""`             |
-| `pepproxy.nginxConf.fachdienstUrl`                | **Deprecated.** Optionale Hilfsvariable, die im `locations`-Template referenziert werden kann.                                                                                                                                                                                                                                                                 | `""`             |
-| `pepproxy.nginxConf.httpClientAcceptInvalidCerts` | Akzeptiert ungültige TLS-Zertifikate bei internen HTTP-Verbindungen des PEP (JWKS, OIDC Discovery). **Nur für Testumgebungen.**                                                                                                                                                                                                                                | `false`          |
-| `pepproxy.nginxConf.aslTestmode`                  | Aktiviert den ASL-Testmodus (deaktiviert Verschlüsselung). **Niemals in Produktion setzen.**                                                                                                                                                                                                                                                                   | `false`          |
-| `pepproxy.nginxConf.noTravel`                     | Aktiviert (`true`) oder deaktiviert (`false`) die No-Travel-Prüfung (IP-Bindung).                                                                                                                                                                                                                                                                              | `true`           |
-| `pepproxy.nginxConf.httpClientTimeoutInSeconds`   | Zeitlimit in Sekunden für jede ausgehende HTTP-Anfrage des PEP: JWKS, OCSP, Revocation und bei ASL die innere Anfrage an den Resource Server. Braucht ein Fachdienst hinter ASL länger für seine Antwort, muss der Wert entsprechend höher liegen.                                                                                                             | `10`             |
-| `pepproxy.nginxConf.httpClientConnectTimeoutInSeconds` | Zeitlimit in Sekunden für den Verbindungsaufbau dieser Anfragen.                                                                                                                                                                                                                                                                                               | `2`              |
-| `pepproxy.nginxConf.clientMaxBodySize`            | Größter angenommener Request-Body als nginx-Größenangabe (`0` schaltet die Prüfung ab). Gilt als `client_max_body_size` für alle PEP-Locations und als `nginx.org/client-max-body-size` an den PEP-Ingresses, sofern `ingressMinionAnnotations` die Annotation nicht selbst setzt. `/ASL` folgt dem Wert ab PEP-Image 2.0.2; bis 2.0.1 begrenzt das Image `/ASL` auf `1m`. | `50m`            |
+| Value                                                  | Beschreibung                                                                                                                                                                                                                                                                                                                                                               | Standard         |
+|--------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------|
+| `pepproxy.nginxConf.generateConfigMap`                 | Wenn `true`, generiert das Chart die nginx-ConfigMap aus den untenstehenden Values. Bei `false` muss eine ConfigMap mit dem Namen `configMapName` extern bereitgestellt werden; alle weiteren `nginxConf.*`-Values werden dann ignoriert.                                                                                                                                  | `false`          |
+| `pepproxy.nginxConf.configMapName`                     | Name der ConfigMap, die in den PEP-Pod gemountet wird — unabhängig davon, ob das Chart sie generiert oder sie extern existiert.                                                                                                                                                                                                                                            | `pep-nginx-conf` |
+| `pepproxy.nginxConf.pepIssuer`                         | Öffentlicher OIDC-Issuer des Authorization Servers. Immer der `iss`, den der PEP in Access-Tokens erwartet (`pep_pdp_issuer`). Solange `pepInternalUrl` nicht gesetzt ist, dient er zusätzlich als Basis-URL für OIDC-Discovery und JWKS-Abruf.                                                                                                                            | `""`             |
+| `pepproxy.nginxConf.pepInternalUrl`                    | Clusterinterne Adresse des Authservers, ausschließlich für OIDC-Discovery und JWKS-Abruf (`pep_pdp_url`). Standardmäßig leer: Beide Abrufe laufen über den öffentlichen `pepIssuer` und damit durch die vorgelagerte Infrastruktur. Empfohlen ist `http://authserver/auth/realms/zeta-guard` (PEP-Image ab 2.0.0). Muss die Pfadstruktur des Issuers spiegeln.             | `""`             |
+| `pepproxy.nginxConf.requiredAudience`                  | Audience, die ein gültiges Access-Token enthalten muss (`pep_require_aud`).                                                                                                                                                                                                                                                                                                | `""`             |
+| `pepproxy.nginxConf.requiredScopes`                    | Liste der geforderten Scopes (`pep_require_scope`).                                                                                                                                                                                                                                                                                                                        | `[]`             |
+| `pepproxy.nginxConf.proxyLocations`                    | Strukturierte Definition der Fachdienst-Pfade (siehe unten). Kann nicht zusammen mit `locations` verwendet werden.                                                                                                                                                                                                                                                         | `[]`             |
+| `pepproxy.nginxConf.locations`                         | **Deprecated und zur Entfernung vorgesehen.** Roher nginx-Location-Block als Go-Template-String. Schließt sich mit `proxyLocations` aus (siehe Hinweis unten).                                                                                                                                                                                                             | `""`             |
+| `pepproxy.nginxConf.fachdienstUrl`                     | **Deprecated.** Optionale Hilfsvariable, die im `locations`-Template referenziert werden kann.                                                                                                                                                                                                                                                                             | `""`             |
+| `pepproxy.nginxConf.httpClientAcceptInvalidCerts`      | Akzeptiert ungültige TLS-Zertifikate bei internen HTTP-Verbindungen des PEP (JWKS, OIDC Discovery). **Nur für Testumgebungen.**                                                                                                                                                                                                                                            | `false`          |
+| `pepproxy.nginxConf.aslTestmode`                       | Aktiviert den ASL-Testmodus (deaktiviert Verschlüsselung). **Niemals in Produktion setzen.**                                                                                                                                                                                                                                                                               | `false`          |
+| `pepproxy.nginxConf.noTravel`                          | Aktiviert (`true`) oder deaktiviert (`false`) die No-Travel-Prüfung (IP-Bindung).                                                                                                                                                                                                                                                                                          | `true`           |
+| `pepproxy.nginxConf.httpClientTimeoutInSeconds`        | Zeitlimit in Sekunden für jede ausgehende HTTP-Anfrage des PEP: JWKS, OCSP, Revocation und bei ASL die innere Anfrage an den Resource Server. Braucht ein Fachdienst hinter ASL länger für seine Antwort, muss der Wert entsprechend höher liegen.                                                                                                                         | `10`             |
+| `pepproxy.nginxConf.httpClientConnectTimeoutInSeconds` | Zeitlimit in Sekunden für den Verbindungsaufbau dieser Anfragen.                                                                                                                                                                                                                                                                                                           | `2`              |
+| `pepproxy.nginxConf.clientMaxBodySize`                 | Größter angenommener Request-Body als nginx-Größenangabe (`0` schaltet die Prüfung ab). Gilt als `client_max_body_size` für alle PEP-Locations und als `nginx.org/client-max-body-size` an den PEP-Ingresses, sofern `ingressMinionAnnotations` die Annotation nicht selbst setzt. `/ASL` folgt dem Wert ab PEP-Image 2.0.2; bis 2.0.1 begrenzt das Image `/ASL` auf `1m`. | `50m`            |
 
 > **Hinweis zu `noTravel`:** Das Chart schaltet die Prüfung standardmäßig ein;
 > eine Session ist damit an die IP-Adresse gebunden, mit der das Token
@@ -1324,16 +1424,26 @@ werden.
 
 Diese Values liegen direkt unter `pepproxy` (nicht unter `nginxConf`) und
 wirken nur bei `pepproxy.asl_enabled: true`. Die Pfade zu Signer-Identität und
-roots.json setzt das Chart selbst; die folgenden drei Values schreibt es nur in
-die nginx.conf, wenn sie gesetzt sind — andernfalls gelten die Standardwerte des
-PEP-Moduls. Leere Strings sind nicht erlaubt (Schema: `minLength: 1`).
+roots.json setzt das Chart selbst; die Values `aslRootCA`, `aslOcsp` und
+`aslOcspTtl` schreibt es nur in die nginx.conf, wenn sie gesetzt sind —
+andernfalls gelten die Standardwerte des PEP-Moduls. Leere Strings sind nicht
+erlaubt (Schema: `minLength: 1`).
 
-| Value                  | Beschreibung                                                                                                                                                 | Standard                         |
-|------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|
-| `pepproxy.asl_enabled` | Aktiviert ASL im PEP: mountet die Signer-Identität und schreibt die `pep_asl_*`-Direktiven in die nginx.conf. Steuert außerdem `zeta_asl_use` im Well-Known. | `false`                          |
-| `pepproxy.aslRootCA`   | CN einer anderen Root-CA aus roots.json anstelle von GEM.RCA7 (`pep_asl_root_ca`). Nur für Testumgebungen, z. B. `GEM.RCA7 TEST-ONLY`.                       | nicht gesetzt (GEM.RCA7)         |
-| `pepproxy.aslOcsp`     | OCSP Stapling für das ASL-Signer-Zertifikat (`pep_asl_ocsp`): `cert`, `off` oder eine Responder-URL als Override.                                            | nicht gesetzt (wirkt wie `cert`) |
-| `pepproxy.aslOcspTtl`  | Maximale Cache-Gültigkeit einer OCSP-Antwort (`pep_asl_ocsp_ttl`), z. B. `5m` oder `24h`. Standardeinheit ohne Suffix: Minuten.                              | nicht gesetzt (wirkt wie `24h`)  |
+| Value                        | Beschreibung                                                                                                                                                 | Standard                         |
+|------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|
+| `pepproxy.asl_enabled`       | Aktiviert ASL im PEP: mountet die Signer-Identität und schreibt die `pep_asl_*`-Direktiven in die nginx.conf. Steuert außerdem `zeta_asl_use` im Well-Known. | `false`                          |
+| `pepproxy.aslRootCA`         | CN einer anderen Root-CA aus roots.json anstelle von GEM.RCA7 (`pep_asl_root_ca`). Nur für Testumgebungen, z. B. `GEM.RCA7 TEST-ONLY`.                       | nicht gesetzt (GEM.RCA7)         |
+| `pepproxy.aslOcsp`           | OCSP Stapling für das ASL-Signer-Zertifikat (`pep_asl_ocsp`): `cert`, `off` oder eine Responder-URL als Override.                                            | nicht gesetzt (wirkt wie `cert`) |
+| `pepproxy.aslOcspTtl`        | Maximale Cache-Gültigkeit einer OCSP-Antwort (`pep_asl_ocsp_ttl`), z. B. `5m` oder `24h`. Standardeinheit ohne Suffix: Minuten.                              | nicht gesetzt (wirkt wie `24h`)  |
+| `pepproxy.aslOcspSignerCert` | Vertraut den Zertifikaten unter dem Key `ocsp-signer-cert` im Secret `asl-identity` als Signer der OCSP-Antwort (`pep_asl_ocsp_signer_cert`).                | `false`                          |
+
+Der PEP sendet eine OCSP-Antwort nur mit, wenn sie vom Aussteller-Zertifikat
+(`issuer-cert`) oder von einem Zertifikat signiert ist, das dieser Aussteller
+für das OCSP-Signing ausgestellt hat. Signiert der Responder mit einem anderen
+Zertifikat, legen Sie dieses im PEM-Format unter dem Key `ocsp-signer-cert` im
+Secret `asl-identity` ab (mehrere Zertifikate hintereinander sind möglich) und
+setzen `pepproxy.aslOcspSignerCert: true`. Fehlt der Key bei gesetztem Value,
+startet der PEP-Pod nicht.
 
 Zur Bedeutung der erzeugten Direktiven und zur Alle-oder-keine-Regel der
 Datei-Direktiven siehe
@@ -2254,8 +2364,8 @@ Vorlage mit allen Variablen liegt unter
 | `pdp_scopes`                              | `[]`                      | Zusätzliche PDP-Scopes, als optionale Realm-Scopes angelegt. Ein neuer Scope erreicht Clients, die sich danach registrieren; bereits per DCR registrierte Clients erhalten ihn nur mit `sync_existing_client_scopes`. Ein entfernter Scope wird gelöscht und verschwindet aus allen Clients. Die Scopes tragen **keinen** Claim-Mapper und können den Audience-Scope daher nicht ersetzen. |
 | `sync_existing_client_scopes`             | `false`                   | Trägt neue optionale Realm-Scopes (`pdp_scopes`, Notification-Scopes) auch bei Clients nach, die bereits per DCR registriert sind. Läuft bei jeder Änderung der Scope-Liste und liest dabei jeden Client des Realms (siehe Hinweis unter der Tabelle).                                                                                                                                     |
 | `sync_existing_client_scopes_max_clients` | `10000`                   | Obergrenze für `sync_existing_client_scopes`: Hat der Realm mehr Clients, bricht der Apply mit `exit status 3` ab, bevor ein Client gelesen wird.                                                                                                                                                                                                                                          |
-| `smc_b_client_secret`                     | `"**********"`            | Client-Secret des SMC-B-Identity-Providers. `ephemeral` und über ein write-only-Argument gesetzt — landet nicht im Terraform-State.                                                                                                                                                                                                                                                        |
-| `smc_b_client_secret_version`             | `1`                       | Hochzählen, wenn `smc_b_client_secret` geändert wird. Ein write-only-Argument ist für Terraform nach dem Apply unsichtbar, ein geändertes Secret allein erzeugt also kein Diff.                                                                                                                                                                                                            |
+| `smc_b_client_secret`                     | `"**********"`            | Client-Secret des SMC-B-Identity-Providers. `ephemeral` und über ein Write-only-Argument gesetzt — landet nicht im Terraform-State.                                                                                                                                                                                                                                                        |
+| `smc_b_client_secret_version`             | `1`                       | Hochzählen, wenn `smc_b_client_secret` geändert wird. Ein Write-only-Argument ist für Terraform nach dem Apply unsichtbar, ein geändertes Secret allein erzeugt also kein Diff.                                                                                                                                                                                                            |
 | `enable_sekidp`                           | `false`                   | Registriert den IDP `zeta-sekidp-oidc`, die mobilen Browser-/First-Login-Flows, die Entity-Statement-Schlüssel und die E-Mail-Binding-Scopes. Läuft in beiden Betriebsmodi (siehe Hinweis unter der Tabelle).                                                                                                                                                                              |
 | `sekidp_client_id`                        | `""`                      | `client_id` des IDP `zeta-sekidp-oidc`, also der öffentliche Issuer des Realms (z. B. `https://<host>/auth/realms/zeta-guard`). Der SekIDP lädt darüber das Entity Statement des Guards. Leer = `<keycloak_url>/realms/zeta-guard`; **setzen, wenn `keycloak_url` auf den Admin-Hostnamen zeigt**, den der SekIDP nicht erreicht.                                                          |
 | `smtp_host`                               | `""`                      | SMTP-Server für den Realm (OTP-Versand der E-Mail-Bindung im mobilen Client-Flow). Leer lässt den `smtp_server`-Block des Realms komplett weg.                                                                                                                                                                                                                                             |
@@ -2263,8 +2373,9 @@ Vorlage mit allen Variablen liegt unter
 | `smtp_from`                               | `""`                      | Absenderadresse der Realm-Mails — von Keycloak verlangt, sobald `smtp_host` gesetzt ist                                                                                                                                                                                                                                                                                                    |
 | `smtp_starttls`                           | `false`                   | Bestimmt ob StartTLS verwendet werden soll. Beachte, ein ggf. notwendiges CA Zertifikat kann über den Helm Value `authserver.additionalTrustedCAs` bereit gestellt werden.                                                                                                                                                                                                                 |
 | `smtp_ssl`                                | `false`                   | Bestimmt ob TLS verwendet werden soll. Beachte, ein ggf. notwendiges CA Zertifikat kann über den Helm Value `authserver.additionalTrustedCAs` bereit gestellt werden.                                                                                                                                                                                                                      |
-| `smtp_auth_username`                      | `""`                      | Nutzername am SMTP Severver, sofern Anmeldung notwendig ist.                                                                                                                                                                                                                                                                                                                               |
-| `smtp_auth_password`                      | `""`                      | Passwort am SMTP Severver, sofern Anmeldung notwendig ist.                                                                                                                                                                                                                                                                                                                                 |
+| `smtp_auth_username`                      | `""`                      | Nutzername am SMTP-Server, sofern Anmeldung notwendig ist.                                                                                                                                                                                                                                                                                                                                 |
+| `smtp_auth_password`                      | `""`                      | Passwort am SMTP-Server, erforderlich sobald `smtp_auth_username` gesetzt ist. `ephemeral` und über ein Write-only-Argument gesetzt — landet nicht im Terraform-State. Ausschließlich über `TF_VAR_smtp_auth_password` setzen — nicht in einer tfvars-Datei.                                                                                                                               |
+| `smtp_auth_password_version`              | `1`                       | Hochzählen, wenn `smtp_auth_password` geändert wird. Ein Write-only-Argument ist für Terraform nach dem Apply unsichtbar, ein geändertes Passwort allein erzeugt also kein Diff.                                                                                                                                                                                                           |
 | `notification_history_enabled`            | `false`                   | Legt den Keycloak-Scope `notification.history.read` an (A_29974). Manuell synchron zu `notificationService.historyEnabled` halten — nicht automatisch gekoppelt.                                                                                                                                                                                                                           |
 | `notification_service_resource_suffix`    | `"/notification-service"` | Resource-Suffix des Notification Service für den Audience-Mapper der Notification-Scopes. Manuell synchron zu `notificationService.wellKnownResourceSuffix` halten.                                                                                                                                                                                                                        |
 | `hsm_token_signing_enabled`               | `false`                   | Registriert einen HSM-gestützten ES256-KeyProvider im Realm `zeta-guard`                                                                                                                                                                                                                                                                                                                   |
