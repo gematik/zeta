@@ -122,8 +122,9 @@ alt Policy Decision allow
         opt Identität BEKANNT, gespeicherte Adresse verloren — Wiederherstellung
             note over Client, AuthS
               Statt den Code der verlorenen Adresse zu bestätigen, stellt der Nutzer den Zugang mit
-              einem zuvor eingerichteten Verfahren wieder her (WV1 Wiederherstellungscode,
-              WV2 Wiederherstellungsadresse; Mindest-acr im Authorization Code Flow).
+              einem aktiven Verfahren wieder her (WV1 Wiederherstellungscode, WV2
+              Wiederherstellungsadresse, WV4 Freigabecode der Krankenkasse;
+              Mindest-acr im Authorization Code Flow).
               Zwei verschiedene Verfahren, wenn ein Client in den letzten 30 Tagen genutzt wurde.
             end note
             Client -> HP: GET /zeta/identity/recovery\nauthorization: DPoP <E-Mail-Binding-Token>  dpop: <dpop_proof>

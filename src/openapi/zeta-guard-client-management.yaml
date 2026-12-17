@@ -1,8 +1,20 @@
 openapi: 3.1.0
 info:
   title: ZETA Guard — Client Registration and Management API
-  version: 2.0.0-draft
+  version: 2.1.0-draft
   description: |
+    2.1.0-draft (additive; the Client Management API is not yet implemented): release of a
+    recovery by the health insurer (WV4, gemSpec_ZETA 2.0.0_CC2 r1808993 A_30745) is part of
+    ZETA Stufe 2. New: `POST /zeta/identity/recovery-grant` and
+    `DELETE /zeta/identity/recovery-grant/{grant_id}` with the security scheme
+    `insurerToken`; schemas `RecoveryGrantRequest`, `RecoveryGrant`, `GrantCode`,
+    `RecoveryProofMethod`. `RecoveryProofMethod` (`recovery_code`, `recovery_email`,
+    `insurer_grant`) replaces `RecoveryMethod` in `RecoveryOptions.active_methods`,
+    `RecoveryStatus.used_methods`, `RecoveryProofRequest.method` and
+    `UserLogEvent.recovery_methods`; `RecoveryMethod` stays the set of methods the user sets
+    up and changes. `ProofCode` also accepts a release code (12 characters Base32). New
+    user log events `recovery_grant_created`, `recovery_grant_revoked`.
+
     2.0.0-draft (breaking; the Client Management API is not yet implemented): recovery
     after loss of the bound email follows gemSpec_ZETA 2.0.0_CC2 5.5.12 and
     Tab_gemSpec_ZETA_CM_Operationen. The delayed re-binding is removed:
@@ -255,8 +267,8 @@ tags:
     description: Listing, renaming and deleting the identity's clients
   - name: recovery
     description: >-
-      Recovery after loss of the bound email, and setup of the recovery methods
-      (recovery code, recovery addresses)
+      Recovery after loss of the bound email, setup of the recovery methods (recovery code,
+      recovery addresses) and release of a recovery by the health insurer
   - name: log
     description: User log
 
@@ -1027,8 +1039,9 @@ paths:
         different registrations of the same identity are independent.
 
         There is no other recovery path, in particular none via the provider or an
-        administration interface. Release by the health insurer (`/zeta/identity/recovery-grant`)
-        follows from ZETA Stufe 3; until then the guard does not expose these routes.
+        administration interface. A release by the health insurer
+        (`POST /zeta/identity/recovery-grant`, method `insurer_grant`) counts as an active
+        method while it is unused, not expired and not revoked.
       x-zeta-step-up: acr
       security:
         - emailBindingToken: [zeta:email-verify]
@@ -1172,7 +1185,11 @@ paths:
       description: |
         Accepts a proof for the open recovery of the calling registration, with the method:
           * `recovery_code` — the recovery code;
-          * `recovery_email` — the OTP sent by `POST /zeta/identity/recovery/send-code`.
+          * `recovery_email` — the OTP sent by `POST /zeta/identity/recovery/send-code`;
+          * `insurer_grant` — the release code that the health insurer received from
+            `POST /zeta/identity/recovery-grant` and handed to the insured person. Accepted
+            only for an existing release of this identity that is unused, not expired and not
+            revoked; the release is used up when the recovery completes.
 
         A wrong proof → `400 invalid_otp`, counted as a failed attempt for recovery proofs;
         the recovery stays open. A correct proof with a further proof required → `200` with
@@ -1580,6 +1597,116 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
 
+  /zeta/identity/recovery-grant:
+    post:
+      operationId: createRecoveryGrant
+      tags: [recovery]
+      summary: Release a recovery for an insured person (health insurer, WV4)
+      description: |
+        Called by the system of a health insurer with an access token from a token exchange
+        with the SMC-B subject token of the insurer (`insurerToken`). The authorization server
+        rejects with `403 access_denied` if the `professionOID` of the SMC-B is not
+        1.2.276.0.76.4.59, if no identity record exists for the KVNR, or if the
+        Telematik-ID of the SMC-B does not belong to the IK number in the identity record
+        according to the list of health insurers in the provisioning image
+        (`insurer-ids.yaml`). If that list cannot be evaluated it answers
+        `503 temporarily_unavailable` (fail closed). It enforces a rate limit per
+        Telematik-ID (`429`).
+
+        On success it generates a release code from a CSPRNG (12 characters Base32, 60 bit),
+        delivers it ONCE in this response and stores only a salted hash. The release can be
+        used once and expires after the configured period (default 7 days). It reports to
+        the security monitoring, writes the audit log and sends N12 to F1, the recovery
+        addresses and, by push, the registrations of the identity.
+
+        The insurer hands the code to the insured person through its own channel (letter,
+        branch, call back), not by email to F1. The person proves it with
+        `POST /zeta/identity/recovery/proof` and method `insurer_grant`.
+      security:
+        - insurerToken: []
+      parameters:
+        - $ref: '#/components/parameters/DPoPProof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoveryGrantRequest' }
+      responses:
+        '201':
+          description: Release created; the release code is delivered only here.
+          headers:
+            Cache-Control:
+              description: "`no-store`"
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecoveryGrant' }
+        '400':
+          description: invalid_request — KVNR missing or malformed
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '401':
+          $ref: '#/components/responses/InvalidToken'
+        '403':
+          description: >-
+            access_denied — not a health insurer, no identity record for the KVNR, or the
+            Telematik-ID does not belong to the IK number of the identity
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '429':
+          description: rate_limit_exceeded — rate limit per Telematik-ID reached
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /zeta/identity/recovery-grant/{grant_id}:
+    delete:
+      operationId: revokeRecoveryGrant
+      tags: [recovery]
+      summary: Revoke a release (health insurer)
+      description: |
+        Only a health insurer with the same Telematik-ID as at creation may revoke a release.
+        Registrations of the identity cannot revoke it; otherwise a thief with a stolen
+        device could revoke every release of the holder. Reports to the security
+        monitoring, writes the audit log and sends N12.
+      security:
+        - insurerToken: []
+      parameters:
+        - $ref: '#/components/parameters/DPoPProof'
+        - name: grant_id
+          in: path
+          required: true
+          description: Identifier from the response of `POST /zeta/identity/recovery-grant`.
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Release revoked.
+        '401':
+          $ref: '#/components/responses/InvalidToken'
+        '403':
+          description: >-
+            access_denied — not a health insurer, the release was created with another
+            Telematik-ID, or it is unknown, already used or expired (one response for all
+            cases)
+          content:
+            application/json:
+              schema: { $ref: '../schemas/zeta-error.yaml' }
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
   /zeta/identity/events:
     get:
       operationId: listUserLogEvents
@@ -1662,6 +1789,19 @@ components:
           * `zeta:email-binding` — register the address at first use;
           * `zeta:email-verify` — re-send and confirm the OTP; recovery
             (`/zeta/identity/recovery*`).
+    insurerToken:
+      type: http
+      scheme: dpop
+      description: |
+        Token of a health insurer: DPoP-bound access token from a token exchange with the
+        SMC-B subject token of the insurer, `resource` = `<issuer>/zeta/`, so its `aud` is
+        exactly the resource identifier of this API. `sub` is the Telematik-ID and
+        `profession_oid` the `professionOID` of the SMC-B. With this resource identifier the
+        authorization server issues only management scopes (A_30724), here
+        `zeta:client-management` to the SMC-B registration in status `active`;
+        Tab_gemSpec_ZETA_CM_Operationen requires no particular scope for these routes. The
+        PEP HTTP Proxy checks token and DPoP proof; the authorization server checks
+        `professionOID` and Telematik-ID.
     managementToken:
       type: http
       scheme: dpop
@@ -1919,9 +2059,49 @@ components:
     RecoveryMethod:
       type: string
       description: >-
-        Recovery method: `recovery_code` (WV1) or `recovery_email` (WV2, recovery address).
-        Further methods follow from ZETA Stufe 3.
+        Recovery method the user sets up and changes: `recovery_code` (WV1) or
+        `recovery_email` (WV2, recovery address). The release by the health insurer is not
+        set up by the user; see `RecoveryProofMethod`.
       enum: [recovery_code, recovery_email]
+    RecoveryProofMethod:
+      type: string
+      description: >-
+        Method of a proof in a recovery: `recovery_code` (WV1), `recovery_email` (WV2) or
+        `insurer_grant` (WV4, release by the health insurer). WV3 (eGK) follows from ZETA
+        Stufe 3.
+      enum: [recovery_code, recovery_email, insurer_grant]
+    GrantCode:
+      type: string
+      description: >-
+        Release code of the health insurer: 12 characters Base32 (RFC 4648 alphabet, 60 bit).
+        The insurer MAY show it in groups; the client sends it without separators.
+      pattern: '^[A-Z2-7]{12}$'
+      example: "K7QX2MZR4HTA"
+    RecoveryGrantRequest:
+      type: object
+      additionalProperties: false
+      required: [kvnr]
+      properties:
+        kvnr:
+          type: string
+          description: Unchangeable part of the KVNR of the insured person.
+          pattern: '^[A-Z][0-9]{9}$'
+          example: "X110411675"
+    RecoveryGrant:
+      type: object
+      description: Release created by the health insurer.
+      additionalProperties: false
+      required: [grant_id, grant_code, expires_at]
+      properties:
+        grant_id:
+          type: string
+          format: uuid
+          description: Identifier for the revocation by the same insurer.
+        grant_code:
+          $ref: '#/components/schemas/GrantCode'
+        expires_at:
+          type: integer
+          description: End of validity (Unix time, seconds).
 
     RecoveryEmailNumber:
       type: integer
@@ -1938,8 +2118,8 @@ components:
         active_methods:
           type: array
           uniqueItems: true
-          maxItems: 2
-          items: { $ref: '#/components/schemas/RecoveryMethod' }
+          maxItems: 3
+          items: { $ref: '#/components/schemas/RecoveryProofMethod' }
         recovery_email_count:
           type: integer
           minimum: 0
@@ -1969,7 +2149,7 @@ components:
           uniqueItems: true
           maxItems: 2
           description: Methods already proven in this recovery.
-          items: { $ref: '#/components/schemas/RecoveryMethod' }
+          items: { $ref: '#/components/schemas/RecoveryProofMethod' }
         expires_at:
           type: integer
           description: End of the recovery period (Unix time, seconds); present for `open`.
@@ -1994,15 +2174,21 @@ components:
       type: object
       description: >-
         Proof for an open recovery. For `recovery_code` the code is the recovery code, for
-        `recovery_email` the OTP sent by `POST /zeta/identity/recovery/send-code`.
+        `recovery_email` the OTP sent by `POST /zeta/identity/recovery/send-code`, for
+        `insurer_grant` the release code of the health insurer.
       additionalProperties: false
       required: [method, code]
       properties:
         method:
-          $ref: '#/components/schemas/RecoveryMethod'
+          $ref: '#/components/schemas/RecoveryProofMethod'
         code:
           $ref: '#/components/schemas/ProofCode'
       allOf:
+        - if:
+            properties: { method: { const: insurer_grant } }
+          then:
+            properties:
+              code: { $ref: '#/components/schemas/GrantCode' }
         - if:
             properties: { method: { const: recovery_code } }
           then:
@@ -2016,8 +2202,10 @@ components:
 
     ProofCode:
       type: string
-      description: A recovery code (16 characters Base32) or an OTP (8–10 digits).
-      pattern: '^([A-Z2-7]{16}|[0-9]{8,10})$'
+      description: >-
+        A recovery code (16 characters Base32), a release code of the health insurer
+        (12 characters Base32) or an OTP (8–10 digits).
+      pattern: '^([A-Z2-7]{16}|[A-Z2-7]{12}|[0-9]{8,10})$'
 
     ProofSelection:
       type: object
@@ -2284,6 +2472,8 @@ components:
               * `recovery_code_issued`, `recovery_code_replaced`, `recovery_code_removed`,
                 `recovery_code_used`
               * `recovery_email_added`, `recovery_email_removed`
+              * `recovery_grant_created`, `recovery_grant_revoked` — release by the health
+                insurer
           x-extensible-enum:
             - client_added
             - client_added_crossguard
@@ -2302,6 +2492,8 @@ components:
             - recovery_code_used
             - recovery_email_added
             - recovery_email_removed
+            - recovery_grant_created
+            - recovery_grant_revoked
         client_id:
           type: string
           maxLength: 128
@@ -2330,4 +2522,4 @@ components:
           uniqueItems: true
           maxItems: 2
           description: Methods used; for `recovery_started` and `recovery_completed`.
-          items: { $ref: '#/components/schemas/RecoveryMethod' }
+          items: { $ref: '#/components/schemas/RecoveryProofMethod' }
