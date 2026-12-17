@@ -40,7 +40,6 @@ alt Client-Authentifizierung erfolgreich
     AuthS --> Client: 200 OK oder 400
   else Eigenes Refresh Token erkannt
     AuthS -> AuthS: Widerrufe übergebenes Refresh Token und ALLE der Session\nzugeordneten (auch rotierten) Refresh Token, terminiere Session,\nlöse Widerruf der Access Token aus
-    AuthS -> AuthS: Protokollierung\n(Zeitpunkt, Session-Id, client_id)
     note right of AuthS
       Antwort 200 OK.
       Folge-Refresh-Requests werden mit
