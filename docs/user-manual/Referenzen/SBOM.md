@@ -30,7 +30,9 @@ jq -r '.components[] | select(.type=="container") | .purl' \
   `version` = Chart-Version).
 - `components[]` mit `type: container`: ein Eintrag je Container-Image mit
   `name`, `version` (Tag; bei einem Pin ohne Tag der Digest), `purl` und
-  `hashes` (SHA-256 des Manifests, auf das die Referenz zeigt).
+  `hashes` (SHA-256 des Manifests, auf das die Referenz zeigt). Images, die
+  nur ein Helm-Test-Hook nutzt, tragen zusätzlich `scope: excluded` (siehe
+  `zeta:helm-hook`); alle übrigen Images haben kein `scope`-Feld.
 - `components[]` mit `type: application`: ein Eintrag je Chart-Abhängigkeit
   (Sub-Chart) mit `name`, `version`, `group` (Chart-Repository) und
   `description` aus dem Sub-Chart sowie `externalReferences` mit der
@@ -63,6 +65,18 @@ mit dem Präfix `zeta:`.
 - Bedeutung: Die Komponente kann über Values abgeschaltet werden. Sie ist
   dennoch Teil der Lieferung; Betreiber dürfen eine Alternative einsetzen,
   nicht die Funktion weglassen.
+
+### `zeta:helm-hook`
+
+- An: Image
+- Typ: `test`
+- Anzahl: 0 oder 1
+- Bedeutung: Das Image wird ausschließlich von einem Helm-Test-Hook
+  (`helm.sh/hook: test`) genutzt, zum Beispiel `alpine` im Job
+  `keycloak-db-ping-test` des CloudNativePG-Charts `cluster`. Es läuft nur
+  bei einem manuell gestarteten `helm test`, nicht bei Installation oder
+  Upgrade, und wird für den Betrieb nicht benötigt. Das Image bleibt in der
+  SBOM aufgeführt und trägt zusätzlich das CycloneDX-Feld `scope: excluded`.
 
 ### `zeta:k8s-workload`
 

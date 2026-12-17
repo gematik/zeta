@@ -210,6 +210,12 @@ erzeugt, regelmäßig erneuert und in den Secrets `ti-siem-token` und
 `ti-sim-token` gespeichert. Das Telemetry-Gateway liest diese Secrets aus, um
 die Bearer-Tokens zu erhalten.
 
+Das Chart legt beide Secrets ohne Inhalt an und rendert `data.token` nicht
+selbst. Nach jeder Installation und jedem Upgrade schreibt der Job
+`token-renewer-initial-<Revision>` einen Platzhalter und holt das erste Token;
+danach übernehmen die CronJobs. Bei einer Erstinstallation startet das
+Telemetry-Gateway neu, bis der Platzhalter im Secret steht.
+
 Wie Sie Workload-Identity-Federation zwischen Ihrem Cluster und der
 gematik einrichten,
 wird [hier](https://wiki.gematik.de/spaces/TI2AUSTAUSCH/pages/729779095/ZETA+Onboarding)

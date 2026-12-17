@@ -33,6 +33,7 @@ Die Terraform-Konfiguration unter `terraform/authserver/` verwaltet
 - Client-Scopes, Protocol-Mapper und die Liste der optionalen Realm-Scopes
 - den SMC-B-Identity-Provider, Client-Policy-Profile und -Policies
 - den ES256-Signaturschlüssel-Provider und die Event-Listener-Liste des Realms
+- die Required Actions des Realms, die sämtlich deaktiviert sind
 
 Sie verwaltet **nicht** und kann nicht löschen:
 
@@ -258,7 +259,9 @@ im Helm-Chart-Repository. Der Ablauf in Kurzform:
    Danach folgen Scopes, Mapper, der Identity-Provider, die optionale
    Scope-Liste und der ES256-Schlüssel-Provider. Die `terraform_data`-Ressourcen
    (`remove_rsa_keys`, `vau_db_enc`, `hsm_token_signing`, …) sind lokale Trigger
-   ohne Gegenstück in Keycloak und werden **nicht** importiert.
+   ohne Gegenstück in Keycloak und werden **nicht** importiert. Ebenso wenig
+   die Required Actions (`keycloak_required_action.disabled[...]`): Der Apply
+   aktualisiert die eingebauten Actions an Ort und Stelle.
 
 5. **Plan prüfen, bevor Sie anwenden.**
 
@@ -280,8 +283,9 @@ im Helm-Chart-Repository. Der Ablauf in Kurzform:
      JWKS verlieren ihre Gültigkeit.
 
    Erwartet und unkritisch sind: erneut laufende `terraform_data`-Ressourcen, das
-   Neuanlegen von Client-Policy-Profil und -Policy aus Schritt 2 sowie eine
-   Aktualisierung von `keycloak_realm_events`. Alles andere sollte leer sein.
+   Neuanlegen von Client-Policy-Profil und -Policy aus Schritt 2 und der
+   Required Actions sowie eine Aktualisierung von `keycloak_realm_events`. Alles
+   andere sollte leer sein.
 
 Ist der Plan sauber, wenden Sie ihn an und prüfen Sie mit einem
 authentifizierten Request über den PEP, dass Tokens weiterhin validiert werden:
@@ -376,6 +380,31 @@ Die vollständige Liste der Breaking Changes steht in den
 [Release Notes der Komponenten](../ReleaseNotes/ZetaGuard/ReleaseNotes.md).
 Für den Betrieb wichtig:
 
+- **Kein Update im Bestand auf 2.0.8:** Der Authserver 2.0.5 (Keycloak 26.8)
+  kann die Keycloak-Datenbank einer früheren Version nicht migrieren.
+  Installieren Sie 2.0.8 mit einer leeren Keycloak-Datenbank und einer leeren
+  Datenbank des Notification Service. Registrierte Clients, Nutzer und Sessions
+  gehen dabei verloren; Clients registrieren sich danach neu. Vorgehen:
+  1. Sichern Sie beide Datenbanken (CNPG-Backup oder `pg_dump`) und den
+     [Terraform-State](#der-terraform-state-muss-das-update-überleben).
+  2. Stoppen Sie Authserver und Notification Service.
+  3. Leeren Sie beide Datenbanken. Für die Keycloak-Datenbank mit PostgreSQL:
+     ```sql
+     DROP SCHEMA public CASCADE;
+     CREATE SCHEMA public AUTHORIZATION "zeta-guard";
+     ```
+     Für die Datenbank des Notification Service (Datenbank `notification`):
+     ```sql
+     DROP SCHEMA public CASCADE;
+     CREATE SCHEMA public AUTHORIZATION "notification";
+     ```
+  4. Löschen Sie den Terraform-State (im Kubernetes-Modus das Secret
+     `tfstate-default-state`); er beschreibt den gelöschten Realm.
+  5. Spielen Sie das Chart ein und wenden Sie die Realm-Konfiguration an, siehe
+     [Der unterstützte Update-Weg](#der-unterstützte-update-weg).
+
+  Ein Rollback auf die frühere Version ist nur mit den Sicherungen aus Schritt 1
+  möglich.
 - **Terraform-Provider `keycloak/keycloak` ab 5.9.0.** Die generierte
   `main.tf` verlangt diese Version. Eine vorhandene `.terraform.lock.hcl` hält
   eine ältere Version fest; der Lauf scheitert dann mit
@@ -519,6 +548,42 @@ Für den Betrieb wichtig:
   [Update-Weg](#der-unterstützte-update-weg) direkt nach dem `helm upgrade` an.
   Siehe
   [Client-Management-Endpunkte](Wie_der_mobile_Client-Flow_funktioniert.md#client-management-endpunkte).
+- **Eigene Audience für das reduzierte E-Mail-Binding-Token (ab 2.0.8):** Der
+  Authserver stellt das Token nicht mehr für die Audience des vollwertigen
+  Tokens aus, sondern für `<audience>` + `/email-binding`; der PEP verlangt
+  diese Audience auf den drei `bind-email`-Locations, Fachdienste lehnen das
+  Token ab. Wenden Sie die PDP-Konfiguration deshalb **direkt nach dem
+  `helm upgrade`** an. Bis dahin lehnt der PEP die reduzierten Tokens ab, und
+  eine Registrierung scheitert an der E-Mail-Bindung (das Token lebt 300
+  Sekunden, ein neuer Anmeldeversuch genügt danach). Weichen Sie vom Standard
+  ab, müssen `pepproxy.wellKnownBase` und die Terraform-Variable `audience` sowie
+  `pepproxy.emailBindingResourceSuffix` und `email_binding_resource_suffix`
+  übereinstimmen, siehe
+  [Audience des reduzierten E-Mail-Binding-Tokens](../Referenzen/Referenz_des_Helm_Charts.md#audience-des-reduzierten-e-mail-binding-tokens).
+  Eigene nginx-Konfigurationen müssen `pep_require_aud` auf den drei Locations
+  selbst setzen.
+- **Required Actions im Realm `zeta-guard` deaktiviert (ab 2.0.8):** ZETA-Guard
+  nutzt keine der in Keycloak eingebauten Required Actions (z. B.
+  `UPDATE_PASSWORD`, `CONFIGURE_TOTP`, `VERIFY_EMAIL`). Terraform schaltet sie
+  alle ab; ein Client kann sie damit nicht mehr über den Parameter `kc_action`
+  auslösen. Der erste Plan nach dem Update zeigt dafür neue
+  `keycloak_required_action`-Ressourcen; ein Import ist nicht nötig. Von Hand
+  aktivierte Required Actions schaltet jeder Apply wieder ab.
+- **SMTP-Passwort nicht mehr im Terraform-State (ab 2.0.8):** Die Variable
+  `smtp_auth_password` ist `ephemeral` deklariert und wird über ein
+  Write-only-Argument gesetzt. Dafür verlangt die generierte `main.tf` den
+  Terraform-Provider `keycloak/keycloak` **ab 5.11.0**; hält eine vorhandene
+  `.terraform.lock.hcl` eine ältere Version fest, löschen Sie die Datei und
+  führen Sie `terraform init` erneut aus. Setzen Sie das Passwort über
+  `TF_VAR_smtp_auth_password`, nicht in einer tfvars-Datei; es ist bei jedem
+  Terraform-Aufruf erneut nötig. Der erste Apply nach dem Update stellt den
+  Realm an Ort und Stelle um und schreibt dabei das übergebene Passwort mit
+  der Version `1`, dem Standardwert von `smtp_auth_password_version`, nach
+  Keycloak. Ältere Stände des States und deren Sicherungen enthalten das
+  bisherige Passwort weiterhin: Vergeben Sie deshalb ein neues SMTP-Passwort.
+  Übergeben Sie es gleich bei diesem ersten Apply, ist nichts weiter nötig.
+  Ändern Sie das Passwort später, zählen Sie `smtp_auth_password_version` hoch,
+  sonst schreibt Terraform das neue Passwort nicht nach Keycloak.
 - **No-Travel-Prüfung standardmäßig aktiv** (`pepproxy.nginxConf.noTravel:
   true`): Eine Session ist an die IP-Adresse gebunden, mit der das Token
   ausgestellt wurde. Setzen Sie den Wert bewusst, wenn Ihre Clients die Adresse

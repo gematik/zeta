@@ -194,7 +194,9 @@ Wichtige Details:
 - Dateiinhalt muss exakt `oauth2accesstoken:<ACCESS_TOKEN>` sein.
 - OPA nutzt `credentials.bearer.scheme: "Basic"` und
   `token_path: /var/run/secrets/gcp/token`.
-- Secret/SA/RBAC/CronJob werden vom Chart gerendert.
+- Secret/SA/RBAC/CronJob werden vom Chart gerendert, dazu der Job
+  `token-renewer-initial-<Revision>`, der das Secret nach jeder Installation
+  und jedem Upgrade einmal füllt.
 - Die STS-Audience baut das Chart aus den drei Werten unter
   `gematik.workloadIdentityFederation` zusammen
   (`//iam.googleapis.com/projects/<PROJECT_NUM>/locations/global/workloadIdentityPools/<pool>/providers/<provider>`).

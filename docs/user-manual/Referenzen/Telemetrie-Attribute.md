@@ -31,6 +31,10 @@ Policy-Entscheidungen auf – u. a. bei OPA-Decision-Logs.
 | `zeta.client.id` | string     | Client-ID; gesetzt auf dem Span des OPA-Aufrufs im Authorization Server |                |
 | `zeta.client.ip` | string     | Client-IP; gesetzt auf dem Span des OPA-Aufrufs im Authorization Server |                |
 
+Beide Attribute entfernt der Telemetriedaten-Service aus den Spans zum
+Observability-Backend des Betreibers (A_28960); an TI-SIEM und TI-SIM gehen sie
+unverändert.
+
 ## Test-Monitoring-Service
 
 Folgende Attribute werden vom Test-Monitoring-Service gesetzt, um Telemetrie von

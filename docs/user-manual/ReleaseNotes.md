@@ -2,6 +2,58 @@
 
 # Release Notes des Produkthandbuchs
 
+## Release 2.0.8
+
+### added
+
+- [Audience des reduzierten E-Mail-Binding-Tokens](Referenzen/Referenz_des_Helm_Charts.md#audience-des-reduzierten-e-mail-binding-tokens):
+  `pepproxy.emailBindingResourceSuffix` (Standard `/email-binding`) und die
+  Terraform-Variable `email_binding_resource_suffix`.
+- [Shared Secret zwischen PEP und Authserver](Referenzen/Referenz_des_Helm_Charts.md#shared-secret-zwischen-pep-und-authserver):
+  `authserver.pepSharedSecret` und `authserver.pepSharedSecretRef` für
+  Deployments ohne Cluster-Zugriff (`helm template`, GitOps-Werkzeuge).
+- [SBOM der ZETA-Guard-Lieferung](Referenzen/SBOM.md#zetahelm-hook): Images,
+  die nur ein Helm-Test-Hook nutzt, tragen `scope: excluded` und die Property
+  `zeta:helm-hook`.
+- [ASL-Values](Referenzen/Referenz_des_Helm_Charts.md#asl-values):
+  `pepproxy.aslOcspSignerCert` und die PEP-Direktive
+  `pep_asl_ocsp_signer_cert`. Der PEP prüft OCSP-Antworten zu seinem
+  ASL-Signer-Zertifikat, bevor er sie im ASL-Handshake mitsendet.
+
+### changed
+
+- [Besonderheiten beim Update auf 2.0.x](Anleitungen/Wie_Sie_ZETA_Guard_aktualisieren.md#besonderheiten-beim-update-auf-20x):
+  Kein Update im Bestand auf 2.0.8; Keycloak-Datenbank, Datenbank des
+  Notification Service und Terraform-State müssen vor der Installation geleert
+  bzw. gelöscht werden.
+- [Informationsobjekte](Referenzen/Informationsobjekte.md#g-14-security-events-und-angriffserkennung)
+  (G-14, G-16) und
+  [Telemetriedaten-Service](Erklärungen/Wie_der_Telemetrie-Daten_Service_funktioniert.md#prozessoren--signalverarbeitung-in-den-pipelines):
+  Das Security-Event der Angriffserkennung des PEP geht nur als Log und nicht
+  als Span-Event in die Traces. Zum Backend des Dienst-Herstellers verwirft der
+  Telemetriedaten-Service die internen Spans des PEP und Spans mit
+  `attackDetection.capecId` (A_28960, A_28964).
+- [Mobiler Client-Flow](Anleitungen/Wie_der_mobile_Client-Flow_funktioniert.md):
+  Das reduzierte E-Mail-Binding-Token trägt nicht mehr die Audience des
+  vollwertigen Tokens, sondern `<pepproxy.wellKnownBase>/email-binding`; nur die
+  drei `bind-email`-Endpunkte des PEP akzeptieren es, Fachdienste lehnen es mit
+  `401` ab. Hinweise zum Update stehen in
+  [Besonderheiten beim Update auf 2.0.x](Anleitungen/Wie_Sie_ZETA_Guard_aktualisieren.md#besonderheiten-beim-update-auf-20x).
+- [Besonderheiten beim Update auf 2.0.x](Anleitungen/Wie_Sie_ZETA_Guard_aktualisieren.md#besonderheiten-beim-update-auf-20x):
+  Terraform deaktiviert alle Required Actions im Realm `zeta-guard`; `kc_action`
+  löst keine mehr aus.
+- [Besonderheiten beim Update auf 2.0.x](Anleitungen/Wie_Sie_ZETA_Guard_aktualisieren.md#besonderheiten-beim-update-auf-20x):
+  Das SMTP-Passwort des Realms (`smtp_auth_password`) landet nicht mehr im
+  Terraform-State; neue Variable `smtp_auth_password_version`,
+  Terraform-Provider `keycloak/keycloak` ab 5.11.0.
+- [Telemetrie an die gematik](Anleitungen/Wie_Sie_Telemetrie_des_Resource_Servers_an_die_gematik_schicken.md#wie-sie-das-telemetry-gateway-für-den-export-an-die-gematik-einrichten),
+  [OPA-Bundle per Workload Identity Federation](Anleitungen/Wie_Sie_OPA_in_ZETA_Guard_konfigurieren.md#zugriffsvariante-a-direktzugriff-per-workload-identity-federation-wif)
+  und [Informationsobjekte](Referenzen/Informationsobjekte.md#g-19-technische-informationsobjekte-des-zeta-guards)
+  (G-19): Das Chart legt die Secrets `ti-sim-token` und `ti-siem-token` ohne
+  `data` an, wie `opa-gcp-token`. Der Job `token-renewer-initial-<Revision>`
+  füllt die Token-Secrets nach jeder Installation und jedem Upgrade
+  (ANFTI2-1069).
+
 ## Release 2.0.7
 
 ### added
@@ -475,6 +527,23 @@
   PoPP-Fehlern (`PoPPMissing`, `PoPP`, `PoPPInvalidActor`) setzt der HTTP Proxy
   den Header nicht mehr, und der ZETA-Client reicht die Antwort an den Aufrufer
   durch.
+
+## Release 1.3.8
+
+### changed
+
+- updates PostgreSQL-Image to postgresql:17.12-standard-trixie
+- Add IngressMinionAnnotations to ingress-auth.yaml
+- Bouncy Castle Upgrade auf 1.87 - CVE-2026-103611
+
+### fixed:
+
+- config changes are not always applied by Terraform
+- DPoP: a Forwarded or Host value with a path and #:<port> made the PEP compare the proof's
+  htu with another address than the request's, so a proof for one path was accepted for others.
+  The address is built from its parts now; a host or scheme that cannot be part of an address is
+  refused (nginx's 500 page), and paths written differently (| or %7C) compare equal.
+
 
 ## Release 1.3.7
 
@@ -1078,6 +1147,39 @@
   `Forwarded`-Header und das HTTP-500-Enforcement bei fehlendem
   `proxy_headers.conf` bleiben unverändert. Details:
   [Header-Behandlung und `proxy_headers.conf`](Referenzen/Konfiguration_des_PEP_Http_Proxy.md#header-behandlung-und-proxy_headersconf).
+
+## Release 1.2.8
+
+### added
+
+- Release Notes der Komponenten ergänzt:
+  [Release Notes ZETA Guard Komponenten](ReleaseNotes/ZetaGuard/ReleaseNotes.md)
+
+## Release 1.2.7
+
+### added
+
+- Release Notes der Komponenten ergänzt:
+  [Release Notes ZETA Guard Komponenten](ReleaseNotes/ZetaGuard/ReleaseNotes.md)
+  und [Release Notes ZETA-SDK](ReleaseNotes/ZetaSDK/ReleaseNotes.md).
+
+## Release 1.2.3
+
+### added
+
+- Registry-CA des Provisioning Processors auch aus einer ConfigMap
+  (`provisioningProcessor.provisioningContainerCaConfigMapRef`) oder frei über
+  `extraEnv`/`extraVolumes`/`extraVolumeMounts`. Dokumentation:
+  [Wie Sie eine eigene OCI Registry verwenden](Anleitungen/Wie_Sie_eine_eigene_OCI_Registry_verwenden.md#ca-zertifikat-für-die-registry).
+- Zugangsdaten für Registries ohne anonymen Zugriff über
+  `provisioningProcessor.registryCredentialsSecretRef`. Dokumentation:
+  [Wie Sie eine eigene OCI Registry verwenden](Anleitungen/Wie_Sie_eine_eigene_OCI_Registry_verwenden.md#zugangsdaten-für-die-registry).
+
+### fixed
+
+- Der CronJob `gematik-oidc-token-renewer` übernimmt die globale
+  Forward-Proxy-Konfiguration. Dokumentation:
+  [Wie Sie einen Forward Proxy konfigurieren](Anleitungen/Wie_Sie_einen_Forward_Proxy_konfigurieren.md#betroffene-komponenten).
 
 ## Release 1.2.1
 

@@ -46,7 +46,8 @@ gematik-TI-SIEM erfolgt durch die Pipelines `*/ti_siem` bzw. `*/ti_sim`.
 ### Prozessoren / Signalverarbeitung in den Pipelines
 
 Jede dieser Pipelines verwendet die Prozessoren `memory_limiter`, `filter`,
-`batch` und `redaction`. Der `redaction`-Prozessor schwärzt in Attributen und
+`transform`, `batch` und `redaction`; die Traces-Pipelines enthalten zusätzlich
+`attributes`. Der `redaction`-Prozessor schwärzt in Attributen und
 Log-Inhalten Werte, die bekannten Mustern entsprechen – u. a. Tokens,
 E-Mail-Adressen, Schlüssel, Zertifikate und Zugangsdaten –, während der
 `filter`-Prozessor Signale für den beabsichtigten Empfänger filtert. KVNR,
@@ -59,15 +60,25 @@ insbesondere darf der `redaction`-Prozessor nicht verändert werden.
 
 Die `*/dienst_hersteller`-Pipelines enthalten zusätzlich die Prozessoren
 `filter/dienst_hersteller` und `transform/dienst_hersteller`. Sie entfernen
-Signale, die ausschließlich der Sicherheitsüberwachung dienen — die Logs der
-Attack-Detection, die Security-Events `authn_client_registered`,
-`authn_client_registration_fail`, `authn_client_deleted` und
-`authn_token_created`, OPA Decision-Logs, die Metriken `attack.detection.*` und
-`zeta_guard_kpi.*` sowie das Span-Attribut `app.installation.id`. Diese Logs
+Signale, die ausschließlich der Sicherheitsüberwachung dienen — alle
+Security-Events (Event-Namen `zeta.authn.*` und `zeta.attack_detected`), das
+HTTP-Access-Log des Authorization Servers, OPA Decision-Logs, die Metriken `attack.detection.*` und
+`zeta_guard_kpi.*` sowie die Span-Attribute `app.installation.id`, `client.address`, `http.client_ip`, `user.roles`, `user_agent.original`, `http.user_agent`, `product.id`, `product.version`, `ipAddress`, `kc.clientId`, `kc.userId`, `kc.details.client_assertion_*`, `zeta.client.id` und `zeta.client.ip` (an Spans und Span-Events). Diese Logs
 und Metriken erreichen das Observability-Backend des Dienst-Herstellers nicht;
 sie werden ausschließlich an TI-SIEM bzw. TI-SIM übermittelt (A_28960). Für
-Traces gilt das nur eingeschränkt, siehe
+Traces gilt das nur eingeschränkt: Die Pipeline verwirft die internen Spans des
+PEP und Spans mit `attackDetection.capecId`, weitere Traces bleiben ungefiltert,
+siehe
 [Informationsobjekte – Security-Events und Angriffserkennung](../Referenzen/Informationsobjekte.md#g-14-security-events-und-angriffserkennung).
+
+Weitere Prozessoren entfernen keine Signale, sondern vereinheitlichen deren
+Inhalt: `attributes/semantic_conventions_migration` ergänzt an den Spans des PEP die
+aktuellen Attributnamen der Semantic Conventions (u. a. `http.request.method`
+und `http.response.status_code`), `transform/keycloak_oauth_grant` ergänzt an
+den Spans der `traces/dienst_hersteller`-Pipeline eine Kennzeichnung des
+OAuth-Grant-Typs für Token-Exchange und Refresh, und `transform/error_body`
+übernimmt in den Logs den Fehlertext aus dem Attribut `error` in den
+Log-Inhalt, wenn dieser leer ist.
 
 Damit keine Profilbildung möglich ist (A_27260, A_25744), enthalten außerdem alle
 drei `traces/*`-Pipelines den Prozessor `transform/strip_request_target`. Er setzt
@@ -78,8 +89,10 @@ vor) und entfernt `http.target`, `url.full` und `http.url`, sodass nur die Route
 Pfad. Die Pipelines `logs/ti_sim` und `logs/dienst_hersteller` enthalten den
 Prozessor `transform/redact_nginx_request_target`; er schwärzt in nginx-Fehlermeldungen
 die Anfragezeile (`request:`), die Upstream-URL (`upstream:`) und den `referrer:`.
-In `logs/dienst_hersteller` schwärzt `transform/redact_access_request_target` außerdem
-das Ziel der Anfragezeile in den Access-Logs des PEP (`"GET <redacted> HTTP/1.1"`).
+In `logs/dienst_hersteller` schwärzt `transform/redact_access_request_target` außerdem ein Ziel der Anfragezeile
+in den Access-Logs des PEP (`"GET <redacted> HTTP/1.1"`); der PEP schreibt im Access-Log kein Ziel (`"GET - HTTP/1.1"`),
+der Prozessor bleibt als zweite Absicherung. `transform/redact_nginx_client_address` schwärzt dort in nginx-Fehlermeldungen
+die Client-IP-Adresse (`client:`); in `logs/ti_sim` bleibt sie erhalten (A_28783).
 Auch diese Prozessoren dürfen nicht verändert oder entfernt werden.
 
 ## Resilienz
