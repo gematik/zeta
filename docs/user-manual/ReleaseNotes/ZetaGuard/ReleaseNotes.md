@@ -214,6 +214,35 @@
 
 ## PEP Proxy (ZETA PEP)
 
+### Release 1.2.5
+
+#### fixed
+
+- ASL: an OCSP response is stapled only if its signature and validity period verify; it was
+  cached and stapled unchecked, so one substituted response broke the handshakes of verifying
+  clients for up to `pep_asl_ocsp_ttl`. The responder must sign with the CA from
+  `pep_asl_ca_cert` or a certificate that CA issued for OCSP signing; any other responder
+  certificate must be listed in the new directive `pep_asl_ocsp_signer_cert` (CWE-347).
+- A WebSocket location forwarded every `Upgrade` request, not only `websocket`. With an upstream
+  that accepts another protocol (for example `h2c` on Jetty or Undertow), a client with a valid
+  token got a tunnel to the upstream on which the PEP checks nothing.
+  - The `$connection_upgrade` map in `common.conf` yields `upgrade` only for
+    `Upgrade: websocket`, so no other upgrade is offered to the upstream.
+  - `proxy_headers.conf` no longer forwards `HTTP2-Settings`.
+  - Configurations with their own WebSocket locations should also reject other protocols there,
+    see the example in `misc/docker/nginx.conf`:
+    `if ($http_upgrade !~* "^(websocket)?$") { return 400; }`
+- Log lines on stdout and in the nginx error log escape control characters and Unicode line
+  separators (`\n`, `\r`, `\u{1b}`, `\u{2028}` …). A client could put a line break into a value
+  that reaches an error text, such as the unsigned `kid` of an access token, and so add log
+  lines of its own wording (CWE-117).
+
+#### changed
+
+- bumps
+  - nginx to 1.31.11
+  - nginx-ingress 5.8.2
+
 ### Release 1.2.4
 
 #### fixed
@@ -500,6 +529,37 @@
 - processing of policy signer certs
 
 ## ZETA Guard Helm Charts
+
+### Release 1.2.9
+
+#### added:
+
+- `pepproxy.aslOcspSignerCert` (default `false`): trusts the certificates under the key `ocsp-signer-cert` of the
+  `asl-identity` secret as signers of the OCSP response for the ASL signer certificate. Needed with a PEP image that
+  verifies the response before stapling it, if the responder signs neither with the issuer certificate nor with a
+  certificate that issuer issued for OCSP signing; without it such a PEP staples no response.
+
+#### changed:
+
+- bumps pep and nginx-ingress controller image to `1.2.5`: nginx 1.31.11 and NGINX Ingress Controller 5.8.2, OCSP
+  responses for the ASL signer certificate are verified before stapling, only `websocket` upgrades are offered to
+  upstreams, and log lines escape control characters.
+- bumps nginx-ingress-controller chart to 2.9.2
+
+#### fixed:
+
+- The WebSocket locations in the `pepproxy.nginxConf.locations` example (`values.yaml`) answer a request whose `Upgrade`
+  header names another protocol than `websocket` with HTTP 400. Before, every `Upgrade` was forwarded: with an upstream
+  that accepts another protocol (for example `h2c` on Jetty or Undertow), a client with a valid token got a tunnel to
+  the upstream on which the PEP checks nothing. The chart does not generate these locations: operators must add the
+  line to their own WebSocket locations:
+  `if ($http_upgrade !~* "^(websocket)?$") { return 400; }`
+- The ingress clears client-supplied `Sec-WebSocket-Key1` and `Sec-WebSocket-Key2` headers. Before, one anonymous
+  request carrying both left a pooled connection to the authserver waiting for an 8-byte body, so the next client's
+  request on it failed with 400. Operators with their own ingress must clear both headers there as well.
+- Terraform disables all required actions of the `zeta-guard` realm, ZETA Guard uses none of them. Before, a client
+  could start e.g. `UPDATE_PASSWORD` via `kc_action`, give a brokered identity a local password and log in to the
+  account console with it.
 
 ### Release 1.2.8
 

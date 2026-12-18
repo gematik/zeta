@@ -638,6 +638,13 @@ entscheidend:
       technische Rolle
       `oid_zeta-guard`
     * `issuer-cert`: Zugehöriges KOMP-CA-Zertifikat
+    * `ocsp-signer-cert` (optional): Zertifikat, mit dem der OCSP-Responder
+      seine Antworten zum Signatur-Zertifikat signiert. Nur erforderlich, wenn
+      der Responder weder mit dem KOMP-CA-Zertifikat noch mit einem von dieser
+      CA für das OCSP-Signing ausgestellten Zertifikat signiert; dazu den
+      Value `pepproxy.aslOcspSignerCert: true` setzen. Der PEP sendet sonst
+      keine OCSP-Antwort mit, siehe
+      [Konfigurationsparameter (ASL)](../Referenzen/Konfiguration_des_PEP_Http_Proxy.md#konfigurationsparameter-asl).
     * In einer VAU soll dafür zukünftig auch ein HSM genutzt werden können.
     * Falls der PEP in der TI-Referenzumgebung (RU) betrieben werden soll,
       muss zusätzlich der Value `pepproxy.nginxConf.aslTestmode: true`
