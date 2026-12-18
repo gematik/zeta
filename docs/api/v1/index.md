@@ -913,7 +913,7 @@ Content-Type: application/json
 }
 ```
 
-**Ab ZETA Stufe 3 — Policy Deny mit Ablehnungsgrund:** Der AuthS bildet die `reason_codes` der Policy Decision ([pdp-decision.yaml](../../../src/schemas/pdp-decision.yaml) 1.5.0) nach Tab-ZETA-Ablehnungsgründe auf genau einen `denial_reason` ab ([zeta-error.yaml](../../../src/schemas/zeta-error.yaml) 1.9.0, [token-response.yaml](../../../src/schemas/token-response.yaml) 1.5.0). Die Policy setzt `reason_codes` nur, wenn der Policy Engine Input `schema_version` ab 1.5.0 trägt ([policy-engine-input.yaml](../../../src/schemas/policy-engine-input.yaml) 1.6.0); ein AuthS der ZETA Stufe 2 bekommt also nie `reason_codes`. Die Reaktion des Clients richtet sich weiter nur nach HTTP-Status und `error`; `denial_reason`, `min_version` und `trace_id` dienen der Nutzerinformation und dem Support. PEP und Client Management setzen `denial_reason` bei 403 ebenfalls.
+**Ab ZETA Stufe 3 — Policy Deny mit Ablehnungsgrund:** Der AuthS bildet die `reason_codes` der Policy Decision ([pdp-decision.yaml](../../../src/schemas/pdp-decision.yaml) 1.5.0) nach Tab-ZETA-Ablehnungsgründe auf genau einen `denial_reason` ab ([zeta-error.yaml](../../../src/schemas/zeta-error.yaml) 1.9.0, [token-response.yaml](../../../src/schemas/token-response.yaml) 1.5.0). Die Policy setzt `reason_codes` nur, wenn der Policy Engine Input `schema_version` ab 1.5.0 trägt ([policy-engine-input.yaml](../../../src/schemas/policy-engine-input.yaml) 1.6.1); ein AuthS der ZETA Stufe 2 bekommt also nie `reason_codes`. Die Reaktion des Clients richtet sich weiter nur nach HTTP-Status und `error`; `denial_reason`, `min_version` und `trace_id` dienen der Nutzerinformation und dem Support. PEP und Client Management setzen `denial_reason` bei 403 ebenfalls.
 
 ```json
 {

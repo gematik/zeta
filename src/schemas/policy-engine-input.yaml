@@ -1,7 +1,7 @@
 # Policy Engine Input Schema for ZETA Guard
 # This schema combines authorization_request data, client-statement.yaml and user-info.yaml.
 $schema: "http://json-schema.org/draft-07/schema#"
-schemaVersion: "1.6.0"
+schemaVersion: "1.6.1"
 title: Policy Engine Input Schema for ZETA Guard
 type: object
 description: >
@@ -24,6 +24,8 @@ description: >
   schema_version, so that the policy can make its decision depend on the
   version of the input (reason_codes only from 1.5.0 on; pdp-decision.yaml
   1.4.0).
+  Change 1.6.0 -> 1.6.1: description of previous_ip_address states the value
+  without a previous address (no change of structure).
 properties:
   schema_version:
     description: >-
@@ -108,7 +110,11 @@ properties:
         description: The source IP address of the request.
       previous_ip_address:
         type: string
-        description: The previously used source IP address; for impossible travel detection
+        description: >-
+          The previously used source IP address; for impossible travel
+          detection. If there is no previous value (first login,
+          registration, jwt-bearer), the Authorization Server sets the
+          current ip_address.
       grant_type:
         type: string
         description: The OAuth 2.0 grant type being used.
