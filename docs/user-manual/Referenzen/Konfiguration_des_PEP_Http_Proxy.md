@@ -288,6 +288,15 @@ soll. Pflichtfeld ist in diesem Sinne zu verstehen.
       `pep_asl_signer_cert` verwendet werden soll (Override).
       Alternativ der Wert `off` um OCSP stapling zu deaktivieren.
       Normalerweise nur zu Testzwecken verwendet.
+
+      Der PEP prüft jede OCSP-Antwort, bevor er sie zwischenspeichert und an
+      den ASL-Handshake anhängt: die Signatur, die Berechtigung des Responders
+      und den Gültigkeitszeitraum (`thisUpdate`, `nextUpdate`). Als Responder
+      gelten die CA aus `pep_asl_ca_cert`, ein von dieser CA für das
+      OCSP-Signing ausgestelltes Zertifikat und die Zertifikate aus
+      `pep_asl_ocsp_signer_cert`. Eine Antwort, die diese Prüfung nicht
+      besteht, verwirft der PEP; er sendet dann keine OCSP-Antwort mit und
+      ruft nach einer Minute erneut ab.
     * Pflichtfeld: Nein
     * Context: `http`
     * Standardwert: `""`
@@ -300,4 +309,15 @@ soll. Pflichtfeld ist in diesem Sinne zu verstehen.
     * Pflichtfeld: Nein
     * Context: `http`
     * Standardwert: `"24h"`
+* `pep_asl_ocsp_signer_cert`
+    * Typ: string
+    * Beschreibung: PEM-Datei mit einem oder mehreren Zertifikaten, denen der
+      PEP als Signer der OCSP-Antwort zusätzlich vertraut. Erforderlich, wenn
+      der OCSP-Responder weder mit der CA aus `pep_asl_ca_cert` noch mit einem
+      von ihr für das OCSP-Signing ausgestellten Zertifikat signiert. Ohne die
+      Direktive verwirft der PEP die Antworten eines solchen Responders. Eine
+      Datei ohne Zertifikat lehnt der PEP beim Start ab.
+    * Pflichtfeld: Nein (aber siehe Beschreibung)
+    * Context: `http`
+    * Standardwert: nicht gesetzt
 

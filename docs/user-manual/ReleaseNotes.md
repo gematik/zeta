@@ -2,6 +2,17 @@
 
 # Release Notes des Produkthandbuchs
 
+## Release 1.2.9
+
+### added
+
+- Release Notes der Komponenten ergänzt:
+  [Release Notes ZETA Guard Komponenten](ReleaseNotes/ZetaGuard/ReleaseNotes.md)
+- [Konfigurationsparameter (ASL)](Referenzen/Konfiguration_des_PEP_Http_Proxy.md#konfigurationsparameter-asl):
+  PEP-Direktive `pep_asl_ocsp_signer_cert` und Helm-Value
+  `pepproxy.aslOcspSignerCert`. Der PEP prüft OCSP-Antworten zu seinem
+  ASL-Signer-Zertifikat, bevor er sie im ASL-Handshake mitsendet.
+
 ## Release 1.2.8
 
 ### added
