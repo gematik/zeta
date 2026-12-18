@@ -14,6 +14,8 @@ Wir freuen uns über Feedback und Contributions! Bitte beachtet dabei unsere [Co
   * [Policy Decision Point (PDP)](https://github.com/gematik/zeta-guard-keycloak)
   * [Policy Enforcement Point (PEP)](https://github.com/gematik/zeta-guard-ngx-pep)
   * [Provisioning Processor](https://github.com/gematik/zeta-guard-provisioning-processor)
+  * [Notification Service](https://github.com/gematik/zeta-guard-notification-service)
+  * [Keycloak Integrity Provider](https://github.com/gematik/zeta-guard-keycloak-integrity-provider)
   * [Java HSM Proxy Provider](https://github.com/gematik/zeta-guard-java-hsm-proxy-provider)  
   * [Terraform Ressources](https://github.com/gematik/zeta-guard-terraform)
 * [ZETA Client SDK](https://github.com/gematik/zeta-sdk)
