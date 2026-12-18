@@ -3,7 +3,7 @@
 Dieses Verzeichnis enthält eine **Beispielkonfiguration** für den PEP HTTP Proxy (nginx mit
 `libngx_pep.so`). Sie zeigt, wie die Client-Management-API nach
 [zeta-guard-client-management.yaml](../../src/openapi/zeta-guard-client-management.yaml)
-(1.0.0-draft) vollständig über den PEP läuft. Sie ist nicht normativ und vor dem Betrieb an die
+(2.1.0-draft) vollständig über den PEP läuft. Sie ist nicht normativ und vor dem Betrieb an die
 Umgebung anzupassen.
 
 Geprüft gegen das Helm-Chart `zeta-guard` **v1.2.4**. Für **v1.3.x** ist zusätzlich eine
@@ -20,7 +20,7 @@ Ingress-Regel nötig und eine Chart-Änderung empfohlen (Abschnitt [Chart v1.3.x
 
 - **Alles über den PEP.** Jede Operation der API ist nur über den PEP HTTP Proxy erreichbar.
 - **Eine Klasse je Pfad.** Jeder Pfad hat genau eine `location` und genau eine
-  Autorisierungsklasse. Grundlage ist A_25668-01: Audience und Scope hängen am Request-Pfad,
+  Autorisierungsklasse. Grundlage sind A_25668-02 und A_30721-01 (gemSpec_ZETA 2.0.0_CC2 r1808993): Audience und Scope hängen am Request-Pfad,
   nicht an der Methode.
 - **Nur die Methoden der OpenAPI.** Jede Location lässt genau die Methoden ihres Pfads zu; andere
   beantwortet sie mit `405` und `Allow`-Header. `HEAD` ist nur bei `/zeta/rollover-nonce`
@@ -50,6 +50,7 @@ Ingress-Regel nötig und eine Chart-Änderung empfohlen (Abschnitt [Chart v1.3.x
 | Durchleitung, Client Assertion | `GET`/`PUT`/`DELETE /register/{client_id}`, `HEAD /zeta/rollover-nonce` | `pep off`; Body-Grenze 32 KiB bzw. 1 KiB | prüft die Client Assertion einschließlich `jti`-Replay-Cache, `htm`/`htu`, Lebensdauer |
 | Token, E-Mail-Binding-Token | `/zeta/identity/bind-email`, `…/resend`, `…/verify`, `/zeta/identity/recovery` (`GET`, `POST`), `…/verify`, `…/send-code`, `…/proof` | `pep on`, `pep_require_aud <issuer>/zeta/`, Scope `zeta:email-binding` bzw. `zeta:email-verify`; Body-Grenze 8 KiB | prüft Token und DPoP-Proof erneut, Status der Registrierung |
 | Token, Verwaltungs-Token | `/zeta/identity/email`, `…/verify`, `/zeta/clients`, `/zeta/clients/{target_client_id}`, `/zeta/identity/recovery-methods`, `/zeta/identity/recovery-email`, `…/verify`, `/zeta/identity/recovery-removal`, `…/verify`, `/zeta/identity/recovery-code`, `…/verify`, `/zeta/identity/events` | `pep on`, `pep_require_aud <issuer>/zeta/`, Scope `zeta:client-management` bzw. `zeta:email-change`; Body-Grenze 8 KiB | prüft Token und DPoP-Proof erneut, Objektprüfung, Step-up (acr, Sitzungsalter) |
+| Token, Token der Krankenkasse (WV4) | `/zeta/identity/recovery-grant` (`POST`), `/zeta/identity/recovery-grant/{grant_id}` (`DELETE`) | `pep on`, `pep_require_aud <issuer>/zeta/`, Scope `zeta:client-management`; Body-Grenze 8 KiB | prüft Token und DPoP-Proof erneut, `professionOID` (Kostenträger), Telematik-ID gegen die IK-Nummer der Identität (`insurer-ids.yaml`), Ratenbegrenzung je Telematik-ID; alle Ablehnungen 403 `access_denied` |
 
 Der Token-Endpunkt und die übrigen OAuth-Endpunkte des Authorization Servers sind nicht Teil
 dieser API; sie laufen weiter über die `/auth`-Location des Helm-Charts.

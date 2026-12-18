@@ -71,7 +71,7 @@ Dieses Dokument beschreibt die ZETA API für ZETA Stufe 2 nach gemSpec_ZETA 2.0.
 - Dienst-zu-Dienst-Kommunikation zwischen Anbietern über Workload Identity Federation,
 - Terminierung von ZETA/ASL am Resource Server (`zeta_asl_use: required_passthrough`),
 - maschinenlesbare Ablehnungsgründe (`denial_reason`) und das Application Authorization Backend,
-- die Wiederherstellungsverfahren WV3 und WV4 der E-Mail-Bindung (in ZETA Stufe 2: WV1 und WV2).
+- die Wiederherstellung der E-Mail-Bindung mit der eGK (WV3; in ZETA Stufe 2: WV1, WV2, WV4).
 
 Schemas und Abbildungen enthalten Elemente dieser Funktionen, z. B. `attestation_type: tpm` und `zeta_attestation_token`. Sie gelten erst ab ZETA Stufe 3, auch wo sie nicht einzeln gekennzeichnet sind. In ZETA Stufe 2 lehnt der Authorization Server eine Registrierung mit `attestation_type` `tpm` oder `zeta_attestation_token` mit `400 invalid_attestation` ab.
 
