@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: OAuth 2.0 Token Endpoint (RFC 6749 Section 3.2)
-  version: 1.6.1
+  version: 1.6.2
   description: |
     Token endpoint of the ZETA Guard Authorization Server.
 
@@ -106,6 +106,11 @@ info:
     of the specification; with the email-binding token of a follow-up registration the
     client may start a recovery (`POST /zeta/identity/recovery`,
     zeta-guard-client-management.yaml 2.0.0-draft) instead of the confirmation.
+
+    Changes 1.6.1 -> 1.6.2 (description only): with a VAU the token is signed in the HSM.
+    If the HSM or HSM Proxy is not reachable, the answer is 503 `temporarily_unavailable`;
+    if the HSM Proxy refuses the signature (instance not released, unknown key_id), it is
+    500 `server_error`. No tokens are issued in either case.
 
 servers:
   - url: https://as.example.com
@@ -501,7 +506,8 @@ paths:
           description: >-
             The Policy Engine decision cannot be applied (`server_error`), e.g. it names a
             scope that was not requested (`pdp-decision.yaml`, `result.scope`); no tokens
-            are issued.
+            are issued. Also when the HSM Proxy refuses to sign the token (instance not
+            released for the signing key, unknown key_id).
           content:
             application/json:
               schema:
@@ -511,7 +517,8 @@ paths:
             A component required for the decision is not available
             (`temporarily_unavailable`); no tokens are issued. This includes the token
             exchange of Workload Identity Federation when the JWKS of a registered issuer
-            cannot be obtained and no valid cached copy exists. A missing OCSP status of
+            cannot be obtained and no valid cached copy exists, and the signature of the
+            token when the HSM or the HSM Proxy is not reachable. A missing OCSP status of
             the SM(C)-B certificate is not a 503 case (see 400). The
             client repeats at the earliest after `Retry-After`, at most once per
             original request from Stufe 3 on (T18).
