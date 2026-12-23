@@ -2030,9 +2030,8 @@ provisioningProcessor:
 Provisioning-Daten-Image geladen wird. Die Vorbelegung des Charts zeigt auf das
 Image der **RU/RUDEV**-Umgebung; für TU und PU ist der Wert vom Betreiber zu
 setzen, passend zur jeweiligen Vertrauenskette in
-`imageTrustCertchainSecretRef`. Die Image-Referenzen und Bezugsquellen der
-Vertrauensanker je Umgebung stehen in
-[Wie Sie ZETA-Guard in Kubernetes konfigurieren — Provisioning Processor](../Anleitungen/Wie_Sie_ZETA_Guard_in_Kubernetes_konfigurieren.md#64-provisioning-processor-image-vertrauenskette-konfigurieren).
+`imageTrustCertchainSecretRef`. Siehe
+[Wie Sie ZETA-Guard in Kubernetes konfigurieren — Provisioning Processor](../Anleitungen/Wie_Sie_ZETA_Guard_in_Kubernetes_konfigurieren.md#64-provisioning-processor-image-vertrauenskette-konfigurieren) für weitere Details.
 
 ### Eigene Registry für den Provisioning-Container
 
@@ -2256,7 +2255,7 @@ kubectl create secret generic my-image-signer \
   --namespace NAMESPACE
 ```
 
-Die Zertifikatskette ist von der gematik zu beziehen. Für Testumgebungen enthält
+Die Zertifikatskette ist von der gematik zu beziehen (siehe [Wie Sie die Vertrauensanker und Zertifikatsketten beziehen](../Anleitungen/Wie_Sie_die_Vertrauensanker_und_Zertifikatsketten_beziehen.md)). Für Testumgebungen enthält
 das Helm-Chart im Verzeichnis `templates/` ein vorgefertigtes Secret
 `gematik-image-signer-test` mit den Testzertifikaten GEM.KOMP-CA61 und GEM.RCA7
 (jeweils TEST-ONLY). Der Standardwert in `values-demo.yaml` im Chart verweist
