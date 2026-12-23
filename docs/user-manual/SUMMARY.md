@@ -14,6 +14,7 @@
   * [Sichere Konfiguration des ZETA-SDK](SichereKonfigurationdesZETASDK.md)
 * Anleitungen
   * [ZETA-Guard-Quickstart](Anleitungen/ZETA_Guard_Quickstart.md)
+  * [Authentizität und Integrität der ZETA-Guard-OCI-Images verifizieren](Anleitungen/Wie_Sie_die_Authentizität_und_Integrität_der_ZETA_Guard_OCI-Images_verifizieren.md)
   * [Wie Sie den Cluster lokal mit KIND aufsetzen](Anleitungen/Wie_Sie_den_Cluster_lokal_mit_KIND_aufsetzen.md)
   * [Wie Sie den ZETA-Demo-Client ausführen](Anleitungen/Wie_Sie_den_ZETA_Demo_client_ausführen.md)
   * [Wie Sie den Testdriver bauen](Anleitungen/Wie_Sie_den_Testdriver_bauen.md)
