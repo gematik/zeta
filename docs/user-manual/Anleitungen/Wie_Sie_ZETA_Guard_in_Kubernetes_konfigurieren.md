@@ -897,15 +897,7 @@ gesetzt werden.** Das Chart ist mit dem Image der RU/RUDEV-Umgebung vorbelegt
 (Registry `gematik-pt-zeta-test`). Für TU und PU ist
 `provisioningProcessor.provisioningContainer` auf das Image der jeweiligen
 Umgebung zu setzen — zusammen mit der dazu passenden Vertrauenskette für die
-Signaturprüfung (`imageTrustCertchainSecretRef`, siehe unten):
-
-| Umgebung   | Provisioning Container (`provisioningProcessor.provisioningContainer`)                                 | Vertrauensanker (CA Trustchain)                                                                               |
-|------------|--------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
-| RU / RUDEV | `europe-west3-docker.pkg.dev/gematik-pt-zeta-test/zeta-provisioning/zeta-guard-provisioning:latest`    | [`test/ca-chain.pem`](https://github.com/gematik/zeta/blob/main/zeta-guard-prv-signing-key/test/ca-chain.pem) |
-| TU         | `europe-west3-docker.pkg.dev/gematik-pt-zeta-test/zeta-provisioning-tu/zeta-guard-provisioning:latest` | [`test/ca-chain.pem`](https://github.com/gematik/zeta/blob/main/zeta-guard-prv-signing-key/test/ca-chain.pem) |
-| PU         | `europe-west3-docker.pkg.dev/gematik-pt-zeta-prod/zeta-provisioning/zeta-guard-provisioning:latest`    | [`prod/ca-chain.pem`](https://github.com/gematik/zeta/blob/main/zeta-guard-prv-signing-key/prod/ca-chain.pem) |
-
-(Stand der Tabelle: 14.07.2026)
+Signaturprüfung (`imageTrustCertchainSecretRef`, siehe [Wie Sie die Vertrauensanker und Zertifikatsketten beziehen](./Wie_Sie_die_Vertrauensanker_und_Zertifikatsketten_beziehen.md)):
 
 ```yaml
 provisioningProcessor:
@@ -937,8 +929,7 @@ Das Secret wird in allen vier Deployments als Volume `image-trustchain` unter
 Rendern mit einem Fehler ab, wenn `imageTrustCertchainSecretRef` nicht gesetzt
 ist.
 
-Die Zertifikatskette ist von der gematik zu beziehen; die Bezugsquelle je
-Umgebung steht in der Tabelle oben. Für Testumgebungen stellt das Helm-Chart
+Für Testumgebungen stellt das Helm-Chart
 unter `templates/gematik-image-signer-test.yaml` ein vorgefertigtes Secret mit
 Test-CA-Zertifikaten bereit (`gematik-image-signer-test`) und verwendet dieses
 auch als Vorbelegung von `imageTrustCertchainSecretRef`.

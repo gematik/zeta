@@ -62,11 +62,17 @@ Zuerst bestimmen Sie die Version – den Tag – des Charts, die Sie verwenden w
 crane ls europe-west3-docker.pkg.dev/gematik-pt-zeta-prod/zeta-helm/zeta-guard
 ```
 
+Validieren Sie die Signatur des Helm-OCI-Images (siehe [Wie Sie die Authentizität und Integrität der ZETA Guard OCI-Images verifizieren](./Wie_Sie_die_Authentizität_und_Integrität_der_ZETA_Guard_OCI-Images_verifizieren.md)).
+
+Sollte die Signaturvalidierung fehlschlagen, darf der Chart nicht verwendet werden. Bitte wenden Sie sich in diesem Fall mit protokollierten Ausgaben an die gematik.
+
 Dann laden Sie den Chart herunter, und entpacken ihn:
 
 ```shell
 helm pull oci://europe-west3-docker.pkg.dev/gematik-pt-zeta-prod/zeta-helm/zeta-guard:{TAG} --untar
 ```
+
+Ab der Version 2.0 enthält der Chart eine [SBOM-Datei](../Referenzen/SBOM.md), die alle von dem Chart genutzten Docker-Images auflistet. Vor einem Deployment müssen die Signaturen aller in der SBOM-Datei angegebenen Docker-Images (mit Ausnahme der Images mit der Angabe 'zeta:helm-hook=test') verifiziert werden (siehe [Wie Sie die Authentizität und Integrität der ZETA Guard OCI-Images verifizieren](./Wie_Sie_die_Authentizität_und_Integrität_der_ZETA_Guard_OCI-Images_verifizieren.md)).
 
 Kopieren Sie nun die Datei `values-demo.yaml` aus dem entpackten Chart in das
 Arbeitsverzeichnis. Sie können diese Datei als Konfigurationsvorlage verwenden,
