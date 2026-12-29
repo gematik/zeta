@@ -23,7 +23,18 @@ Die Zertifikatsketten können aus dem [Zero Trust-Metadatendokument] bezogen wer
 | DEV | https://service-discovery.dev.ti-platform.de/zero-trust.json | 
 | TEST | https://service-discovery.test.ti-platform.de/zero-trust.json | 
 
-Siehe [das Schema des Dokumenten](../../../src/schemas/service-discovery-zero-trust.json) für weitere Informationen.
+Das _usages_-Attribut ermöglicht die Identifikation der erforderlichen PEM-Dateien:
+
+| Zertifikatskette | Usages-Wert | 
+| :--- | :---: | 
+| _Docker-Helm-Signatur-CA_ | release-artifacts | 
+| _Prov-Container-Signatur-CA_ | provisioning-container | 
+
+
+Die PEM-Dateien können dabei über das _url_-Attribut heruntergeladen werden. Siehe [das Schema des Dokumenten](../../../src/schemas/service-discovery-zero-trust.json) für weitere Informationen.
+
+> [!WARNING]
+> Aktuell gibt es jeweils nur eine Zertifikatskette für jeden Nutzungszweck. In der Zukunft wird das Dokument erweitert, um Rotation der Zertifikatsketten zu ermöglichen.
 
 Die Zertifikatsketten stammen aus dem TI-PKI-Vertrauensraum (siehe [gemSpec_PKI](https://gemspec.gematik.de/docs/gemSpec/gemSpec_PKI/gemSpec_PKI_V2.28.0/)) und müssen auf Betreiberseite vor dem Einsatz auf Authentizität und Integrität überprüft werden:
 1. Die Zertifikatskette in der PEM-Datei muss eine gültige X509-Zertifikatskette sein.
