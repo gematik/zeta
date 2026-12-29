@@ -22,6 +22,7 @@ der bei einem intakten Realm eine ganze Reihe von `409 Conflict`- und
 - [Pflichtschritt: Update von 1.3.0/1.3.1 auf 1.3.2](#pflichtschritt-update-von-130131-auf-132)
 - [Besonderheiten beim Update auf 1.3.x](#besonderheiten-beim-update-auf-13x)
 - [Besonderheiten beim Update auf Chart 1.3.6](#besonderheiten-beim-update-auf-chart-136)
+- [Besonderheiten beim Update auf Chart 1.3.9](#besonderheiten-beim-update-auf-chart-139)
 - [Fehlerbilder](#fehlerbilder)
 
 ## Was Terraform verwaltet — und was nicht
@@ -33,6 +34,7 @@ Die Terraform-Konfiguration unter `terraform/authserver/` verwaltet
 - Client-Scopes, Protocol-Mapper und die Liste der optionalen Realm-Scopes
 - den SMC-B-Identity-Provider, Client-Policy-Profile und -Policies
 - den ES256-Signaturschlüssel-Provider und die Event-Listener-Liste des Realms
+- die Required Actions des Realms, die sämtlich deaktiviert sind
 
 Sie verwaltet **nicht** und kann nicht löschen:
 
@@ -236,7 +238,9 @@ im Helm-Chart-Repository. Der Ablauf in Kurzform:
    Danach folgen Scopes, Mapper, der Identity-Provider, die optionale
    Scope-Liste und der ES256-Schlüssel-Provider. Die `terraform_data`-Ressourcen
    (`remove_rsa_keys`, `vau_db_enc`, `hsm_token_signing`, …) sind lokale Trigger
-   ohne Gegenstück in Keycloak und werden **nicht** importiert.
+   ohne Gegenstück in Keycloak und werden **nicht** importiert. Ebenso wenig
+   die Required Actions (`keycloak_required_action.disabled[...]`): Der Apply
+   aktualisiert die eingebauten Actions an Ort und Stelle.
 
 5. **Plan prüfen, bevor Sie anwenden.**
 
@@ -260,8 +264,9 @@ im Helm-Chart-Repository. Der Ablauf in Kurzform:
      JWKS verlieren ihre Gültigkeit.
 
    Erwartet und unkritisch sind: erneut laufende `terraform_data`-Ressourcen, das
-   Neuanlegen von Client-Policy-Profil und -Policy aus Schritt 2 sowie eine
-   Aktualisierung von `keycloak_realm_events`. Alles andere sollte leer sein.
+   Neuanlegen von Client-Policy-Profil und -Policy aus Schritt 2 und der
+   Required Actions sowie eine Aktualisierung von `keycloak_realm_events`. Alles
+   andere sollte leer sein.
 
 Ist der Plan sauber, wenden Sie ihn an und prüfen Sie mit einem
 authentifizierten Request über den PEP, dass Tokens weiterhin validiert werden:
@@ -415,6 +420,42 @@ Für den Betrieb wichtig:
   Stellen Sie den Egress zu den SMC-B-OCSP-Respondern sicher oder setzen Sie
   `false` für das bisherige Verhalten, siehe
   [SMC-B OCSP-Sperrprüfung](../Referenzen/Referenz_des_Helm_Charts.md#smc-b-ocsp-sperrprüfung).
+
+## Besonderheiten beim Update auf Chart 1.3.9
+
+- **Required Actions im Realm `zeta-guard` deaktiviert:** ZETA-Guard nutzt
+  keine der in Keycloak eingebauten Required Actions (z. B. `UPDATE_PASSWORD`,
+  `CONFIGURE_TOTP`, `VERIFY_EMAIL`). Terraform schaltet sie alle ab; ein Client
+  kann sie damit nicht mehr über den Parameter `kc_action` auslösen. Der erste
+  Plan nach dem Update zeigt dafür neue `keycloak_required_action`-Ressourcen;
+  ein Import ist nicht nötig. Von Hand aktivierte Required Actions schaltet
+  jeder Apply wieder ab.
+- **Kein Update im Bestand auf 1.3.9:** Der Authserver 1.3.7 (Keycloak 26.8)
+  kann die Keycloak-Datenbank einer früheren Version nicht migrieren.
+  Installieren Sie 1.3.9 mit einer leeren Keycloak-Datenbank und einer leeren
+  Datenbank des Notification Service. Registrierte Clients, Nutzer und Sessions
+  gehen dabei verloren; Clients registrieren sich danach neu. Vorgehen:
+  1. Sichern Sie beide Datenbanken (CNPG-Backup oder `pg_dump`) und den
+     [Terraform-State](#der-terraform-state-muss-das-update-überleben).
+  2. Stoppen Sie Authserver und Notification Service.
+  3. Leeren Sie beide Datenbanken. Für die Keycloak-Datenbank mit PostgreSQL:
+     ```sql
+     DROP SCHEMA public CASCADE;
+     CREATE SCHEMA public AUTHORIZATION "zeta-guard";
+     ```
+     Für die Datenbank des Notification Service (Datenbank `notification`):
+     ```sql
+     DROP SCHEMA public CASCADE;
+     CREATE SCHEMA public AUTHORIZATION "notification";
+     ```
+  4. Löschen Sie den Terraform-State (im Kubernetes-Modus das Secret
+     `tfstate-default-state`); er beschreibt den gelöschten Realm.
+  5. Spielen Sie das Chart ein und wenden Sie die Realm-Konfiguration an, siehe
+     [Der unterstützte Update-Weg](#der-unterstützte-update-weg).
+
+  Ein Rollback auf die frühere Version ist nur mit den Sicherungen aus Schritt 1
+  möglich.
+
 
 ## Fehlerbilder
 

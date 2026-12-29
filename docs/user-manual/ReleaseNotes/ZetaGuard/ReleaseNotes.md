@@ -10,6 +10,38 @@
 
 ## Keycloak Authserver (ZETA PDP)
 
+## Release 1.3.7
+
+### Breaking Changes
+
+- The database has to be dropped and recreated before the upgrade, there is no migration path. With PostgreSQL:
+  ```sql
+  DROP SCHEMA public CASCADE;
+  CREATE SCHEMA public AUTHORIZATION "zeta-guard";
+  ```
+  Afterwards the realm has to be configured again with Terraform.
+
+### changed:
+
+- Upgrade to Keycloak 26.8.3
+- BouncyCastle dependencies for Keycloak bumped to version 1.87 via override of Jar-Files in the OCI image
+- The Spree Integrity Provider (SIP) has been updated to 2.0.13. This includes adaptions to KC 26.8.3 and more protected resources
+- SekIDP federation trust: Auth Server now only accepts an `idp_iss` the Federation Master lists as a
+  sectoral identity provider, and only in that role. The issuer must appear in the Federation Master's signed
+  IdP list, and its entity statement must describe an IDP. In particular, it must state the IDP role, and be
+  self-signed with the keys that the FM vouches for. If any of these requirements are not met, the Guard rejects
+  the issuer.
+- Loading the truststores (TPM, SMC-B, OCSP) no longer runs BouncyCastle's Miller-Rabin primality test over the
+  RSA modulus of every certificate. BouncyCastle's PKCS12 implementation derives a subject key identifier for
+  each entry, which triggered that test once per certificate — the dominant cost when loading the TPM truststore
+  with its ~2000 certificates, and it blocked readiness at startup. The check is switched off only for the thread
+  performing the load and only for this provisioning material; certificates supplied by clients are still
+  validated in full. As a side effect the load no longer draws roughly 360 bytes of randomness per certificate
+  from the configured `securerandom.source`
+- The SAML login protocol is disabled in the Keycloak image (`KC_SPI_LOGIN_PROTOCOL__SAML__ENABLED=false`), so
+  `/realms/{realm}/protocol/saml` returns 404. ZETA does not use SAML; the endpoint parsed unauthenticated SAML
+  documents and allowed an anonymous denial of service.
+
 ### Release 1.3.5
 
 #### changed:
@@ -376,6 +408,79 @@ of their own, not the `default` HTTP provider. However, they all share the same 
 - Prototype of the ZETA PDP added
 
 ## PEP Proxy (ZETA PEP)
+
+## Release 1.3.8
+
+### fixed
+
+- **BREAKING** ASL: an inner request is refused if it announces a body other than the one it
+  carries. With a `Transfer-Encoding` header the answer is status 501 with the new ASL error
+  code 105 ("not implemented"); the PEP does not decode inner bodies, and such a body used to
+  reach the upstream still encoded. With a `Content-Length` that is not the length of the bytes
+  after the inner head, the answer is status 400 with ASL error code 101 ("bad request"); the
+  header used to be dropped and the request forwarded. Clients must send the inner body
+  unencoded and either state its exact length or omit `Content-Length`.
+- **BREAKING** PoPP: the `signed_jwks_uri` of the entity statement must be on the origin
+  (scheme, host, port) of `pep_popp_issuer`, otherwise the key set is not fetched and a PoPP
+  token is answered with status 403. Move the key set to the issuer's host or point
+  `pep_popp_issuer` at its host. Redirects are no longer followed for the entity statement
+  and the key set, so `pep_popp_issuer` must be the final address. (CWE-918)
+- PoPP: an error for an entity statement or key set that is not a signed document no longer
+  contains the response body, only its size, and neither do the `kid` of a key set nor the
+  message of a header that cannot be parsed. An empty `signed_jwks_uri` is refused.
+- An empty PoPP response, and a PoPP or PDP key set with a key without `kid`, are errors now
+  instead of crashing the worker.
+- PoPP: the cached entity statement and signed JWKS are no longer used past their signed `exp`
+  (previously up to `pep_jwks_max_lifetime` plus grace).
+- ASL: an OCSP response is stapled only if its signature and validity period verify; it was
+  cached and stapled unchecked, so one substituted response broke the handshakes of verifying
+  clients for up to `pep_asl_ocsp_ttl`. The responder must sign with the CA from
+  `pep_asl_ca_cert` or a certificate that CA issued for OCSP signing; any other responder
+  certificate must be listed in the new directive `pep_asl_ocsp_signer_cert` (CWE-347).
+- ASL: the inner response no longer carries the framing of the PEP-internal hop it was read
+  from. A response of unknown length (e.g. a chunked answer of the upstream) was returned with
+  `Transfer-Encoding: chunked` and `Connection: keep-alive` although its body is not
+  chunk-encoded, so clients that honour the header failed to read it. The inner response now
+  states its body length in exactly one `Content-Length` and omits the hop-by-hop headers
+  `Connection`, `Keep-Alive`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding` and
+  `Upgrade`. Responses without a body (HEAD, 1xx, 204, 304) keep the length they came with.
+- ASL: the hop-by-hop headers `Connection`, `Keep-Alive`, `Proxy-Connection`, `TE`, `Trailer`,
+  `Upgrade` and `Expect` of an inner request are no longer forwarded. An inner
+  `Connection: close` made the PEP open a new internal connection for every request.
+- The ASL handshake no longer draws its server-side randomness (ephemeral ECDH key, ML-KEM
+  encapsulation randomness, handshake IV) from a generator whose state nginx workers inherited
+  from the master. All workers, including those restarted after a crash or reload, previously
+  replayed the same random stream; the randomness now comes from the operating system.
+- The legacy WebSocket headers `Sec-WebSocket-Key1` and `Sec-WebSocket-Key2` (Hixie-76) are
+  no longer forwarded to upstreams, neither from direct nor from ASL inner requests. An upstream
+  on Netty read an 8-byte body for them that the request did not have and took it from the next
+  client's request on the pooled connection, which then failed (CWE-444).
+- `ossl_hsm`: a signature from the HSM proxy is used only if it is exactly two components of
+  the key's field size, each below the curve order, and fits the buffer OpenSSL provided.
+  An oversized signature was copied past that buffer and corrupted the nginx worker's memory.
+- A WebSocket location forwarded every `Upgrade` request, not only `websocket`. With an upstream
+  that accepts another protocol (for example `h2c` on Jetty or Undertow), a client with a valid
+  token got a tunnel to the upstream on which the PEP checks nothing.
+  - The `$connection_upgrade` map in `http_common.conf` yields `upgrade` only for
+    `Upgrade: websocket`, so no other upgrade is offered to the upstream.
+  - `proxy_headers.conf` no longer forwards `HTTP2-Settings`.
+  - Configurations with their own WebSocket locations should also reject other protocols there,
+    see the example in `misc/docker/nginx.conf`:
+    `if ($http_upgrade !~* "^(websocket)?$") { return 400; }`
+- Log records on stdout and the `attackDetection.detail` of the attack-detection record escape
+  control characters and Unicode line separators (`\n`, `\r`, `\u{1b}`, `\u{2028}` …). A
+  client could put a line break into a value that reaches an error text, such as the unsigned
+  `kid` of an access token, and so add log records of its own wording (CWE-117).
+- DPoP: a `Forwarded` or `Host` value with a path and `#:<port>` made the PEP compare the proof's
+  `htu` with another address than the request's, so a proof for one path was accepted for others.
+  The address is built from its parts now; a host or scheme that cannot be part of an address is
+  refused (nginx's 500 page), and paths written differently (`|` or `%7C`) compare equal.
+
+### changed
+
+- Bumps:
+  - nginx 1.31.11
+  - nginx-ingress 5.8.2
 
 ### Release 1.3.6
 
@@ -892,6 +997,41 @@ Initial release of the ZETA Notification Service.
 - processing of policy signer certs
 
 ## ZETA Guard Helm Charts
+
+## Release 1.3.9
+
+### added:
+
+### fixed:
+
+- WebSocket locations generated from `pepproxy.nginxConf.proxyLocations` (`websocket: true`) answer a request whose
+  `Upgrade` header names another protocol than `websocket` with HTTP 400. Before, every `Upgrade` was forwarded: with an
+  upstream that accepts another protocol (for example `h2c` on Jetty or Undertow), a client with a valid token got a
+  tunnel to the upstream on which the PEP checks nothing. WebSocket locations written by hand in
+  `pepproxy.nginxConf.locations` need the same line, see `values.yaml`:
+  `if ($http_upgrade !~* "^(websocket)?$") { return 400; }`
+- The ingress clears client-supplied `Sec-WebSocket-Key1` and `Sec-WebSocket-Key2` headers. Before, one anonymous
+  request carrying both left a pooled connection to the authserver waiting for an 8-byte body, so the next client's
+  request on it failed with 400. Operators with their own ingress must clear both headers there as well.
+- Terraform disables all required actions of the `zeta-guard` realm, ZETA Guard uses none of them. Before, a client
+  could start e.g. `UPDATE_PASSWORD` via `kc_action` and give a SekIDP identity a local password.
+- The Secrets `ti-sim-token` and `ti-siem-token` are rendered without `data`, like `opa-gcp-token` (ANFTI2-1069): the
+  chart no longer writes `data.token`, the new Job `token-renewer-initial-<revision>` fills the Secrets after every
+  install and upgrade. An Argo CD `ignoreDifferences` entry for these Secrets is no longer needed.
+- `pepproxyMetricsExporterImage` defaults to the gematik registry again. Resolves ANFTI2-1122
+
+### changed
+- **BREAKING** No upgrade of an existing installation: the authserver 1.3.9 (Keycloak 26.8) cannot migrate the
+    Keycloak database of an earlier version. Install this release with an empty Keycloak database and an empty
+    notification-service database, delete the Terraform state and apply the Terraform configuration again.
+- Bumps
+  - pep and nginx-ingress-controller to 1.3.8
+  - nginx-ingress-controller chart to 2.9.2
+  - authserver to 1.3.7
+  - keychain-generator to 2.0.13
+  - PostgreSQL-Image to postgresql:17.12-standard-trixie
+- Add IngressMinionAnnotations to ingress-auth.yaml
+- Bouncy Castle Upgrade auf 1.87 - CVE-2026-103611
 
 ### Release 1.3.7
 

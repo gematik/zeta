@@ -135,7 +135,12 @@ welcher Pod diesen Responder erreichen darf.
   ZETA-Client mit. Die Antwort wird zwischengespeichert, standardmäßig bis zu
   24 Stunden (`pepproxy.aslOcspTtl`, A_24624-01). Mit `pepproxy.aslOcsp`
   geben Sie statt der AIA-URL einen eigenen Responder an (dann ist dessen
-  Adresse freizugeben) oder schalten die Abfrage mit `"off"` ab.
+  Adresse freizugeben) oder schalten die Abfrage mit `"off"` ab. Der
+  `pep-proxy` schickt eine Antwort nur mit, wenn Signatur und
+  Gültigkeitszeitraum stimmen. Signiert der Responder weder mit dem
+  Aussteller-Zertifikat aus dem Secret `asl-identity` noch mit einem von
+  diesem Aussteller für das OCSP-Signing ausgestellten Zertifikat, hinterlegen
+  Sie sein Zertifikat mit `pepproxy.aslOcspSignerCert`.
 - **`ocspCabForum`:** Terminiert der `pep-proxy` TLS selbst (Listener 8443,
   aktiv bei gesetztem `pepproxy.hsmProxyAddr`), heftet nginx per OCSP-Stapling
   (`ssl_stapling on;` in `pepproxy.tlsConfig`, A_26964) den Sperrstatus des

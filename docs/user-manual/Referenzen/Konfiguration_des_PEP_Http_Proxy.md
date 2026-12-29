@@ -274,6 +274,16 @@ Dekodiertes Beispiel für ein Versicherten-Token (mit `birthdate`):
       prüft. Erforderlich, sobald auf irgendeiner Location
       `pep_require_popp on;` gesetzt ist. Ein leerer Wert wird beim Start
       abgelehnt.
+
+      Die im Entity Statement angegebene `signed_jwks_uri` muss auf derselben
+      Origin (Schema, Host, Port) wie `pep_popp_issuer` liegen, darf keine
+      Zugangsdaten enthalten und nicht leer sein. Eine relative URI wird gegen
+      den Issuer aufgelöst. Ein `http`-Ziel ist nur zulässig, wenn der Issuer
+      selbst `http` verwendet. Liegt die `signed_jwks_uri` auf einer anderen
+      Origin, ruft der PEP den Schlüsselsatz nicht ab und beantwortet
+      PoPP-Tokens mit Status 403. Beim Abruf von Entity Statement und
+      Schlüsselsatz folgt der PEP keinen Redirects; `pep_popp_issuer` muss
+      daher die endgültige Adresse sein.
     * Pflichtfeld: Nein (aber siehe Beschreibung)
     * Context: `http`
     * Standardwert: nicht gesetzt
@@ -507,6 +517,15 @@ Moduls. Weiterhin gilt für alle ASL-Direktiven:
 
       Einen leeren Wert oder eine nicht interpretierbare URL lehnt der PEP beim
       Start ab.
+
+      Der PEP prüft jede OCSP-Antwort, bevor er sie zwischenspeichert und an
+      den ASL-Handshake anhängt: die Signatur, die Berechtigung des Responders
+      und den Gültigkeitszeitraum (`thisUpdate`, `nextUpdate`). Als Responder
+      gelten die CA aus `pep_asl_ca_cert`, ein von dieser CA für das
+      OCSP-Signing ausgestelltes Zertifikat und die Zertifikate aus
+      `pep_asl_ocsp_signer_cert`. Eine Antwort, die diese Prüfung nicht
+      besteht, verwirft der PEP; er sendet dann keine OCSP-Antwort mit und
+      ruft nach einer Minute erneut ab.
     * Pflichtfeld: Nein
     * Context: `http`
     * Standardwert: `cert`
@@ -519,6 +538,17 @@ Moduls. Weiterhin gilt für alle ASL-Direktiven:
     * Pflichtfeld: Nein
     * Context: `http`
     * Standardwert: `"24h"`
+* `pep_asl_ocsp_signer_cert`
+    * Typ: string
+    * Beschreibung: PEM-Datei mit einem oder mehreren Zertifikaten, denen der
+      PEP als Signer der OCSP-Antwort zusätzlich vertraut. Erforderlich, wenn
+      der OCSP-Responder weder mit der CA aus `pep_asl_ca_cert` noch mit einem
+      von ihr für das OCSP-Signing ausgestellten Zertifikat signiert. Ohne die
+      Direktive verwirft der PEP die Antworten eines solchen Responders. Eine
+      Datei ohne Zertifikat lehnt der PEP beim Start ab.
+    * Pflichtfeld: Nein (aber siehe Beschreibung)
+    * Context: `http`
+    * Standardwert: nicht gesetzt
 * `pep_asl_session_cache_size`
     * Typ: size
     * Beschreibung: Größe des Shared-Memory-Bereichs für den ASL-Session-Cache
